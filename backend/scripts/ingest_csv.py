@@ -4,7 +4,6 @@ import argparse
 import io
 import logging
 import os
-import re
 import sys
 import time
 from pathlib import Path
@@ -27,7 +26,7 @@ from app.database import (
     SessionLocal,
     init_db,
 )
-from app.utils import embed_text as fallback_embed_text
+from app.utils import deterministic_embed_text as fallback_embed_text
 
 load_dotenv(BACKEND_DIR / ".env")
 
@@ -248,34 +247,25 @@ def build_embedding_input(rec: Dict[str, Any]) -> str:
 
 
 _ACTIVE_EMBEDDING_MODEL: Optional[str] = None
-
-
-def _extract_retry_delay_seconds(exc: Exception) -> Optional[float]:
-    m = re.search(r"retry(?: in |Delay['\"]?:\s*['\"])(\d+(?:\.\d+)?)s", str(exc), re.IGNORECASE)
-    if m:
-        return min(65.0, float(m.group(1)) + 2.0)
-    return None
+_GEMINI_QUOTA_EXHAUSTED: bool = False
 
 
 def generate_embeddings_batch(
     texts: List[str],
     genai_client: Any = None,
-    max_retries: int = 4,
+    max_retries: int = 2,
 ) -> List[List[float]]:
-    """Generate 768-dim vectors via google-genai in batch, handling 404 model fallback & 429 rate limits."""
-    global _ACTIVE_EMBEDDING_MODEL
+    """Generate 768-dim vectors via google-genai in batch; immediately switch to local fallback on 429."""
+    global _ACTIVE_EMBEDDING_MODEL, _GEMINI_QUOTA_EXHAUSTED
     if not texts:
         return []
-    if genai_client is None:
+    if genai_client is None or _GEMINI_QUOTA_EXHAUSTED:
         return [fallback_embed_text(t) for t in texts]
 
     from google.genai import types
 
-    if _ACTIVE_EMBEDDING_MODEL:
-        models_to_try = [_ACTIVE_EMBEDDING_MODEL]
-    else:
-        models_to_try = list(dict.fromkeys([EMBEDDING_MODEL, EMBEDDING_FALLBACK_MODEL]))
-
+    models_to_try = list(dict.fromkeys([EMBEDDING_MODEL, EMBEDDING_FALLBACK_MODEL]))
+    last_exc: Optional[Exception] = None
     for model_name in models_to_try:
         for attempt in range(1, max_retries + 1):
             try:
@@ -287,32 +277,36 @@ def generate_embeddings_batch(
                 vectors = [[float(x) for x in emb.values] for emb in response.embeddings]
                 if len(vectors) != len(texts) or any(len(v) != EMBEDDING_DIM for v in vectors):
                     raise ValueError(f"Expected {len(texts)} x {EMBEDDING_DIM}-dim embeddings.")
-                _ACTIVE_EMBEDDING_MODEL = model_name
                 return vectors
             except Exception as exc:
                 err_str = str(exc)
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    _GEMINI_QUOTA_EXHAUSTED = True
+                    logger.warning(
+                        "Gemini embedding returned 429 RESOURCE_EXHAUSTED; switching immediately to local deterministic 768-dim fallback for all remaining batches."
+                    )
+                    return [fallback_embed_text(t) for t in texts]
                 if "404" in err_str or "NOT_FOUND" in err_str:
                     logger.warning(
                         "Embedding model '%s' returned 404/NOT_FOUND; switching to fallback model.",
                         model_name,
                     )
                     break
-                retry_delay = _extract_retry_delay_seconds(exc)
-                wait_s = retry_delay if retry_delay else min(15.0, 2.0 * (2 ** (attempt - 1)))
+                wait_s = min(4.0, float(attempt))
                 logger.warning(
-                    "Gemini batch embedding (%s) attempt %d/%d failed (%s). Sleeping %.1fs...",
+                    "Gemini batch embedding (%s) attempt %d/%d failed (%s). Retrying in %.1fs...",
                     model_name,
                     attempt,
                     max_retries,
-                    err_str.splitlines()[0][:160],
+                    exc,
                     wait_s,
                 )
                 time.sleep(wait_s)
 
+    _GEMINI_QUOTA_EXHAUSTED = True
     logger.warning(
-        "Gemini embedding quota exhausted after retries; falling back to local 768-dim deterministic vectors for remaining batch."
+        "Gemini embedding failed after retries; switching to local 768-dim deterministic vectors for remaining batches."
     )
-    return [fallback_embed_text(t) for t in texts]
 
 
 def prepare_history_records(

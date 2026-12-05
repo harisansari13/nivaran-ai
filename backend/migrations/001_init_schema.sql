@@ -211,3 +211,10 @@ AS $$
     ORDER BY m.embedding <=> query_embedding
     LIMIT match_count;
 $$;
+
+-- 11. Explicit Supabase Role Grants (ensures PostgREST service_role access)
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT EXECUTE ON FUNCTION match_historical_grievances(vector(768), int) TO anon, authenticated, service_role;
+
