@@ -11,11 +11,12 @@ from app.utils import (
     NANDED_TALUKA_COORDS,
     TraceRecorder,
     cosine_similarity,
-    embed_text,
+    deterministic_embed_text,
     mask_pii,
 )
 
 settings = get_settings()
+_RESOLVED_GEN_MODEL: Optional[str] = None
 
 MULTILINGUAL_HINTS: Dict[str, List[str]] = {
     "CAT-01": ["water supply", "no water", "low pressure", "drinking water", "tap", "पाणी", "पाण्याचा", "पाणीपुरवठा", "पुरवठा", "नळ", "टँकर", "पानी", "नल", "जल"],
@@ -185,87 +186,97 @@ def extract_grievance_draft(
 
     genai_client = get_genai_client()
     if genai_client is not None:
-        try:
-            from google.genai import types
+        global _RESOLVED_GEN_MODEL
+        from google.genai import types
 
-            catalog_slim = [
-                {
-                    "category_id": c["category_id"],
-                    "category": c["category"],
-                    "subcategory": c.get("subcategory", ""),
-                    "default_priority": c.get("default_priority", "Medium"),
-                }
-                for c in categories
-            ]
-            instruction = (
-                "You are the Intake Agent for NivaranAI (Nanded District Grievance Redressal).\n"
-                "Analyze the citizen's colloquial Marathi, Hindi, or English complaint (text or audio) "
-                "and output STRICT JSON with exact keys:\n"
-                "- original_language ('mr' | 'hi' | 'en')\n"
-                "- transcript (if audio was supplied, clean transcript of complaint; else repeat text)\n"
-                "- ai_summary (concise factual English summary without PII or legal liability judgments)\n"
-                "- sentiment ('Calm' | 'Concerned' | 'Frustrated' | 'Distressed')\n"
-                "- suggested_category_id (must match one category_id from the catalog)\n"
-                "- broad_location_taluka (Nanded district taluka name or empty string if missing)\n"
-                "- broad_location_locality (broad ward/locality name or empty string if missing)\n"
-                "- urgency ('Low' | 'Medium' | 'High' | 'Critical')\n"
-                "- missing_details (array of clear follow-up questions if location or key facts are unclear)\n"
-                "- confidence (float 0.0 to 1.0)\n"
-                f"Category Catalog: {json.dumps(catalog_slim)}\n"
-                f"Text input: {complaint_text or '(see attached audio)'}"
-            )
-
-            contents: List[Any] = [instruction]
-            if audio_bytes:
-                contents.append(
-                    types.Part.from_bytes(
-                        data=audio_bytes,
-                        mime_type=audio_mime_type or "audio/webm",
-                    )
-                )
-
-            resp = genai_client.models.generate_content(
-                model=settings.gemini_model,
-                contents=contents,
-                config={"response_mime_type": "application/json"},
-            )
-            parsed = json.loads(resp.text)
-            chosen = cat_map.get(parsed.get("suggested_category_id"), categories[0])
-            taluka = (parsed.get("broad_location_taluka") or "").strip()
-            locality = (parsed.get("broad_location_locality") or "").strip()
-            missing = list(parsed.get("missing_details") or [])
-            if not taluka:
-                taluka = "Nanded"
-                if not any("taluka" in m.lower() for m in missing):
-                    missing.append("Which Taluka in Nanded district is this issue located in?")
-            if not locality:
-                locality = "Unspecified Locality"
-                if not any("local" in m.lower() or "ward" in m.lower() for m in missing):
-                    missing.append("Which broad locality or ward is affected?")
-
-            conf = max(0.05, min(0.99, round(float(parsed.get("confidence", 0.88)), 3)))
-            orig_lang = (parsed.get("original_language") or detected_lang).lower()
-            ai_summary = mask_pii(parsed.get("ai_summary") or complaint_text or parsed.get("transcript", ""))
-            return {
-                "original_language": orig_lang,
-                "transcript": parsed.get("transcript") or complaint_text,
-                "ai_summary": ai_summary,
-                "sentiment": parsed.get("sentiment") or "Concerned",
-                "suggested_category_id": chosen["category_id"],
-                "category": chosen["category"],
-                "subcategory": chosen.get("subcategory", ""),
-                "broad_location_taluka": taluka,
-                "broad_location_locality": locality,
-                "urgency": parsed.get("urgency") or chosen.get("default_priority", "Medium"),
-                "missing_details": missing,
-                "confidence": conf,
-                "confirmation_prompt": _build_confirmation_prompt(
-                    orig_lang, chosen["category"], chosen.get("subcategory", ""), taluka, locality, missing
-                ),
-                "extractor_engine": settings.gemini_model,
+        catalog_slim = [
+            {
+                "category_id": c["category_id"],
+                "category": c["category"],
+                "subcategory": c.get("subcategory", ""),
+                "default_priority": c.get("default_priority", "Medium"),
             }
-        except Exception:
-            pass
+            for c in categories
+        ]
+        instruction = (
+            "You are the Intake Agent for NivaranAI (Nanded District Grievance Redressal).\n"
+            "Analyze the citizen's colloquial Marathi, Hindi, or English complaint (text or audio) "
+            "and output STRICT JSON with exact keys:\n"
+            "- original_language ('mr' | 'hi' | 'en')\n"
+            "- transcript (if audio was supplied, clean transcript of complaint; else repeat text)\n"
+            "- ai_summary (concise factual English summary without PII or legal liability judgments)\n"
+            "- sentiment ('Calm' | 'Concerned' | 'Frustrated' | 'Distressed')\n"
+            "- suggested_category_id (must match one category_id from the catalog)\n"
+            "- broad_location_taluka (Nanded district taluka name or empty string if missing)\n"
+            "- broad_location_locality (broad ward/locality name or empty string if missing)\n"
+            "- urgency ('Low' | 'Medium' | 'High' | 'Critical')\n"
+            "- missing_details (array of clear follow-up questions if location or key facts are unclear)\n"
+            "- confidence (float 0.0 to 1.0)\n"
+            f"Category Catalog: {json.dumps(catalog_slim)}\n"
+            f"Text input: {complaint_text or '(see attached audio)'}"
+        )
+
+        contents: List[Any] = [instruction]
+        if audio_bytes:
+            contents.append(
+                types.Part.from_bytes(
+                    data=audio_bytes,
+                    mime_type=audio_mime_type or "audio/webm",
+                )
+            )
+
+        gen_candidates = (
+            [_RESOLVED_GEN_MODEL]
+            if _RESOLVED_GEN_MODEL
+            else list(dict.fromkeys([settings.gemini_model, "gemini-3.5-flash", "gemini-3.5-flash-lite"]))
+        )
+        for gen_model in gen_candidates:
+            try:
+                resp = genai_client.models.generate_content(
+                    model=gen_model,
+                    contents=contents,
+                    config={"response_mime_type": "application/json"},
+                )
+                _RESOLVED_GEN_MODEL = gen_model
+                parsed = json.loads(resp.text)
+                chosen = cat_map.get(parsed.get("suggested_category_id"), categories[0])
+                taluka = (parsed.get("broad_location_taluka") or "").strip()
+                locality = (parsed.get("broad_location_locality") or "").strip()
+                missing = list(parsed.get("missing_details") or [])
+                if not taluka:
+                    taluka = "Nanded"
+                    if not any("taluka" in m.lower() for m in missing):
+                        missing.append("Which Taluka in Nanded district is this issue located in?")
+                if not locality:
+                    locality = "Unspecified Locality"
+                    if not any("local" in m.lower() or "ward" in m.lower() for m in missing):
+                        missing.append("Which broad locality or ward is affected?")
+
+                conf = max(0.05, min(0.99, round(float(parsed.get("confidence", 0.88)), 3)))
+                orig_lang = (parsed.get("original_language") or detected_lang).lower()
+                ai_summary = mask_pii(parsed.get("ai_summary") or complaint_text or parsed.get("transcript", ""))
+                return {
+                    "original_language": orig_lang,
+                    "transcript": parsed.get("transcript") or complaint_text,
+                    "ai_summary": ai_summary,
+                    "sentiment": parsed.get("sentiment") or "Concerned",
+                    "suggested_category_id": chosen["category_id"],
+                    "category": chosen["category"],
+                    "subcategory": chosen.get("subcategory", ""),
+                    "broad_location_taluka": taluka,
+                    "broad_location_locality": locality,
+                    "urgency": parsed.get("urgency") or chosen.get("default_priority", "Medium"),
+                    "missing_details": missing,
+                    "confidence": conf,
+                    "confirmation_prompt": _build_confirmation_prompt(
+                        orig_lang, chosen["category"], chosen.get("subcategory", ""), taluka, locality, missing
+                    ),
+                    "extractor_engine": gen_model,
+                }
+            except Exception as exc:
+                if "404" in str(exc) or "NOT_FOUND" in str(exc):
+                    continue
+                break
 
     if not (complaint_text or "").strip() and audio_bytes:
         raise ValueError(
@@ -276,14 +287,14 @@ def extract_grievance_draft(
     # Deterministic Multilingual Keyword + Semantic Matcher Fallback
     text_clean = (complaint_text or "").strip()
     lowered = text_clean.lower()
-    text_vec = embed_text(text_clean)
+    text_vec = deterministic_embed_text(text_clean)
 
     best_cat = categories[0]
     best_score = -1.0
     for cat in categories:
         hints = MULTILINGUAL_HINTS.get(cat["category_id"], [])
         kw_hits = sum(1 for h in hints if h in lowered)
-        cat_vec = embed_text(
+        cat_vec = deterministic_embed_text(
             f"{cat['category']} {cat.get('subcategory', '')} {' '.join(hints[:4])}"
         )
         sem_sim = cosine_similarity(text_vec, cat_vec)

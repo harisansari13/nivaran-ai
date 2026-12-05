@@ -101,14 +101,26 @@ def _deterministic_hash_embedding(text: str, dim: int = 768) -> List[float]:
     return [round(float(x), 6) for x in vec]
 
 
+_RESOLVED_EMBED_MODEL: Optional[str] = None
+
+
+def deterministic_embed_text(text: str) -> List[float]:
+    """Local 768-dim multilingual trigram+token vector (0ms, zero API calls)."""
+    return _deterministic_hash_embedding(text, dim=settings.embedding_dim)
+
+
 def embed_text(text: str) -> List[float]:
     """Embed text using Gemini Embeddings (768-dim) or deterministic fallback."""
+    global _RESOLVED_EMBED_MODEL
     dim = settings.embedding_dim
     client = get_genai_client()
     if client is not None and text.strip():
         from google.genai import types
 
-        candidates = list(dict.fromkeys([settings.gemini_embedding_model, "gemini-embedding-001"]))
+        if _RESOLVED_EMBED_MODEL:
+            candidates = [_RESOLVED_EMBED_MODEL]
+        else:
+            candidates = list(dict.fromkeys([settings.gemini_embedding_model, "gemini-embedding-001"]))
         for model_name in candidates:
             try:
                 resp = client.models.embed_content(
@@ -118,6 +130,7 @@ def embed_text(text: str) -> List[float]:
                 )
                 values = [float(x) for x in resp.embeddings[0].values]
                 if len(values) == dim:
+                    _RESOLVED_EMBED_MODEL = model_name
                     arr = np.array(values, dtype=np.float32)
                     n = float(np.linalg.norm(arr))
                     if n > 0:

@@ -110,12 +110,12 @@ def test_full_hackfusion_backend():
         dup1 = client.post(
             "/api/grievances",
             json={
-                "complaint_text": "Deep potholes on main road at Degloor Bus Stand in Degloor causing bus accidents.",
+                "complaint_text": "Main water pipeline burst near Degloor Bus Stand in Degloor wasting drinking water.",
                 "original_language": "en",
-                "confirmed_category_id": "CAT-06",
+                "confirmed_category_id": "CAT-02",
                 "confirmed_taluka": "Degloor",
                 "confirmed_locality": "Degloor Bus Stand",
-                "simulated_hours_ago": 192,
+                "simulated_hours_ago": 96,
             },
         )
         assert dup1.status_code == 200
@@ -127,9 +127,9 @@ def test_full_hackfusion_backend():
         dup2 = client.post(
             "/api/grievances",
             json={
-                "complaint_text": "Deep potholes on main road at Degloor Bus Stand in Degloor causing bus accidents.",
+                "complaint_text": "Main water pipeline burst near Degloor Bus Stand in Degloor wasting drinking water.",
                 "original_language": "en",
-                "confirmed_category_id": "CAT-06",
+                "confirmed_category_id": "CAT-02",
                 "confirmed_taluka": "Degloor",
                 "confirmed_locality": "Degloor Bus Stand",
             },
