@@ -1,0 +1,476 @@
+"""Supabase + Google GenAI client initializers and SQLAlchemy local fallback store."""
+
+from datetime import datetime, timezone
+from functools import lru_cache
+from typing import Any, Dict, Generator, List, Optional
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    create_engine,
+)
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
+
+from app.config import get_settings
+
+settings = get_settings()
+
+connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+engine = create_engine(settings.database_url, connect_args=connect_args, pool_pre_ping=True)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+@lru_cache
+def get_supabase_client():
+    """Return initialized Supabase client when SUPABASE_URL & SUPABASE_SERVICE_KEY are set."""
+    if not settings.supabase_enabled:
+        return None
+    from supabase import create_client
+
+    return create_client(settings.supabase_url.strip(), settings.supabase_service_key.strip())
+
+
+@lru_cache
+def get_genai_client():
+    """Return initialized Google GenAI client when GEMINI_API_KEY is set."""
+    if not settings.gemini_enabled:
+        return None
+    from google import genai
+
+    return genai.Client(api_key=settings.gemini_api_key.strip())
+
+
+# ---------------------------------------------------------------------------
+# Local SQLAlchemy Fallback ORM (mirrors backend/migrations/001_init_schema.sql)
+# ---------------------------------------------------------------------------
+
+class DepartmentDirectory(Base):
+    __tablename__ = "department_directory"
+
+    department_id = Column(String(64), primary_key=True, index=True)
+    department_name = Column(Text, nullable=False)
+    service_scope = Column(Text)
+    jurisdiction_type = Column(Text)
+    jurisdiction_mapping = Column(Text)
+    contact_email_demo = Column(Text)
+    contact_channel = Column(Text)
+    mock_webhook_id = Column(Text)
+
+
+class CategoryMaster(Base):
+    __tablename__ = "grievance_category_master"
+
+    category_id = Column(String(64), primary_key=True, index=True)
+    category = Column(Text, nullable=False)
+    subcategory = Column(Text)
+    responsible_department_id = Column(
+        String(64), ForeignKey("department_directory.department_id")
+    )
+    default_assignee = Column(Text)
+    sla_days = Column(Integer, nullable=False)
+    sensitive = Column(Boolean, nullable=False, default=False)
+    identity_hiding = Column(Boolean, nullable=False, default=False)
+    default_priority = Column(Text, default="Medium")
+    auto_resolution_allowed = Column(Boolean, nullable=False, default=False)
+
+
+class MockGrievanceHistory(Base):
+    __tablename__ = "mock_grievance_history"
+
+    grievance_id = Column(String(64), primary_key=True, index=True)
+    complaint_text = Column(Text, nullable=False)
+    category_id = Column(String(64), ForeignKey("grievance_category_master.category_id"))
+    category = Column(Text)
+    subcategory = Column(Text)
+    department_id = Column(String(64), ForeignKey("department_directory.department_id"))
+    broad_location_taluka = Column(Text)
+    broad_location_locality = Column(Text)
+    submission_date = Column(Text)
+    resolution_date = Column(Text)
+    status = Column(Text)
+    resolution_text = Column(Text)
+    citizen_feedback = Column(Text)
+    priority = Column(Text)
+    sla_days = Column(Integer)
+    sensitive = Column(Boolean, default=False)
+    identity_hiding = Column(Boolean, default=False)
+    resolution_actor = Column(Text)
+    ai_auto_closed = Column(Boolean, default=False)
+    embedding = Column(JSON, nullable=True)
+
+
+class IncidentCluster(Base):
+    __tablename__ = "incident_clusters"
+
+    incident_id = Column(String(64), primary_key=True, index=True)
+    root_summary = Column(Text, nullable=False)
+    category_id = Column(String(64), ForeignKey("grievance_category_master.category_id"))
+    broad_location_taluka = Column(Text)
+    status = Column(Text, default="SUGGESTED")
+    ticket_count = Column(Integer, default=1)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class Grievance(Base):
+    __tablename__ = "grievances"
+
+    grievance_id = Column(String(64), primary_key=True, index=True)
+    complaint_text = Column(Text, nullable=False)
+    original_language = Column(Text, default="en")
+    ai_summary = Column(Text)
+    sentiment = Column(Text)
+    category_id = Column(String(64), ForeignKey("grievance_category_master.category_id"))
+    department_id = Column(String(64), ForeignKey("department_directory.department_id"))
+    assigned_officer = Column(Text)
+    broad_location_taluka = Column(Text)
+    broad_location_locality = Column(Text)
+    urgency = Column(Text, default="Medium")
+    priority_score = Column(Float)
+    status = Column(Text, default="OPEN")
+    sensitive = Column(Boolean, default=False)
+    identity_hiding = Column(Boolean, default=False)
+    ai_confidence = Column(Float)
+    policy_gate_reason = Column(Text)
+    retrieved_case_ids = Column(JSON, default=list)
+    incident_id = Column(String(64), ForeignKey("incident_clusters.incident_id"))
+    sla_days = Column(Integer)
+    due_date = Column(DateTime(timezone=True))
+    sla_breach_risk = Column(Boolean, default=False)
+    sla_alert_reason = Column(Text)
+    langfuse_trace_url = Column(Text)
+    resolution_text = Column(Text)
+    embedding = Column(JSON, nullable=True)
+    submission_date = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class WorkOrder(Base):
+    __tablename__ = "work_orders"
+
+    work_order_id = Column(String(64), primary_key=True, index=True)
+    grievance_id = Column(String(64), ForeignKey("grievances.grievance_id"))
+    department_id = Column(String(64), ForeignKey("department_directory.department_id"))
+    mock_webhook_id = Column(Text)
+    action_type = Column(Text)
+    payload = Column(JSON)
+    status = Column(Text, default="DISPATCHED")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    log_id = Column(Integer, primary_key=True, autoincrement=True)
+    grievance_id = Column(String(64), index=True)
+    actor = Column(Text, nullable=False)
+    model_or_agent = Column(Text)
+    confidence = Column(Float)
+    tool_or_action = Column(Text, nullable=False)
+    policy_rule_applied = Column(Text)
+    reasoning = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentTrace(Base):
+    """Local trace span cache so traces are inspectable in-app alongside Langfuse Cloud."""
+
+    __tablename__ = "agent_traces"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    trace_id = Column(String(128), unique=True, nullable=False, index=True)
+    grievance_id = Column(String(64), nullable=False, index=True)
+    langfuse_trace_url = Column(Text)
+    spans = Column(JSON, default=list)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+def _row_to_dict(obj: Any) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for col in obj.__table__.columns:
+        val = getattr(obj, col.name)
+        if isinstance(val, datetime):
+            out[col.name] = val.isoformat()
+        else:
+            out[col.name] = val
+    return out
+
+
+class DataStore:
+    """Unified Supabase + SQLAlchemy fallback data repository."""
+
+    def __init__(self, db: Optional[Session] = None):
+        self.db = db
+        self.sb = get_supabase_client()
+
+    @property
+    def using_supabase(self) -> bool:
+        return self.sb is not None
+
+    def list_categories(self) -> List[Dict[str, Any]]:
+        if self.sb:
+            return self.sb.table("grievance_category_master").select("*").order("category_id").execute().data or []
+        return [_row_to_dict(r) for r in self.db.query(CategoryMaster).order_by(CategoryMaster.category_id).all()]
+
+    def get_category(self, category_id: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            rows = self.sb.table("grievance_category_master").select("*").eq("category_id", category_id).limit(1).execute().data
+            return rows[0] if rows else None
+        row = self.db.query(CategoryMaster).filter(CategoryMaster.category_id == category_id).first()
+        return _row_to_dict(row) if row else None
+
+    def list_departments(self) -> List[Dict[str, Any]]:
+        if self.sb:
+            return self.sb.table("department_directory").select("*").order("department_id").execute().data or []
+        return [_row_to_dict(r) for r in self.db.query(DepartmentDirectory).order_by(DepartmentDirectory.department_id).all()]
+
+    def get_department(self, department_id: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            rows = self.sb.table("department_directory").select("*").eq("department_id", department_id).limit(1).execute().data
+            return rows[0] if rows else None
+        row = self.db.query(DepartmentDirectory).filter(DepartmentDirectory.department_id == department_id).first()
+        return _row_to_dict(row) if row else None
+
+    def list_history(
+        self,
+        category_id: Optional[str] = None,
+        taluka: Optional[str] = None,
+        q: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        if self.sb:
+            query = self.sb.table("mock_grievance_history").select(
+                "grievance_id,complaint_text,category_id,category,subcategory,department_id,"
+                "broad_location_taluka,broad_location_locality,submission_date,resolution_date,"
+                "status,resolution_text,citizen_feedback,priority,sla_days,sensitive,identity_hiding,"
+                "resolution_actor,ai_auto_closed"
+            )
+            if category_id:
+                query = query.eq("category_id", category_id)
+            if taluka:
+                query = query.ilike("broad_location_taluka", f"%{taluka}%")
+            if q:
+                query = query.ilike("complaint_text", f"%{q}%")
+            return query.limit(limit).execute().data or []
+
+        query = self.db.query(MockGrievanceHistory)
+        if category_id:
+            query = query.filter(MockGrievanceHistory.category_id == category_id)
+        if taluka:
+            query = query.filter(MockGrievanceHistory.broad_location_taluka.ilike(f"%{taluka}%"))
+        if q:
+            query = query.filter(MockGrievanceHistory.complaint_text.ilike(f"%{q}%"))
+        return [_row_to_dict(r) for r in query.limit(limit).all()]
+
+    def match_historical_rpc(self, query_embedding: List[float], match_count: int = 5) -> List[Dict[str, Any]]:
+        if self.sb:
+            resp = self.sb.rpc(
+                "match_historical_grievances",
+                {"query_embedding": query_embedding, "match_count": match_count},
+            ).execute()
+            return resp.data or []
+        return []
+
+    def list_grievances(
+        self,
+        category_id: Optional[str] = None,
+        taluka: Optional[str] = None,
+        status: Optional[str] = None,
+        sensitive: Optional[bool] = None,
+        sla_breach_risk: Optional[bool] = None,
+    ) -> List[Dict[str, Any]]:
+        if self.sb:
+            query = self.sb.table("grievances").select("*").order("submission_date", desc=True)
+            if category_id:
+                query = query.eq("category_id", category_id)
+            if taluka:
+                query = query.eq("broad_location_taluka", taluka)
+            if status:
+                query = query.eq("status", status)
+            if sensitive is not None:
+                query = query.eq("sensitive", sensitive)
+            if sla_breach_risk is not None:
+                query = query.eq("sla_breach_risk", sla_breach_risk)
+            return query.execute().data or []
+
+        query = self.db.query(Grievance).order_by(Grievance.submission_date.desc())
+        if category_id:
+            query = query.filter(Grievance.category_id == category_id)
+        if taluka:
+            query = query.filter(Grievance.broad_location_taluka == taluka)
+        if status:
+            query = query.filter(Grievance.status == status)
+        if sensitive is not None:
+            query = query.filter(Grievance.sensitive == sensitive)
+        if sla_breach_risk is not None:
+            query = query.filter(Grievance.sla_breach_risk == sla_breach_risk)
+        return [_row_to_dict(r) for r in query.all()]
+
+    def get_grievance(self, grievance_id: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            rows = self.sb.table("grievances").select("*").eq("grievance_id", grievance_id).limit(1).execute().data
+            return rows[0] if rows else None
+        row = self.db.query(Grievance).filter(Grievance.grievance_id == grievance_id).first()
+        return _row_to_dict(row) if row else None
+
+    def insert_grievance(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        if self.sb:
+            res = self.sb.table("grievances").insert(record).execute()
+            return res.data[0] if res.data else record
+        obj = Grievance(**record)
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return _row_to_dict(obj)
+
+    def update_grievance(self, grievance_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            payload = dict(updates)
+            payload["updated_at"] = utcnow().isoformat()
+            res = self.sb.table("grievances").update(payload).eq("grievance_id", grievance_id).execute()
+            return res.data[0] if res.data else self.get_grievance(grievance_id)
+        row = self.db.query(Grievance).filter(Grievance.grievance_id == grievance_id).first()
+        if not row:
+            return None
+        for k, v in updates.items():
+            setattr(row, k, v)
+        row.updated_at = utcnow()
+        self.db.commit()
+        self.db.refresh(row)
+        return _row_to_dict(row)
+
+    def list_incidents(self) -> List[Dict[str, Any]]:
+        if self.sb:
+            return self.sb.table("incident_clusters").select("*").order("created_at", desc=True).execute().data or []
+        return [_row_to_dict(r) for r in self.db.query(IncidentCluster).order_by(IncidentCluster.created_at.desc()).all()]
+
+    def get_incident(self, incident_id: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            rows = self.sb.table("incident_clusters").select("*").eq("incident_id", incident_id).limit(1).execute().data
+            return rows[0] if rows else None
+        row = self.db.query(IncidentCluster).filter(IncidentCluster.incident_id == incident_id).first()
+        return _row_to_dict(row) if row else None
+
+    def insert_incident(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        if self.sb:
+            res = self.sb.table("incident_clusters").insert(record).execute()
+            return res.data[0] if res.data else record
+        obj = IncidentCluster(**record)
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return _row_to_dict(obj)
+
+    def update_incident(self, incident_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            res = self.sb.table("incident_clusters").update(updates).eq("incident_id", incident_id).execute()
+            return res.data[0] if res.data else self.get_incident(incident_id)
+        row = self.db.query(IncidentCluster).filter(IncidentCluster.incident_id == incident_id).first()
+        if not row:
+            return None
+        for k, v in updates.items():
+            setattr(row, k, v)
+        self.db.commit()
+        self.db.refresh(row)
+        return _row_to_dict(row)
+
+    def list_work_orders(self, grievance_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        if self.sb:
+            q = self.sb.table("work_orders").select("*").order("created_at", desc=True)
+            if grievance_id:
+                q = q.eq("grievance_id", grievance_id)
+            return q.execute().data or []
+        q = self.db.query(WorkOrder).order_by(WorkOrder.created_at.desc())
+        if grievance_id:
+            q = q.filter(WorkOrder.grievance_id == grievance_id)
+        return [_row_to_dict(r) for r in q.all()]
+
+    def insert_work_order(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        if self.sb:
+            res = self.sb.table("work_orders").insert(record).execute()
+            return res.data[0] if res.data else record
+        obj = WorkOrder(**record)
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return _row_to_dict(obj)
+
+    def list_audit_logs(
+        self, grievance_id: Optional[str] = None, actor: Optional[str] = None, limit: int = 150
+    ) -> List[Dict[str, Any]]:
+        if self.sb:
+            q = self.sb.table("audit_logs").select("*").order("created_at", desc=True)
+            if grievance_id:
+                q = q.eq("grievance_id", grievance_id)
+            if actor:
+                q = q.eq("actor", actor)
+            return q.limit(limit).execute().data or []
+        q = self.db.query(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.log_id.desc())
+        if grievance_id:
+            q = q.filter(AuditLog.grievance_id == grievance_id)
+        if actor:
+            q = q.filter(AuditLog.actor == actor)
+        return [_row_to_dict(r) for r in q.limit(limit).all()]
+
+    def insert_audit_log(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        if self.sb:
+            res = self.sb.table("audit_logs").insert(record).execute()
+            return res.data[0] if res.data else record
+        obj = AuditLog(**record)
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return _row_to_dict(obj)
+
+    def save_local_trace(
+        self, trace_id: str, grievance_id: str, langfuse_trace_url: str, spans: List[Dict[str, Any]]
+    ) -> None:
+        if self.db is None:
+            return
+        obj = AgentTrace(
+            trace_id=trace_id,
+            grievance_id=grievance_id,
+            langfuse_trace_url=langfuse_trace_url,
+            spans=spans,
+        )
+        self.db.add(obj)
+        self.db.commit()
+
+    def get_local_trace(self, grievance_id: str) -> Optional[Dict[str, Any]]:
+        if self.db is None:
+            return None
+        row = (
+            self.db.query(AgentTrace)
+            .filter(AgentTrace.grievance_id == grievance_id)
+            .order_by(AgentTrace.id.desc())
+            .first()
+        )
+        return _row_to_dict(row) if row else None
+
+
+def init_db() -> None:
+    """Create local fallback tables when using SQLAlchemy/SQLite."""
+    Base.metadata.create_all(bind=engine)
+
+
+def get_db() -> Generator[Session, None, None]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_store(db: Session) -> DataStore:
+    return DataStore(db=db)

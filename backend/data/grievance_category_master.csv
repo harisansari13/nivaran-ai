@@ -1,0 +1,31 @@
+category_id,category,subcategory,responsible_department_id,default_assignee,sla_days,sensitive,identity_hiding,default_priority,auto_resolution_allowed
+CAT-01,Water Supply,No Water Supply / Low Pressure,DEPT-01,Junior Engineer (Water Works),3,false,false,High,true
+CAT-02,Water Supply,Pipeline Leakage / Burst,DEPT-01,Field Maintenance Supervisor,2,false,false,High,true
+CAT-03,Water Supply,Contaminated Drinking Water,DEPT-01,Water Quality Officer,1,false,false,Critical,false
+CAT-04,Sanitation,Uncollected Garbage / Overflowing Bin,DEPT-02,Sanitary Inspector,2,false,false,Medium,true
+CAT-05,Sanitation,Blocked Drain / Sewage Overflow,DEPT-02,Drainage Supervisor,3,false,false,High,true
+CAT-06,Roads & Infrastructure,Potholes / Damaged Road,DEPT-03,Assistant Engineer (PWD),7,false,false,Medium,true
+CAT-07,Roads & Infrastructure,Unsafe Bridge / Culvert Collapse,DEPT-03,Executive Engineer (PWD),2,false,false,Critical,false
+CAT-08,Electricity & Lighting,Streetlight Not Working,DEPT-04,Ward Electrical Technician,3,false,false,Low,true
+CAT-09,Electricity & Lighting,Transformer Failure / Power Outage,DEPT-04,Substation Duty Engineer,1,false,false,High,false
+CAT-10,Public Health,PHC Doctor Absence / Medicine Shortage,DEPT-05,District Health Nodal Officer,2,false,false,High,false
+CAT-11,Public Health,Dengue / Malaria Fogging Request,DEPT-05,Vector Control Officer,3,false,false,Medium,true
+CAT-12,Women & Child Safety,Domestic Violence / Harassment Support,DEPT-06,District Women Protection Officer,1,true,true,Critical,false
+CAT-13,Women & Child Safety,Child Labour / Minor Safety Risk,DEPT-06,Childline Nodal Officer,1,true,true,Critical,false
+CAT-14,Vigilance & Integrity,Bribery / Illegal Demand by Official,DEPT-07,Vigilance Enquiry Officer,5,true,true,Critical,false
+CAT-15,Vigilance & Integrity,Tender / Welfare Fund Misappropriation,DEPT-07,District Audit & Vigilance Lead,7,true,true,High,false
+CAT-16,Social Justice,Caste-Based Discrimination / Denial of Access,DEPT-08,Social Welfare Protection Officer,2,true,true,Critical,false
+CAT-17,Social Justice,Scholarship / Hostel Disbursement Delay,DEPT-08,Social Welfare Clerk,10,false,false,Medium,false
+CAT-18,Revenue & Land,7/12 Extract or Mutation Delay,DEPT-09,Naib Tehsildar (Land Records),10,false,false,Medium,false
+CAT-19,Revenue & Land,Crop Loss Panchanama Pending,DEPT-09,Circle Revenue Officer,5,false,false,High,false
+CAT-20,Education,School Roof / Toilet Maintenance,DEPT-10,Block Education Officer,7,false,false,Medium,true
+CAT-21,Agriculture,Canal Water / Irrigation Release Delay,DEPT-11,Irrigation Extension Officer,4,false,false,High,false
+CAT-22,Transport,Rural Bus Service Cancelled / Irregular,DEPT-12,MSRTC Depot Manager,5,false,false,Medium,true
+CAT-23,Law & Order,Police Complaint Refusal / Misconduct,DEPT-13,Deputy SP Grievance Cell,2,true,true,Critical,false
+CAT-24,Law & Order,Cyber Fraud / Threatening Calls,DEPT-13,Cyber Cell Duty Inspector,2,true,true,High,false
+CAT-25,Environment,Industrial Effluent / River Pollution,DEPT-14,Regional Pollution Officer,4,false,false,High,false
+CAT-26,Food & Civil Supplies,Ration Shop Short-Weight / Denial,DEPT-15,Taluka Supply Officer,3,false,false,High,false
+CAT-27,Animal Welfare,Aggressive Stray Dog / Cattle Hazard,DEPT-16,Municipal Veterinary Officer,4,false,false,Medium,true
+CAT-28,Disaster Management,Waterlogging / Fallen Tree Blocking Road,DEPT-17,District Emergency Ops Officer,1,false,false,Critical,false
+CAT-29,Urban Governance,Illegal Construction / Footpath Encroachment,DEPT-18,Town Planning Inspector,7,false,false,Medium,false
+CAT-30,Digital & Labour,MGNREGA Wage Delay / e-Seva Portal Error,DEPT-20,District Labour & e-Gov Officer,7,false,false,Medium,false
