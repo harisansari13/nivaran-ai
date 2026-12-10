@@ -25,6 +25,7 @@ import {
 import {
   DisplacementButton,
   KineticLoader,
+  PageHeaderBanner,
   StatusBadge,
 } from "./ui/Primitives";
 
@@ -270,15 +271,17 @@ export default function CitizenPortal({
 
   return (
     <div className="space-y-6">
-      {/* Crisp Editorial Page Header */}
-      <div className="border-b border-[#CBD8D2] pb-5">
-        <h2 className="font-display text-2xl font-bold tracking-normal text-slate-900 sm:text-3xl">
-          Submit &amp; Track Grievances
-        </h2>
-        <p className="mt-1.5 text-sm text-slate-600">
-          Marathi, Hindi, or English — reviewed before submission.
-        </p>
-      </div>
+      <PageHeaderBanner
+        icon={FileSearch}
+        titleLead="Submit & Track"
+        titleAccent="Grievances"
+        subtitle="Marathi, Hindi, or English — reviewed before submission."
+        rightSlot={
+          <span className="rounded-full border border-emerald-200 bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            मराठी · हिन्दी · EN
+          </span>
+        }
+      />
 
       {/* Full-Width 12-Col Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">

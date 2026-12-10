@@ -247,3 +247,59 @@ export function StatusBadge({ status, icon: Icon }) {
     </span>
   );
 }
+
+/**
+ * Refined Civic Emerald Page Header Banner shared across all 3 workspace tabs.
+ */
+export function PageHeaderBanner({
+  icon: Icon,
+  titleLead,
+  titleAccent,
+  subtitle,
+  rightSlot,
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+      className="relative overflow-hidden rounded-2xl border border-[#C2DBD0] bg-gradient-to-r from-white via-[#F6FBF8] to-[#E6F4EE] px-6 py-5 shadow-[0_2px_10px_rgba(4,120,87,0.06)]"
+    >
+      <div
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-[#047857] via-[#0F766E] to-[#10B981]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 top-0 h-32 w-64 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.14),transparent_70%)]"
+      />
+
+      <div className="relative flex flex-col gap-4 pl-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-start gap-4 sm:items-center">
+          {Icon && (
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm">
+              <Icon className="h-5 w-5" />
+            </div>
+          )}
+          <div>
+            <h2 className="font-display text-2xl font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[28px]">
+              {titleLead}{" "}
+              <span className="text-emerald-700">{titleAccent}</span>
+            </h2>
+            {subtitle && (
+              <p className="mt-1 text-sm font-medium text-slate-600">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {rightSlot && (
+          <div className="relative flex shrink-0 items-center self-start lg:self-center">
+            {rightSlot}
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}

@@ -17,7 +17,11 @@ import {
   EASE_SMOOTH,
   SPRING_SNAPPY,
 } from "../lib/motion";
-import { DisplacementButton, StatusBadge } from "./ui/Primitives";
+import {
+  DisplacementButton,
+  PageHeaderBanner,
+  StatusBadge,
+} from "./ui/Primitives";
 
 const GOOGLE_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
 
@@ -605,39 +609,39 @@ export default function GisOperationsView({
 
   return (
     <div className="space-y-6">
-      {/* Clean Page Header + Solid Emerald Sliding Sub-Tab Switcher */}
-      <div className="flex flex-col gap-4 border-b border-[#CBD8D2] pb-5 lg:flex-row lg:items-center lg:justify-between">
-        <h2 className="font-display text-2xl font-bold tracking-normal text-slate-900 sm:text-3xl">
-          GIS Map &amp; Audit Logs
-        </h2>
-
-        <div className="flex flex-wrap gap-1 self-start rounded-xl border border-[#CBD8D2] bg-[#E3ECE8] p-1 lg:self-auto">
-          {subTabs.map((t) => {
-            const Icon = t.icon;
-            const active = subTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSubTab(t.id)}
-                className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
-                  active ? "text-white" : "text-slate-700 hover:text-slate-950"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="gis-subtab-pill"
-                    transition={SPRING_SNAPPY}
-                    className="absolute inset-0 -z-10 rounded-lg bg-emerald-700 shadow-sm"
-                  />
-                )}
-                <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : "text-slate-600"}`} />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <PageHeaderBanner
+        icon={MapPin}
+        titleLead="GIS Map &"
+        titleAccent="Audit Logs"
+        rightSlot={
+          <div className="flex flex-wrap gap-1 rounded-xl border border-[#CBD8D2] bg-[#E3ECE8] p-1">
+            {subTabs.map((t) => {
+              const Icon = t.icon;
+              const active = subTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSubTab(t.id)}
+                  className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
+                    active ? "text-white" : "text-slate-700 hover:text-slate-950"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="gis-subtab-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 -z-10 rounded-lg bg-emerald-700 shadow-sm"
+                    />
+                  )}
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : "text-slate-600"}`} />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
       {/* Nanded District Grievance Map + Taluka Breakdown Split */}
       {subTab === "gis" && (

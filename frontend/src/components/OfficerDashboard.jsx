@@ -24,6 +24,7 @@ import {
 } from "../lib/motion";
 import {
   DisplacementButton,
+  PageHeaderBanner,
   StatusBadge,
 } from "./ui/Primitives";
 
@@ -254,15 +255,16 @@ export default function OfficerDashboard({
         )}
       </AnimatePresence>
 
-      {/* Clean Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#CBD8D2] pb-5">
-        <h2 className="font-display text-2xl font-bold tracking-normal text-slate-900 sm:text-3xl">
-          Officer Review Queue
-        </h2>
-        <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
-        </DisplacementButton>
-      </div>
+      <PageHeaderBanner
+        icon={ClipboardList}
+        titleLead="Officer Review"
+        titleAccent="Queue"
+        rightSlot={
+          <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          </DisplacementButton>
+        }
+      />
 
       {/* KPI Bento Row (Mount-Only Stagger + Hover Lift) */}
       <motion.div
