@@ -6,8 +6,13 @@ backend/__pycache__/
 .pytest_cache/
 backend/*.db
 backend/.env
+.env
+.env.local
+.env.*.local
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/.env
+frontend/.env.local
 .DS_Store
