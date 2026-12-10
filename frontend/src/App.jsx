@@ -78,9 +78,9 @@ export default function App() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#111315]">
-      <header className="sticky top-0 z-30 border-b border-zinc-200/90 bg-[#FAF9F6]/95 backdrop-blur-md">
-        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-4 px-6 py-3 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
+    <div className="flex min-h-screen w-full flex-col bg-[#FAF9F6] text-[#111315]">
+      <header className="sticky top-0 z-30 w-full border-b border-zinc-200/90 bg-[#FAF9F6]/95 backdrop-blur-md">
+        <div className="grid w-full grid-cols-1 items-center gap-4 px-5 py-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-8">
           <div className="flex items-center gap-3 justify-self-start">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#111315] bg-[#111315] text-[#FAF9F6] shadow-sm">
               <ShieldCheck className="h-4.5 w-4.5" />
@@ -117,7 +117,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-8 lg:px-10">
+      <main className="w-full flex-1 px-5 py-8 sm:px-6 lg:px-8">
         {loadError && (
           <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
             <span>{loadError}</span>
@@ -188,8 +188,8 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="border-t border-black/10 bg-[#FAF9F6]">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-2 px-6 py-4 text-xs text-zinc-500 sm:flex-row lg:px-10">
+      <footer className="w-full border-t border-black/10 bg-[#FAF9F6]">
+        <div className="flex w-full flex-col items-center justify-between gap-2 px-5 py-4 text-xs text-zinc-500 sm:flex-row sm:px-6 lg:px-8">
           <span className="font-semibold text-[#111315]">
             NivaranAI · Nanded District Civic Redressal Engine
           </span>
