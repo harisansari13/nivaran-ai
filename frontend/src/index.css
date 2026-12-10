@@ -11,8 +11,8 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
-    background-color: #f7f6f2;
-    color: #182230;
+    background-color: #ebf1ee;
+    color: #0f172a;
     font-family: "Inter", system-ui, sans-serif;
     letter-spacing: 0;
     word-spacing: normal;
@@ -30,8 +30,14 @@
   }
 }
 
-.porcelain-bg {
-  background-color: #f7f6f2;
+.mist-emerald-bg {
+  background-color: #ebf1ee;
+  background-image: radial-gradient(
+    ellipse 80% 35% at 50% -10%,
+    rgba(5, 150, 105, 0.14),
+    transparent
+  );
+  background-repeat: no-repeat;
 }
 
 .tabular-metrics {
@@ -41,15 +47,15 @@
 .leaflet-container {
   font-family: "Inter", system-ui, sans-serif;
   z-index: 1;
-  background-color: #f2f1ec;
+  background-color: #f4f7f6;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background-color: #ffffff !important;
-  color: #182230 !important;
-  border: 1px solid #e7e5e0;
-  box-shadow: 0 8px 24px -10px rgba(24, 34, 48, 0.16) !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd8d2;
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.18) !important;
 }
 
 .taluka-count-tooltip {

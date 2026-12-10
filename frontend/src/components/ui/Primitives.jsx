@@ -4,13 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 export const CIVIC_EASE = [0.22, 1, 0.36, 1];
 
 /**
- * Centered soft-sand tab bar with smooth Framer Motion layoutId pill.
+ * Centered Mist-Slate tab bar with solid Sovereign Emerald active pill.
  */
 export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
   return (
     <nav
       aria-label="Primary Workspace Navigation"
-      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#E7E5E0] bg-[#ECEAE3] p-1"
+      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#CBD8D2] bg-[#E3ECE8] p-1"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -22,29 +22,29 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
             onClick={() => onSelect(tab.id)}
             className={`relative z-10 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors ${
               isActive
-                ? "text-[#182230]"
-                : "text-[#57534E] hover:text-[#182230]"
+                ? "text-white"
+                : "text-slate-700 hover:text-slate-950"
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId="nav-spotlight-pill"
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm"
+                className="absolute inset-0 -z-10 rounded-full bg-emerald-700 shadow-sm"
               />
             )}
             <Icon
               className={`h-3.5 w-3.5 shrink-0 ${
-                isActive ? "text-[#0F766E]" : "text-[#57534E]"
+                isActive ? "text-white" : "text-slate-600"
               }`}
             />
             <span>{tab.label}</span>
             {tab.badge !== undefined && tab.badge !== null && (
               <span
-                className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                   isActive
-                    ? "border-[#E7E5E0] bg-[#F2F1EC] text-[#182230]"
-                    : "border-[#E7E5E0] bg-white/80 text-[#57534E]"
+                    ? "border-white/25 bg-white/20 text-white"
+                    : "border-[#CBD8D2] bg-white text-slate-800"
                 }`}
               >
                 {tab.badge}
@@ -58,7 +58,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
 }
 
 /**
- * Refined light status pill showing live review count with hover/click telemetry tooltip.
+ * Emerald-tinted live status pill with pulsing #10B981 indicator.
  */
 export function DynamicIslandStatus({ health, activeReviewCount }) {
   const [open, setOpen] = useState(false);
@@ -78,22 +78,22 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-2 rounded-full border border-[#E7E5E0] bg-white px-3.5 py-1.5 text-xs font-medium text-[#182230] shadow-[0_1px_2px_rgba(24,34,48,0.04)] transition-colors hover:border-[#D6D3CD]"
+        className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-100/70"
         title={`${modelLabel} · ${dbLabel}`}
       >
         <span className="relative flex h-2 w-2 shrink-0">
           {isHealthy && (
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#10B981] opacity-75" />
           )}
           <span
             className={`relative inline-flex h-2 w-2 rounded-full ${
-              isHealthy ? "bg-emerald-600" : "bg-amber-500"
+              isHealthy ? "bg-[#10B981]" : "bg-amber-500"
             }`}
           />
         </span>
         <span className="tracking-normal">
           Live · Review:{" "}
-          <strong className="font-mono font-semibold tabular-nums">
+          <strong className="font-mono font-bold tabular-nums">
             {activeReviewCount}
           </strong>
         </span>
@@ -106,7 +106,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: CIVIC_EASE }}
-            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-[11px] font-medium text-[#57534E] shadow-md"
+            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#CBD8D2] bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-md"
           >
             {modelLabel} · {dbLabel}
             {health?.langfuse_enabled ? " · Langfuse" : ""}
@@ -118,7 +118,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
 }
 
 /**
- * Authoritative Deep Civic Slate primary CTA & clean Warm Porcelain secondary buttons.
+ * Sovereign Emerald gradient primary CTAs + crisp Slate/Tinted secondary controls.
  */
 export function DisplacementButton({
   children,
@@ -129,17 +129,19 @@ export function DisplacementButton({
 }) {
   const variants = {
     primary:
-      "bg-[#182230] hover:bg-[#0F172A] text-white border border-[#182230] shadow-sm font-semibold",
-    secondary:
-      "bg-white text-[#182230] border border-[#E7E5E0] hover:border-[#CFCBC2] hover:bg-[#F2F1EC]",
+      "bg-gradient-to-r from-[#047857] to-[#0F766E] hover:from-[#065F46] hover:to-[#115E59] text-white border border-[#047857] shadow-[0_4px_14px_rgba(4,120,87,0.28)] font-semibold",
     emerald:
-      "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 shadow-sm font-semibold",
+      "bg-gradient-to-r from-[#047857] to-[#0F766E] hover:from-[#065F46] hover:to-[#115E59] text-white border border-[#047857] shadow-[0_4px_14px_rgba(4,120,87,0.28)] font-semibold",
+    slate:
+      "bg-[#0F172A] hover:bg-slate-800 text-white border border-[#0F172A] shadow-sm font-semibold",
+    secondary:
+      "bg-white text-slate-800 border border-[#CBD5E1] hover:border-slate-400 hover:bg-[#F4F7F6] font-semibold",
     cyan:
-      "bg-[#F2F1EC] text-[#182230] border border-[#E7E5E0] hover:border-[#0F766E]/40 hover:bg-white",
+      "bg-[#F4F7F6] text-slate-800 border border-[#CBD5E1] hover:border-emerald-500 hover:bg-white font-semibold",
     danger:
       "bg-rose-600 text-white border border-rose-600 hover:bg-rose-700 shadow-sm font-semibold",
     dangerOutline:
-      "bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 hover:border-rose-300",
+      "bg-rose-50 text-rose-800 border border-rose-300 hover:bg-rose-100 hover:border-rose-400 font-semibold",
   };
 
   return (
@@ -185,73 +187,43 @@ export function KineticLoader({ label = "Processing" }) {
 }
 
 /**
- * Clean light animated tooltip.
- */
-export function AnimatedTooltip({ content, children }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <span
-      className="relative inline-flex items-center"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      {children}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 4, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ duration: 0.15, ease: CIVIC_EASE }}
-            className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-60 -translate-x-1/2 rounded-lg border border-[#E7E5E0] bg-[#182230] px-3 py-2 text-[11px] font-normal leading-snug text-white shadow-lg"
-          >
-            {content}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </span>
-  );
-}
-
-/**
- * Semantic Status Badge — Emerald, Amber, and Rose reserved strictly for real status indicators.
+ * High-contrast Semantic Status Badge.
  */
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
   const styles = {
-    AUTO_RESOLVED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    RESOLVED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    DISPATCHED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    HUMAN_REVIEW: "bg-amber-50 text-amber-800 border-amber-200",
-    DISPUTED_REOPENED: "bg-rose-50 text-rose-800 border-rose-200",
-    SENSITIVE: "bg-rose-50 text-rose-800 border-rose-200",
-    "IDENTITY HIDDEN": "bg-[#F2F1EC] text-[#182230] border-[#E7E5E0]",
-    IN_PROGRESS: "bg-[#F2F1EC] text-[#0F766E] border-[#E7E5E0]",
-    OPEN: "bg-[#F2F1EC] text-[#57534E] border-[#E7E5E0]",
+    AUTO_RESOLVED: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    RESOLVED: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    DISPATCHED: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    HUMAN_REVIEW: "bg-amber-100 text-amber-900 border-amber-300",
+    DISPUTED_REOPENED: "bg-rose-100 text-rose-800 border-rose-300",
+    SENSITIVE: "bg-rose-100 text-rose-800 border-rose-300",
+    "IDENTITY HIDDEN": "bg-rose-50 text-rose-800 border-rose-300",
+    IN_PROGRESS: "bg-teal-100 text-teal-900 border-teal-300",
+    OPEN: "bg-slate-100 text-slate-800 border-slate-300",
   };
   const dotColors = {
-    AUTO_RESOLVED: "bg-emerald-600",
-    RESOLVED: "bg-emerald-600",
-    DISPATCHED: "bg-emerald-600",
-    HUMAN_REVIEW: "bg-amber-600",
-    DISPUTED_REOPENED: "bg-rose-600",
-    SENSITIVE: "bg-rose-600",
-    "IDENTITY HIDDEN": "bg-[#182230]",
-    IN_PROGRESS: "bg-[#0F766E]",
-    OPEN: "bg-[#57534E]",
+    AUTO_RESOLVED: "bg-emerald-700",
+    RESOLVED: "bg-emerald-700",
+    DISPATCHED: "bg-emerald-700",
+    HUMAN_REVIEW: "bg-amber-700",
+    DISPUTED_REOPENED: "bg-rose-700",
+    SENSITIVE: "bg-rose-700",
+    "IDENTITY HIDDEN": "bg-rose-700",
+    IN_PROGRESS: "bg-teal-700",
+    OPEN: "bg-slate-600",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide tabular-nums ${
-        styles[s] || "border-[#E7E5E0] bg-[#F2F1EC] text-[#57534E]"
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide tabular-nums ${
+        styles[s] || "border-slate-300 bg-slate-100 text-slate-700"
       }`}
     >
       {Icon ? (
         <Icon className="h-3 w-3 shrink-0" />
       ) : (
-        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-[#57534E]"}`} />
+        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-slate-600"}`} />
       )}
       {status}
     </span>

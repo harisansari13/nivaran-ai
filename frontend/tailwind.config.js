@@ -9,14 +9,13 @@ export default {
         mono: ["'JetBrains Mono'", "monospace"],
       },
       colors: {
-        porcelain: {
-          canvas: "#F7F6F2",
+        mist: {
+          canvas: "#EBF1EE",
           surface: "#FFFFFF",
-          nested: "#F2F1EC",
-          border: "#E7E5E0",
-          ink: "#182230",
-          muted: "#57534E",
-          teal: "#0F766E",
+          nested: "#F4F7F6",
+          border: "#CBD8D2",
+          track: "#E3ECE8",
+          emerald: "#047857",
         },
       },
     },

@@ -83,14 +83,14 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="porcelain-bg flex min-h-screen w-full flex-col text-[#182230]">
-        <header className="sticky top-0 z-30 w-full border-b border-[#E7E5E0] bg-[#F7F6F2]/85 backdrop-blur-md">
+      <div className="mist-emerald-bg flex min-h-screen w-full flex-col text-slate-900">
+        <header className="sticky top-0 z-30 w-full border-b border-[#CBD8D2] bg-white/95 backdrop-blur-md">
           <div className="grid w-full grid-cols-1 items-center gap-4 px-6 py-3 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
             <div className="flex items-center gap-2.5 justify-self-start">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-sm">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#047857] to-[#0F766E] text-white shadow-sm">
                 <ShieldCheck className="h-4 w-4" />
               </div>
-              <h1 className="font-display text-base font-bold tracking-normal text-[#182230]">
+              <h1 className="font-display text-base font-bold tracking-normal text-slate-900">
                 NivaranAI
               </h1>
             </div>
@@ -114,12 +114,12 @@ export default function App() {
 
         <main className="w-full flex-1 px-6 py-8 lg:px-10">
           {loadError && (
-            <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+            <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
               <span>{loadError}</span>
               <button
                 type="button"
                 onClick={refreshAll}
-                className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
               >
                 Retry
               </button>
@@ -183,8 +183,8 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-[#E7E5E0] bg-[#F7F6F2]">
-          <div className="flex w-full items-center justify-between px-6 py-4 text-xs text-[#57534E] lg:px-10">
+        <footer className="w-full border-t border-[#CBD8D2] bg-white/80">
+          <div className="flex w-full items-center justify-between px-6 py-4 text-xs font-medium text-slate-600 lg:px-10">
             <span>NivaranAI · Nanded District</span>
           </div>
         </footer>
