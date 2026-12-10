@@ -9,11 +9,11 @@ export default {
         mono: ["'JetBrains Mono'", "monospace"],
       },
       colors: {
-        obsidian: {
-          canvas: "#090B10",
-          surface: "#11141C",
-          nested: "#171B26",
-          deep: "#0B0E14",
+        civic: {
+          canvas: "#F6F7F5",
+          surface: "#FFFFFF",
+          nested: "#F8FAFC",
+          emerald: "#059669",
         },
       },
     },

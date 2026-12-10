@@ -11,13 +11,13 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
-    background-color: #090b10;
-    color: #f4f4f5;
+    background-color: #f6f7f5;
+    color: #0f172a;
   }
 
   html {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   input,
@@ -27,12 +27,14 @@
   }
 }
 
-.obsidian-canvas-bg {
-  background-color: #090b10;
-  background-image:
-    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(16, 185, 129, 0.12), transparent),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+.civic-alabaster-bg {
+  background-color: #f6f7f5;
+  background-image: radial-gradient(
+    ellipse 75% 35% at 50% -10%,
+    rgba(5, 150, 105, 0.08),
+    transparent
+  );
+  background-repeat: no-repeat;
 }
 
 .tabular-metrics {
@@ -42,13 +44,13 @@
 .leaflet-container {
   font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
   z-index: 1;
-  background-color: #0b0e14;
+  background-color: #f1f5f9;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background-color: #11141c !important;
-  color: #f4f4f5 !important;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55) !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.18) !important;
 }

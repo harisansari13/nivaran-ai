@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
+export const CIVIC_EASE = [0.22, 1, 0.36, 1];
+
 /**
- * Vengeance UI Spotlight Navbar (Obsidian Dark Edition) with Framer Motion layoutId pill.
+ * Vengeance UI Spotlight Tab Bar (Civic Light Edition) with Framer Motion layoutId pill.
  */
 export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
   const [hoverPos, setHoverPos] = useState({ x: 0, y: 0, active: false });
@@ -19,14 +21,14 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
         });
       }}
       onMouseLeave={() => setHoverPos((prev) => ({ ...prev, active: false }))}
-      className="relative flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-[#11141C] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+      className="relative flex flex-wrap items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100 p-1"
     >
       {hoverPos.active && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-200"
           style={{
-            background: `radial-gradient(140px circle at ${hoverPos.x}px ${hoverPos.y}px, rgba(56,189,248,0.12), transparent 70%)`,
+            background: `radial-gradient(130px circle at ${hoverPos.x}px ${hoverPos.y}px, rgba(5,150,105,0.09), transparent 70%)`,
           }}
         />
       )}
@@ -40,29 +42,29 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
             onClick={() => onSelect(tab.id)}
             className={`relative z-10 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors ${
               isActive
-                ? "text-[#F4F4F5]"
-                : "text-zinc-400 hover:text-zinc-100"
+                ? "text-slate-900"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId="nav-spotlight-pill"
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 -z-10 rounded-full border border-white/15 bg-[#1C2230] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                className="absolute inset-0 -z-10 rounded-full border border-slate-200/70 bg-white shadow-sm"
               />
             )}
             <Icon
               className={`h-3.5 w-3.5 shrink-0 ${
-                isActive ? "text-emerald-400" : "text-zinc-400"
+                isActive ? "text-emerald-700" : "text-slate-500"
               }`}
             />
             <span>{tab.label}</span>
             {tab.badge !== undefined && tab.badge !== null && (
               <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                   isActive
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "bg-white/[0.06] text-zinc-300"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-white/80 text-slate-700"
                 }`}
               >
                 {tab.badge}
@@ -76,7 +78,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
 }
 
 /**
- * Skiper UI Dynamic Island status pill showing live Gemini / pgvector / Review telemetry.
+ * Skiper UI Dynamic Island live status pill (High-contrast slate-900 pill).
  */
 export function DynamicIslandStatus({ health, activeReviewCount }) {
   const [expanded, setExpanded] = useState(false);
@@ -94,8 +96,8 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
       onMouseEnter={() => setExpanded(true)}
       onMouseLeave={() => setExpanded(false)}
       layout
-      transition={{ type: "spring", stiffness: 380, damping: 28 }}
-      className="group relative flex items-center gap-2.5 overflow-hidden rounded-full border border-white/12 bg-[#11141C] px-3.5 py-1.5 text-[11px] font-medium text-[#F4F4F5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+      className="relative flex items-center gap-2.5 overflow-hidden rounded-full border border-slate-800 bg-slate-900 px-3.5 py-1.5 text-[11px] font-medium text-white shadow-sm"
       title="Live Pipeline Telemetry"
     >
       <span className="relative flex h-2 w-2 shrink-0">
@@ -109,17 +111,17 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
         />
       </span>
 
-      <span className="font-mono tracking-normal tabular-nums text-zinc-100">
+      <span className="font-mono tracking-normal tabular-nums text-white">
         {isHealthy ? modelLabel : "Syncing..."}
       </span>
 
-      <span className="h-3 w-px bg-white/10" />
+      <span className="h-3 w-px bg-white/20" />
 
       <span className="font-mono text-sky-300 tabular-nums">{dbLabel}</span>
 
-      <span className="h-3 w-px bg-white/10" />
+      <span className="h-3 w-px bg-white/20" />
 
-      <span className="font-mono text-zinc-300 tabular-nums">
+      <span className="font-mono text-slate-300 tabular-nums">
         Review:{" "}
         <strong className="font-bold text-emerald-400">
           {activeReviewCount}
@@ -133,10 +135,10 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
             initial={{ opacity: 0, width: 0 }}
             animate={{ opacity: 1, width: "auto" }}
             exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.18 }}
-            className="hidden items-center gap-2 overflow-hidden whitespace-nowrap font-mono text-[10px] text-zinc-400 sm:inline-flex"
+            transition={{ duration: 0.18, ease: CIVIC_EASE }}
+            className="hidden items-center gap-2 overflow-hidden whitespace-nowrap font-mono text-[10px] text-slate-400 sm:inline-flex"
           >
-            <span className="h-3 w-px bg-white/10" />
+            <span className="h-3 w-px bg-white/20" />
             <span>{health?.langfuse_enabled ? "Langfuse Live" : "Local Trace"}</span>
           </motion.span>
         )}
@@ -146,7 +148,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
 }
 
 /**
- * Vengeance UI displacement button with Obsidian glass / Emerald / Crimson variants.
+ * Vengeance UI displacement button (Deep Civic Emerald primary CTA & clean light variants).
  */
 export function DisplacementButton({
   children,
@@ -157,24 +159,24 @@ export function DisplacementButton({
 }) {
   const variants = {
     primary:
-      "bg-emerald-500 text-[#05100B] border border-emerald-400/60 hover:bg-emerald-400 font-semibold shadow-[0_0_20px_rgba(16,185,129,0.22),inset_0_1px_0_rgba(255,255,255,0.35)]",
+      "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 shadow-sm font-semibold",
     secondary:
-      "bg-[#171B26] text-zinc-200 border border-white/12 hover:border-white/25 hover:bg-[#1E2433] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]",
+      "bg-white text-slate-800 border border-slate-300 hover:border-slate-400 hover:bg-slate-50 shadow-2xs",
     emerald:
-      "bg-emerald-500 text-[#05100B] border border-emerald-400/60 hover:bg-emerald-400 font-semibold shadow-[0_0_18px_rgba(16,185,129,0.2)]",
+      "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 shadow-sm font-semibold",
     cyan:
-      "bg-sky-500/15 text-sky-300 border border-sky-400/35 hover:bg-sky-500/25 hover:border-sky-400/60",
+      "bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 hover:border-sky-300",
     danger:
-      "bg-rose-500 text-white border border-rose-400/60 hover:bg-rose-400 font-semibold shadow-[0_0_16px_rgba(244,63,94,0.2)]",
+      "bg-rose-600 text-white border border-rose-600 hover:bg-rose-700 shadow-sm font-semibold",
     dangerOutline:
-      "bg-rose-500/10 text-rose-300 border border-rose-500/35 hover:bg-rose-500/20 hover:border-rose-400/60",
+      "bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 hover:border-rose-300",
   };
 
   return (
     <motion.button
       whileHover={disabled ? undefined : { y: -1 }}
       whileTap={disabled ? undefined : { scale: 0.985, y: 0 }}
-      transition={{ duration: 0.14, ease: "easeOut" }}
+      transition={{ duration: 0.14, ease: CIVIC_EASE }}
       disabled={disabled}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         variants[variant] || variants.primary
@@ -196,7 +198,7 @@ export function KineticLoader({ label = "Processing" }) {
         {[0, 1, 2].map((i) => (
           <motion.span
             key={i}
-            animate={{ scaleY: [0.45, 1, 0.45], opacity: [0.5, 1, 0.5] }}
+            animate={{ scaleY: [0.45, 1, 0.45], opacity: [0.55, 1, 0.55] }}
             transition={{
               duration: 0.75,
               repeat: Infinity,
@@ -213,7 +215,7 @@ export function KineticLoader({ label = "Processing" }) {
 }
 
 /**
- * Vengeance UI animated tooltip in dark obsidian glass.
+ * Vengeance UI animated tooltip.
  */
 export function AnimatedTooltip({ content, children }) {
   const [open, setOpen] = useState(false);
@@ -231,8 +233,8 @@ export function AnimatedTooltip({ content, children }) {
             initial={{ opacity: 0, y: 4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ duration: 0.15 }}
-            className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-60 -translate-x-1/2 rounded-lg border border-white/15 bg-[#171B26] px-3 py-2 text-[11px] font-normal leading-snug text-zinc-200 shadow-2xl"
+            transition={{ duration: 0.15, ease: CIVIC_EASE }}
+            className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-60 -translate-x-1/2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-[11px] font-normal leading-snug text-white shadow-xl"
           >
             {content}
           </motion.div>
@@ -243,43 +245,43 @@ export function AnimatedTooltip({ content, children }) {
 }
 
 /**
- * High-contrast dark-mode semantic status pill.
+ * Semantic Light-Mode Pill Badge.
  */
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
   const styles = {
-    AUTO_RESOLVED: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
-    RESOLVED: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
-    DISPATCHED: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
-    HUMAN_REVIEW: "border-amber-500/35 bg-amber-500/15 text-amber-300",
-    DISPUTED_REOPENED: "border-rose-500/35 bg-rose-500/15 text-rose-300",
-    SENSITIVE: "border-rose-500/35 bg-rose-500/15 text-rose-300",
-    "IDENTITY HIDDEN": "border-sky-500/35 bg-sky-500/15 text-sky-300",
-    IN_PROGRESS: "border-sky-500/35 bg-sky-500/15 text-sky-300",
-    OPEN: "border-white/15 bg-white/[0.06] text-zinc-200",
+    AUTO_RESOLVED: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    RESOLVED: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    DISPATCHED: "bg-emerald-50 text-emerald-800 border-emerald-200",
+    HUMAN_REVIEW: "bg-amber-50 text-amber-800 border-amber-200",
+    DISPUTED_REOPENED: "bg-rose-50 text-rose-800 border-rose-200",
+    SENSITIVE: "bg-rose-50 text-rose-800 border-rose-200",
+    "IDENTITY HIDDEN": "bg-sky-50 text-sky-800 border-sky-200",
+    IN_PROGRESS: "bg-sky-50 text-sky-800 border-sky-200",
+    OPEN: "bg-slate-100 text-slate-700 border-slate-200",
   };
   const dotColors = {
-    AUTO_RESOLVED: "bg-emerald-400",
-    RESOLVED: "bg-emerald-400",
-    DISPATCHED: "bg-emerald-400",
-    HUMAN_REVIEW: "bg-amber-400",
-    DISPUTED_REOPENED: "bg-rose-400",
-    SENSITIVE: "bg-rose-400",
-    "IDENTITY HIDDEN": "bg-sky-400",
-    IN_PROGRESS: "bg-sky-400",
-    OPEN: "bg-zinc-400",
+    AUTO_RESOLVED: "bg-emerald-600",
+    RESOLVED: "bg-emerald-600",
+    DISPATCHED: "bg-emerald-600",
+    HUMAN_REVIEW: "bg-amber-600",
+    DISPUTED_REOPENED: "bg-rose-600",
+    SENSITIVE: "bg-rose-600",
+    "IDENTITY HIDDEN": "bg-sky-600",
+    IN_PROGRESS: "bg-sky-600",
+    OPEN: "bg-slate-500",
   };
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider tabular-nums ${
-        styles[s] || "border-white/15 bg-white/[0.05] text-zinc-300"
+        styles[s] || "border-slate-200 bg-slate-50 text-slate-700"
       }`}
     >
       {Icon ? (
         <Icon className="h-3 w-3 shrink-0" />
       ) : (
-        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-zinc-400"}`} />
+        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-slate-500"}`} />
       )}
       {status}
     </span>

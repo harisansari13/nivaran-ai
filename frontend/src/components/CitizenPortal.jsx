@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import {
+  CIVIC_EASE,
   DisplacementButton,
   KineticLoader,
   StatusBadge,
@@ -42,8 +43,8 @@ const TALUKAS = [
   "Mahoor",
 ];
 
-const darkInputClass =
-  "w-full rounded-lg border border-white/10 bg-[#171B26] px-3 py-2 text-xs text-[#F4F4F5] placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20";
+const lightInputClass =
+  "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20";
 
 const TIME_WARP_CHIPS = [
   { label: "Live · 0h", hours: 0 },
@@ -59,6 +60,26 @@ const PIPELINE_NODES = [
   { step: "04", title: "SLA", role: "Historical duration vs SLA" },
   { step: "05", title: "Action", role: "Work-orders & Langfuse trace" },
 ];
+
+const bentoContainerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { staggerChildren: 0.04 },
+  },
+};
+
+const bentoItemVariants = {
+  hidden: { opacity: 0, y: 8 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.24, ease: CIVIC_EASE },
+  },
+};
+
+const cardClass =
+  "rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)]";
 
 export default function CitizenPortal({
   categories,
@@ -243,27 +264,27 @@ export default function CitizenPortal({
   return (
     <div className="space-y-6">
       {/* Compact Editorial Header + Live Stat Strip */}
-      <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-4 border-b border-slate-200/90 pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
             01 / CITIZEN REDRESSAL DESK · NANDED DISTRICT
           </span>
-          <h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.015em] text-[#F4F4F5] sm:text-3xl">
+          <h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.015em] text-slate-900 sm:text-3xl">
             Submit &amp; Track Civic Grievances
           </h2>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-zinc-400">
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
             Speak or write in Marathi, Hindi, or English. Every complaint passes a mandatory citizen confirmation gate before entering the 5-agent LangGraph pipeline.
           </p>
         </div>
 
-        <div className="inline-flex shrink-0 items-center gap-3 self-start rounded-full border border-white/10 bg-[#11141C] px-4 py-2 font-mono text-[11px] text-zinc-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] lg:self-end">
-          <span className="inline-flex items-center gap-1.5 text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />5 Agents Online
+        <div className="inline-flex shrink-0 items-center gap-3 self-start rounded-full border border-slate-200 bg-white px-4 py-2 font-mono text-[11px] text-slate-700 shadow-2xs lg:self-end">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />5 Agents Online
           </span>
-          <span className="text-white/15">·</span>
+          <span className="text-slate-300">·</span>
           <span>MR / HI / EN</span>
-          <span className="text-white/15">·</span>
-          <span className="text-sky-300">Zero Silent Drops</span>
+          <span className="text-slate-300">·</span>
+          <span className="font-semibold text-sky-800">Zero Silent Drops</span>
         </div>
       </div>
 
@@ -271,18 +292,18 @@ export default function CitizenPortal({
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         {/* Left: Conversational Multilingual Intake */}
         <div className="flex flex-col gap-6 lg:col-span-7">
-          <section className="flex flex-1 flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#11141C] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <section className={`flex flex-1 flex-col justify-between ${cardClass}`}>
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-500/10 text-sky-300">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700">
                     <Bot className="h-4.5 w-4.5" />
                   </div>
                   <div>
-                    <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-[#F4F4F5]">
+                    <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
                       Conversational Multilingual Intake
                     </h3>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-slate-500">
                       Stage 1 · Structured extraction &amp; policy preview
                     </p>
                   </div>
@@ -293,100 +314,108 @@ export default function CitizenPortal({
                     aria-label="Complaint Language"
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
-                    className="appearance-none rounded-lg border border-white/12 bg-[#171B26] py-1.5 pl-3 pr-8 text-xs font-semibold text-zinc-100 hover:border-white/25 focus:border-emerald-500/60 focus:outline-none"
+                    className="appearance-none rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:border-emerald-600 focus:bg-white focus:outline-none"
                   >
                     <option value="auto">Auto Detect (MR / HI / EN)</option>
                     <option value="mr">मराठी (Marathi)</option>
                     <option value="hi">हिन्दी (Hindi)</option>
                     <option value="en">English</option>
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 </div>
               </div>
 
-              {/* 3-Column Equal-Height Scenario Bento Row */}
+              {/* 3-Column Equal-Height Scenario Bento Row (Mount Stagger) */}
               <div className="mt-4">
-                <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
-                  <Sparkles className="h-3 w-3 text-emerald-400" />
+                <div className="mb-2.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  <Sparkles className="h-3 w-3 text-emerald-700" />
                   Demo Scenario Presets (1-Click Load)
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <motion.div
+                  variants={bentoContainerVariants}
+                  initial="hidden"
+                  animate="visible"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+                >
                   <motion.button
+                    variants={bentoItemVariants}
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.985 }}
                     type="button"
                     onClick={() => applyDemoPreset("routine")}
-                    className="group flex h-full flex-col justify-between rounded-xl border border-white/[0.08] bg-[#171B26] p-3 text-left transition-colors hover:border-emerald-500/50 hover:bg-[#1A202D]"
+                    className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-left transition-colors hover:border-emerald-300 hover:bg-emerald-50/40"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]" />
-                      <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-300">
+                      <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                      <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-emerald-800">
                         Auto-Route
                       </span>
                     </div>
-                    <div className="mt-2.5 text-xs font-semibold tracking-normal text-[#F4F4F5]">
+                    <div className="mt-2.5 text-xs font-semibold tracking-normal text-slate-900">
                       1. Routine Automated
                     </div>
                   </motion.button>
 
                   <motion.button
+                    variants={bentoItemVariants}
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.985 }}
                     type="button"
                     onClick={() => applyDemoPreset("sensitive")}
-                    className="group flex h-full flex-col justify-between rounded-xl border border-white/[0.08] bg-[#171B26] p-3 text-left transition-colors hover:border-rose-500/50 hover:bg-[#1E1924]"
+                    className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-left transition-colors hover:border-rose-300 hover:bg-rose-50/40"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="h-2 w-2 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.7)]" />
-                      <span className="rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-rose-300">
+                      <span className="h-2 w-2 rounded-full bg-rose-600" />
+                      <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-rose-800">
                         PII Redact
                       </span>
                     </div>
-                    <div className="mt-2.5 text-xs font-semibold tracking-normal text-[#F4F4F5]">
+                    <div className="mt-2.5 text-xs font-semibold tracking-normal text-slate-900">
                       2. Sensitive &amp; Masked
                     </div>
                   </motion.button>
 
                   <motion.button
+                    variants={bentoItemVariants}
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.985 }}
                     type="button"
                     onClick={() => applyDemoPreset("sla_dup")}
-                    className="group flex h-full flex-col justify-between rounded-xl border border-white/[0.08] bg-[#171B26] p-3 text-left transition-colors hover:border-amber-500/50 hover:bg-[#1F1E1A]"
+                    className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-left transition-colors hover:border-amber-300 hover:bg-amber-50/40"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]" />
-                      <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-300">
+                      <span className="h-2 w-2 rounded-full bg-amber-500" />
+                      <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-800">
                         Marathi + SLA
                       </span>
                     </div>
-                    <div className="mt-2.5 text-xs font-semibold tracking-normal text-[#F4F4F5]">
+                    <div className="mt-2.5 text-xs font-semibold tracking-normal text-slate-900">
                       3. Duplicate / SLA
                     </div>
                   </motion.button>
-                </div>
+                </motion.div>
               </div>
             </div>
 
             <div className="mt-4 flex flex-1 flex-col justify-between space-y-4">
-              {/* Deep Obsidian Textarea + Floating Glassmorphic Mic */}
+              {/* Light Textarea + Floating Mic */}
               <div className="relative flex-1">
                 <textarea
                   rows={6}
                   value={complaintText}
                   onChange={(e) => setComplaintText(e.target.value)}
                   placeholder="Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')..."
-                  className="h-full min-h-[190px] w-full rounded-xl border border-white/10 bg-[#0B0E14] p-4 pr-14 text-sm leading-relaxed text-[#F4F4F5] placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="h-full min-h-[190px] w-full rounded-xl border border-slate-200 bg-slate-50 p-4 pr-14 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                 />
                 <button
                   type="button"
                   onClick={toggleVoiceInput}
                   title="Voice Input (Web Speech API)"
                   aria-label="Toggle Voice Input"
-                  className={`absolute bottom-3.5 right-3.5 rounded-xl border p-2.5 backdrop-blur-md transition ${
+                  className={`absolute bottom-3.5 right-3.5 rounded-xl border p-2.5 shadow-sm transition ${
                     listening
-                      ? "animate-pulse border-rose-400 bg-rose-500/25 text-rose-200 shadow-[0_0_16px_rgba(244,63,94,0.35)]"
-                      : "border-white/15 bg-[#171B26]/85 text-zinc-300 hover:border-emerald-400/50 hover:text-emerald-300"
+                      ? "animate-pulse border-rose-600 bg-rose-600 text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-emerald-600 hover:text-emerald-700"
                   }`}
                 >
                   {listening ? (
@@ -399,12 +428,12 @@ export default function CitizenPortal({
 
               <div className="space-y-3.5">
                 {/* Interactive SLA Time-Warp Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#171B26] px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                   <div className="flex items-center gap-2">
-                    <Clock className="h-3.5 w-3.5 text-amber-400" />
+                    <Clock className="h-3.5 w-3.5 text-amber-600" />
                     <label
                       htmlFor="demo-age-hours"
-                      className="font-mono text-[11px] font-medium text-zinc-300"
+                      className="font-mono text-[11px] font-medium text-slate-700"
                     >
                       SLA Time-Warp (Demo Age):
                     </label>
@@ -421,9 +450,9 @@ export default function CitizenPortal({
                           className={`rounded-md border px-2 py-1 font-mono text-[10px] font-semibold tabular-nums transition ${
                             active
                               ? chip.hours >= 96
-                                ? "border-amber-400/60 bg-amber-500/20 text-amber-300"
-                                : "border-emerald-400/60 bg-emerald-500/20 text-emerald-300"
-                              : "border-white/10 bg-[#0B0E14] text-zinc-400 hover:border-white/25 hover:text-zinc-200"
+                                ? "border-amber-300 bg-amber-50 text-amber-900"
+                                : "border-emerald-300 bg-emerald-50 text-emerald-900"
+                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
                           }`}
                         >
                           {chip.label}
@@ -437,14 +466,14 @@ export default function CitizenPortal({
                       max="720"
                       value={simulatedHoursAgo}
                       onChange={(e) => setSimulatedHoursAgo(e.target.value)}
-                      className="ml-1 w-20 rounded-md border border-white/12 bg-[#0B0E14] px-2 py-1 text-center font-mono text-xs font-semibold tabular-nums text-[#F4F4F5] focus:border-emerald-500/60 focus:outline-none"
+                      className="ml-1 w-20 rounded-md border border-slate-200 bg-white px-2 py-1 text-center font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-emerald-600 focus:outline-none"
                     />
-                    <span className="font-mono text-[10px] text-zinc-400">hrs</span>
+                    <span className="font-mono text-[10px] text-slate-500">hrs</span>
                   </div>
                 </div>
 
                 {error && (
-                  <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
                     {error}
                   </div>
                 )}
@@ -474,27 +503,27 @@ export default function CitizenPortal({
             {draftResult && (
               <motion.form
                 key="confirmation-gate"
-                initial={{ opacity: 0, y: 14, scale: 0.99 }}
+                initial={{ opacity: 0, y: 12, scale: 0.99 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.99 }}
-                transition={{ type: "spring", stiffness: 320, damping: 28 }}
+                transition={{ type: "spring", stiffness: 360, damping: 30 }}
                 onSubmit={handleConfirmSubmit}
-                className="overflow-hidden rounded-2xl border border-emerald-500/40 bg-[#11141C] shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                className="overflow-hidden rounded-2xl border border-emerald-300 bg-white shadow-lg"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] bg-gradient-to-r from-emerald-500/15 via-sky-500/10 to-transparent px-6 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-emerald-200/80 bg-emerald-50/70 px-6 py-4">
                   <div>
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-400">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-800">
                       Stage 2 · Citizen Confirmation Gate
                     </span>
-                    <h3 className="mt-1 font-display text-sm font-semibold leading-snug tracking-[-0.01em] text-[#F4F4F5]">
+                    <h3 className="mt-1 font-display text-sm font-semibold leading-snug tracking-[-0.01em] text-slate-900">
                       {draftResult.draft.confirmation_prompt}
                     </h3>
                   </div>
                   <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-                    <span className="rounded border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 uppercase text-sky-300">
+                    <span className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 uppercase text-sky-800">
                       {draftResult.draft.original_language}
                     </span>
-                    <span className="rounded border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+                    <span className="rounded border border-emerald-200 bg-white px-2 py-0.5 font-semibold text-emerald-800">
                       {(draftResult.draft.confidence * 100).toFixed(0)}% conf
                     </span>
                   </div>
@@ -502,10 +531,10 @@ export default function CitizenPortal({
 
                 <div className="space-y-4 p-6">
                   {draftResult.policy_preview?.sensitive && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                       <div>
-                        <span className="font-bold text-rose-100">
+                        <span className="font-bold">
                           Sensitive &amp; Identity-Hiding Guardrail Active:
                         </span>{" "}
                         Personal identifiers and locality are masked from public and dashboard records, and this case is locked to mandatory human review.
@@ -515,25 +544,25 @@ export default function CitizenPortal({
 
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         AI Extracted Summary (Editable)
                       </label>
                       <textarea
                         rows={2}
                         value={confirmedSummary}
                         onChange={(e) => setConfirmedSummary(e.target.value)}
-                        className={darkInputClass}
+                        className={lightInputClass}
                       />
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         Category Master
                       </label>
                       <select
                         value={confirmedCatId}
                         onChange={(e) => setConfirmedCatId(e.target.value)}
-                        className={darkInputClass}
+                        className={lightInputClass}
                       >
                         {categories.map((c) => (
                           <option key={c.category_id} value={c.category_id}>
@@ -545,13 +574,13 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         Urgency
                       </label>
                       <select
                         value={confirmedUrgency}
                         onChange={(e) => setConfirmedUrgency(e.target.value)}
-                        className={darkInputClass}
+                        className={lightInputClass}
                       >
                         <option value="Low">Low</option>
                         <option value="Medium">Medium</option>
@@ -561,13 +590,13 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         Broad Taluka (Nanded District)
                       </label>
                       <select
                         value={confirmedTaluka}
                         onChange={(e) => setConfirmedTaluka(e.target.value)}
-                        className={darkInputClass}
+                        className={lightInputClass}
                       >
                         {TALUKAS.map((t) => (
                           <option key={t} value={t}>
@@ -578,28 +607,28 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                         Broad Locality / Ward
                       </label>
                       <input
                         type="text"
                         value={confirmedLocality}
                         onChange={(e) => setConfirmedLocality(e.target.value)}
-                        className={darkInputClass}
+                        className={lightInputClass}
                       />
                     </div>
                   </div>
 
                   {draftResult.draft.missing_details?.length > 0 && (
-                    <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                      <span className="font-bold text-amber-100">
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                      <span className="font-bold">
                         Follow-Up Details Requested:
                       </span>{" "}
                       {draftResult.draft.missing_details.join(" | ")}
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
                     <DisplacementButton
                       type="button"
                       variant="secondary"
@@ -632,15 +661,15 @@ export default function CitizenPortal({
             {submittedResult && (
               <motion.section
                 key="submitted-receipt"
-                initial={{ opacity: 0, y: 12 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.22 }}
-                className="rounded-2xl border border-emerald-500/35 bg-[#11141C] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                transition={{ duration: 0.22, ease: CIVIC_EASE }}
+                className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3.5">
-                  <div className="flex items-center gap-2 text-emerald-400">
-                    <CheckCircle2 className="h-5 w-5" />
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                  <div className="flex items-center gap-2 text-emerald-800">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                     <span className="font-mono text-sm font-bold tabular-nums">
                       Ticket Registered · {submittedResult.grievance.grievance_id}
                     </span>
@@ -651,7 +680,7 @@ export default function CitizenPortal({
                         href={submittedResult.langfuse_trace_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/25"
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
                       >
                         Langfuse URL <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
@@ -668,40 +697,40 @@ export default function CitizenPortal({
                   </div>
                 </div>
 
-                <p className="mt-3 rounded-xl border border-white/[0.07] bg-[#0B0E14] p-3.5 text-xs leading-relaxed text-zinc-300">
+                <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700">
                   {submittedResult.grievance.ai_summary}
                 </p>
 
                 <div className="mt-4 grid gap-2.5 text-xs sm:grid-cols-4">
-                  <div className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                       Status
                     </div>
                     <div className="mt-1.5">
                       <StatusBadge status={submittedResult.grievance.status} />
                     </div>
                   </div>
-                  <div className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                       Priority Score
                     </div>
-                    <div className="mt-1 font-mono text-sm font-bold tabular-nums text-[#F4F4F5]">
+                    <div className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-900">
                       {submittedResult.grievance.priority_score} / 10
                     </div>
                   </div>
-                  <div className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                       Department
                     </div>
-                    <div className="mt-1 font-semibold text-zinc-100">
+                    <div className="mt-1 font-semibold text-slate-900">
                       {submittedResult.grievance.department_name}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
                       SLA Monitor
                     </div>
-                    <div className="mt-1 font-mono font-bold tabular-nums text-amber-300">
+                    <div className="mt-1 font-mono font-bold tabular-nums text-amber-800">
                       {submittedResult.grievance.sla_breach_risk
                         ? "BREACH RISK"
                         : "ON TRACK"}{" "}
@@ -716,16 +745,16 @@ export default function CitizenPortal({
 
         {/* Right: Track Status + Interactive 5-Agent LangGraph Architecture */}
         <div className="flex flex-col gap-6 lg:col-span-5">
-          <section className="rounded-2xl border border-white/[0.08] bg-[#11141C] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-            <div className="flex items-center gap-3 border-b border-white/[0.07] pb-4">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+          <section className={cardClass}>
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
                 <FileSearch className="h-4.5 w-4.5" />
               </div>
               <div>
-                <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-[#F4F4F5]">
+                <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
                   Track Status &amp; Citizen Dispute Loop
                 </h3>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-slate-500">
                   Every ticket retains its own ID; disputes escalate to HUMAN_REVIEW
                 </p>
               </div>
@@ -737,7 +766,7 @@ export default function CitizenPortal({
                 value={trackId}
                 onChange={(e) => setTrackId(e.target.value)}
                 placeholder="GRV-2026-XXXXXX"
-                className="flex-1 rounded-lg border border-white/10 bg-[#0B0E14] px-3 py-2 font-mono text-xs tabular-nums text-[#F4F4F5] placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               />
               <DisplacementButton type="submit" variant="primary">
                 Track
@@ -745,7 +774,7 @@ export default function CitizenPortal({
             </form>
 
             {trackMsg && (
-              <div className="mt-3 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200">
+              <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900">
                 {trackMsg}
               </div>
             )}
@@ -754,40 +783,41 @@ export default function CitizenPortal({
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 space-y-3 rounded-xl border border-white/[0.08] bg-[#0B0E14] p-4 text-xs"
+                transition={{ duration: 0.2, ease: CIVIC_EASE }}
+                className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
-                  <span className="font-mono text-sm font-bold tabular-nums text-[#F4F4F5]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
+                  <span className="font-mono text-sm font-bold tabular-nums text-slate-900">
                     {trackedGrievance.grievance_id}
                   </span>
                   <StatusBadge status={trackedGrievance.status} />
                 </div>
 
-                <div className="space-y-1.5 text-zinc-300">
+                <div className="space-y-1.5 text-slate-700">
                   <div>
-                    <span className="font-semibold text-zinc-100">Category:</span>{" "}
+                    <span className="font-semibold text-slate-900">Category:</span>{" "}
                     {trackedGrievance.category} — {trackedGrievance.subcategory}
                   </div>
                   <div>
-                    <span className="font-semibold text-zinc-100">Location:</span>{" "}
+                    <span className="font-semibold text-slate-900">Location:</span>{" "}
                     {trackedGrievance.broad_location_locality},{" "}
                     {trackedGrievance.broad_location_taluka}
                   </div>
                   <div>
-                    <span className="font-semibold text-zinc-100">Policy Gate:</span>{" "}
+                    <span className="font-semibold text-slate-900">Policy Gate:</span>{" "}
                     {trackedGrievance.policy_gate_reason}
                   </div>
                 </div>
 
                 {trackedGrievance.resolution_text && (
-                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-emerald-200">
-                    <span className="font-bold text-emerald-100">Resolution:</span>{" "}
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900">
+                    <span className="font-bold">Resolution:</span>{" "}
                     {trackedGrievance.resolution_text}
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-amber-300">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-amber-800">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                   <span>
                     SLA:{" "}
                     <b>
@@ -800,14 +830,14 @@ export default function CitizenPortal({
                 </div>
 
                 {trackedGrievance.sensitive && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 font-semibold text-rose-200">
-                    <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+                  <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-800">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
                     Sensitive Case: Protected under Human-Review Guardrail
                   </div>
                 )}
 
-                <div className="border-t border-white/[0.08] pt-3">
-                  <label className="mb-1.5 block font-semibold text-zinc-200">
+                <div className="border-t border-slate-200 pt-3">
+                  <label className="mb-1.5 block font-semibold text-slate-800">
                     Not satisfied? File Citizen Dispute &amp; Escalation
                   </label>
                   <div className="flex gap-2">
@@ -816,7 +846,7 @@ export default function CitizenPortal({
                       value={disputeReason}
                       onChange={(e) => setDisputeReason(e.target.value)}
                       placeholder="Explain why you dispute this outcome..."
-                      className="flex-1 rounded-lg border border-white/10 bg-[#171B26] px-2.5 py-1.5 text-xs text-[#F4F4F5] placeholder:text-zinc-500 focus:border-rose-400/60 focus:outline-none"
+                      className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:outline-none"
                     />
                     <DisplacementButton
                       type="button"
@@ -829,9 +859,9 @@ export default function CitizenPortal({
                 </div>
               </motion.div>
             ) : (
-              <div className="mt-4 rounded-xl border border-dashed border-white/15 bg-[#0B0E14] p-5 text-center text-xs leading-relaxed text-zinc-400">
+              <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs leading-relaxed text-slate-500">
                 Submit a grievance or enter an existing{" "}
-                <span className="font-mono font-semibold text-sky-300">
+                <span className="font-mono font-semibold text-sky-800">
                   GRV-2026-…
                 </span>{" "}
                 reference number to inspect live policy-gate status and file a dispute if needed.
@@ -840,16 +870,16 @@ export default function CitizenPortal({
           </section>
 
           {/* Interactive 5-Agent LangGraph Architecture Card */}
-          <section className="flex flex-1 flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#11141C] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <section className={`flex flex-1 flex-col justify-between ${cardClass}`}>
             <div>
-              <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
                 <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-sky-400" />
-                  <h4 className="font-display text-xs font-bold tracking-[-0.01em] text-[#F4F4F5]">
+                  <Layers className="h-4 w-4 text-sky-700" />
+                  <h4 className="font-display text-xs font-bold tracking-[-0.01em] text-slate-900">
                     5-Agent LangGraph Architecture
                   </h4>
                 </div>
-                <span className="rounded border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                <span className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-800">
                   Stateful DAG
                 </span>
               </div>
@@ -858,7 +888,7 @@ export default function CitizenPortal({
               <div className="relative mt-4 grid grid-cols-5 gap-1.5">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-4 right-4 top-3.5 h-px bg-gradient-to-r from-emerald-500/50 via-sky-400/50 to-emerald-500/50"
+                  className="pointer-events-none absolute left-4 right-4 top-3.5 h-px bg-slate-200"
                 />
                 {PIPELINE_NODES.map((node, idx) => {
                   const selected = activePipelineNode === idx;
@@ -869,20 +899,20 @@ export default function CitizenPortal({
                       onClick={() => setActivePipelineNode(idx)}
                       className={`relative z-10 flex flex-col items-center rounded-lg border px-1 py-2 text-center transition ${
                         selected
-                          ? "border-emerald-400/50 bg-[#171B26] shadow-[0_0_14px_rgba(16,185,129,0.18)]"
-                          : "border-white/[0.08] bg-[#0B0E14] hover:border-white/20"
+                          ? "border-emerald-300 bg-emerald-50/70 shadow-2xs"
+                          : "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-white"
                       }`}
                     >
                       <span
                         className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[9px] font-bold tabular-nums ${
                           selected
-                            ? "bg-emerald-500 text-[#05100B]"
-                            : "border border-sky-400/40 bg-sky-500/15 text-sky-300"
+                            ? "bg-emerald-700 text-white"
+                            : "border border-sky-200 bg-sky-50 text-sky-800"
                         }`}
                       >
                         {node.step}
                       </span>
-                      <span className="mt-1.5 w-full truncate whitespace-nowrap font-mono text-[10px] font-semibold text-zinc-200">
+                      <span className="mt-1.5 w-full truncate whitespace-nowrap font-mono text-[10px] font-semibold text-slate-800">
                         {node.title}
                       </span>
                     </button>
@@ -891,22 +921,22 @@ export default function CitizenPortal({
               </div>
             </div>
 
-            <dl className="mt-4 space-y-2.5 border-t border-white/[0.07] pt-3.5 text-[11px] leading-snug text-zinc-400">
+            <dl className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5 text-[11px] leading-snug text-slate-600">
               <div className="flex justify-between gap-3">
-                <dt className="font-semibold text-zinc-200">01 · Multilingual Intake</dt>
-                <dd className="text-right text-zinc-400">MR / HI / EN text &amp; voice</dd>
+                <dt className="font-semibold text-slate-900">01 · Multilingual Intake</dt>
+                <dd className="text-right text-slate-500">MR / HI / EN text &amp; voice</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="font-semibold text-zinc-200">02 · Vector RAG &amp; Cluster</dt>
-                <dd className="text-right text-zinc-400">Top-5 precedents · 7d dedup</dd>
+                <dt className="font-semibold text-slate-900">02 · Vector RAG &amp; Cluster</dt>
+                <dd className="text-right text-slate-500">Top-5 precedents · 7d dedup</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="font-semibold text-zinc-200">03 · Policy Gatekeeper</dt>
-                <dd className="text-right text-zinc-400">Zero auto-close on sensitive</dd>
+                <dt className="font-semibold text-slate-900">03 · Policy Gatekeeper</dt>
+                <dd className="text-right text-slate-500">Zero auto-close on sensitive</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="font-semibold text-zinc-200">04–05 · SLA &amp; Action Audit</dt>
-                <dd className="text-right text-zinc-400">Breach alerts · Langfuse trace</dd>
+                <dt className="font-semibold text-slate-900">04–05 · SLA &amp; Action Audit</dt>
+                <dd className="text-right text-slate-500">Breach alerts · Langfuse trace</dd>
               </div>
             </dl>
           </section>
