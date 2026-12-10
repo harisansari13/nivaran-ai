@@ -13,7 +13,11 @@ import {
   Wrench,
 } from "lucide-react";
 import { api } from "../api";
-import { CIVIC_EASE, DisplacementButton, StatusBadge } from "./ui/Primitives";
+import {
+  EASE_SMOOTH,
+  SPRING_SNAPPY,
+} from "../lib/motion";
+import { DisplacementButton, StatusBadge } from "./ui/Primitives";
 
 const GOOGLE_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
 
@@ -267,6 +271,7 @@ export default function GisOperationsView({
   const [uploadStatus, setUploadStatus] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyResults, setHistoryResults] = useState([]);
+  const [searchGeneration, setSearchGeneration] = useState(0);
 
   const markers = analytics?.gis_markers || [];
 
@@ -577,8 +582,10 @@ export default function GisOperationsView({
     try {
       const res = await api.searchHistory(historyQuery);
       setHistoryResults(res.history || []);
+      setSearchGeneration((g) => g + 1);
     } catch {
       setHistoryResults([]);
+      setSearchGeneration((g) => g + 1);
     }
   };
 
@@ -594,10 +601,11 @@ export default function GisOperationsView({
   ];
 
   const maxTalukaCount = talukaGroups[0]?.total || 1;
+  const visibleHistoryResults = historyResults.slice(0, 10);
 
   return (
     <div className="space-y-6">
-      {/* Clean Page Header + Solid Emerald Sub-Tab Switcher */}
+      {/* Clean Page Header + Solid Emerald Sliding Sub-Tab Switcher */}
       <div className="flex flex-col gap-4 border-b border-[#CBD8D2] pb-5 lg:flex-row lg:items-center lg:justify-between">
         <h2 className="font-display text-2xl font-bold tracking-normal text-slate-900 sm:text-3xl">
           GIS Map &amp; Audit Logs
@@ -612,14 +620,14 @@ export default function GisOperationsView({
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id)}
-                className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors ${
+                className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
                   active ? "text-white" : "text-slate-700 hover:text-slate-950"
                 }`}
               >
                 {active && (
                   <motion.span
-                    layoutId="ops-subtab-pill"
-                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    layoutId="gis-subtab-pill"
+                    transition={SPRING_SNAPPY}
                     className="absolute inset-0 -z-10 rounded-lg bg-emerald-700 shadow-sm"
                   />
                 )}
@@ -644,7 +652,7 @@ export default function GisOperationsView({
                   <button
                     type="button"
                     onClick={resetMapView}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 text-[11px] font-semibold text-slate-800 transition-colors hover:bg-white"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 text-[11px] font-semibold text-slate-800 transition-colors duration-150 hover:bg-white"
                   >
                     <RotateCcw className="h-3 w-3" />
                     Reset View
@@ -685,10 +693,7 @@ export default function GisOperationsView({
               <div className="mt-4 max-h-[360px] space-y-2.5 overflow-y-auto pr-1">
                 {talukaGroups.length > 0 ? (
                   talukaGroups.map((item) => {
-                    const widthPct = Math.max(
-                      12,
-                      Math.round((item.total / maxTalukaCount) * 100)
-                    );
+                    const ratio = Math.max(0.12, item.total / maxTalukaCount);
                     const isSelected = selectedTaluka === item.taluka;
                     const barFill =
                       item.sensitive > 0
@@ -698,11 +703,12 @@ export default function GisOperationsView({
                         : "bg-emerald-600";
 
                     return (
-                      <button
+                      <motion.button
                         key={item.taluka}
+                        whileTap={{ scale: 0.99 }}
                         type="button"
                         onClick={() => focusTalukaOnMap(item)}
-                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                        className={`w-full rounded-xl border p-3 text-left transition-colors duration-150 ${
                           isSelected
                             ? "border-emerald-600 bg-emerald-50/70 shadow-2xs"
                             : "border-[#CBD8D2] bg-[#F4F7F6] hover:border-emerald-400 hover:bg-white"
@@ -720,8 +726,8 @@ export default function GisOperationsView({
                         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#DCE6E1]">
                           <motion.div
                             initial={{ scaleX: 0 }}
-                            animate={{ scaleX: widthPct / 100 }}
-                            transition={{ duration: 0.4, ease: CIVIC_EASE }}
+                            animate={{ scaleX: ratio }}
+                            transition={{ duration: 0.45, ease: EASE_SMOOTH }}
                             className={`h-full w-full origin-left rounded-full ${barFill}`}
                           />
                         </div>
@@ -734,7 +740,7 @@ export default function GisOperationsView({
                             Sensitive: {item.sensitive}
                           </span>
                         </div>
-                      </button>
+                      </motion.button>
                     );
                   })
                 ) : (
@@ -786,7 +792,7 @@ export default function GisOperationsView({
               </thead>
               <tbody className="divide-y divide-[#CBD8D2]/70 bg-white">
                 {workOrders.map((w) => (
-                  <tr key={w.work_order_id} className="transition-colors hover:bg-[#F4F7F6]">
+                  <tr key={w.work_order_id} className="transition-colors duration-150 hover:bg-[#F4F7F6]">
                     <td className="px-4 py-3 font-mono font-bold tabular-nums text-slate-900">
                       {w.work_order_id}
                     </td>
@@ -868,7 +874,7 @@ export default function GisOperationsView({
               </thead>
               <tbody className="divide-y divide-[#CBD8D2]/70 bg-white">
                 {filteredLogs.map((l) => (
-                  <tr key={l.log_id} className="transition-colors hover:bg-[#F4F7F6]">
+                  <tr key={l.log_id} className="transition-colors duration-150 hover:bg-[#F4F7F6]">
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-slate-600">
                       {new Date(l.created_at).toLocaleString()}
                     </td>
@@ -990,40 +996,63 @@ export default function GisOperationsView({
               </DisplacementButton>
             </form>
             <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
-              {historyResults.map((h) => (
-                <div
-                  key={h.grievance_id}
-                  className="rounded-xl border border-[#CBD8D2] bg-white p-4 text-xs"
+              {visibleHistoryResults.length > 0 ? (
+                <motion.div
+                  key={searchGeneration}
+                  initial="hidden"
+                  animate="visible"
+                  variants={{
+                    hidden: { opacity: 0 },
+                    visible: {
+                      opacity: 1,
+                      transition: { staggerChildren: 0.03 },
+                    },
+                  }}
+                  className="space-y-2.5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
-                    <span className="font-mono tabular-nums text-slate-900">
-                      {h.grievance_id} · {h.category}
-                    </span>
-                    {h.similarity !== undefined && (
-                      <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-800">
-                        sim: {(h.similarity * 100).toFixed(1)}%
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 leading-relaxed text-slate-700">
-                    {h.complaint_snippet || h.complaint_text}
-                  </p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 text-slate-700">
-                      Taluka: {h.broad_location_taluka}
-                    </span>
-                    <span className="rounded border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 text-slate-700">
-                      Status: {h.status}
-                    </span>
-                    {h.resolution_text && (
-                      <span className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-emerald-900">
-                        {h.resolution_text}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {historyResults.length === 0 && (
+                  {visibleHistoryResults.map((h) => (
+                    <motion.div
+                      key={h.grievance_id}
+                      variants={{
+                        hidden: { opacity: 0, y: 6 },
+                        visible: {
+                          opacity: 1,
+                          y: 0,
+                          transition: { duration: 0.2, ease: EASE_SMOOTH },
+                        },
+                      }}
+                      className="rounded-xl border border-[#CBD8D2] bg-white p-4 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                        <span className="font-mono tabular-nums text-slate-900">
+                          {h.grievance_id} · {h.category}
+                        </span>
+                        {h.similarity !== undefined && (
+                          <span className="rounded-md border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-800">
+                            sim: {(h.similarity * 100).toFixed(1)}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 leading-relaxed text-slate-700">
+                        {h.complaint_snippet || h.complaint_text}
+                      </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="rounded border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 text-slate-700">
+                          Taluka: {h.broad_location_taluka}
+                        </span>
+                        <span className="rounded border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 text-slate-700">
+                          Status: {h.status}
+                        </span>
+                        {h.resolution_text && (
+                          <span className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-emerald-900">
+                            {h.resolution_text}
+                          </span>
+                        )}
+                      </div>
+                    </motion.div>
+                  ))}
+                </motion.div>
+              ) : (
                 <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F4F7F6] py-10 text-center text-xs text-slate-600">
                   Run a semantic search above to inspect top-k historical RAG precedents.
                 </div>

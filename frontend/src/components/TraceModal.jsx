@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { CIVIC_EASE } from "./ui/Primitives";
+import { EASE_SMOOTH, SPRING_SNAPPY } from "../lib/motion";
 
 function CollapsiblePayload({ title, data }) {
   const [open, setOpen] = useState(false);
@@ -20,7 +20,7 @@ function CollapsiblePayload({ title, data }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-slate-700 hover:text-slate-950"
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-slate-700 transition-colors duration-150 hover:text-slate-950"
       >
         <span>{title}</span>
         {open ? (
@@ -32,11 +32,11 @@ function CollapsiblePayload({ title, data }) {
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18, ease: CIVIC_EASE }}
-            className="overflow-hidden border-t border-[#CBD8D2]"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+            className="border-t border-[#CBD8D2]"
           >
             <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-slate-800">
               {JSON.stringify(data, null, 2)}
@@ -60,16 +60,16 @@ export default function TraceModal({ trace, onClose }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2, ease: CIVIC_EASE }}
+          transition={{ duration: 0.18, ease: EASE_SMOOTH }}
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="trace-dialog"
-            initial={{ opacity: 0, scale: 0.97, y: 10 }}
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={SPRING_SNAPPY}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#CBD8D2] bg-white shadow-2xl"
           >
@@ -90,7 +90,7 @@ export default function TraceModal({ trace, onClose }) {
                     href={traceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/25"
                   >
                     Open Langfuse <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -99,7 +99,7 @@ export default function TraceModal({ trace, onClose }) {
                   type="button"
                   onClick={onClose}
                   aria-label="Close trace modal"
-                  className="rounded-lg border border-white/25 bg-white/15 p-1.5 text-white transition hover:bg-white/25"
+                  className="rounded-lg border border-white/25 bg-white/15 p-1.5 text-white transition-colors duration-150 hover:bg-white/25"
                 >
                   <X className="h-4.5 w-4.5" />
                 </button>
@@ -122,12 +122,12 @@ export default function TraceModal({ trace, onClose }) {
                   return (
                     <motion.div
                       key={span.span_id || idx}
-                      initial={{ opacity: 0, y: 6 }}
+                      initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{
                         delay: idx * 0.04,
                         duration: 0.22,
-                        ease: CIVIC_EASE,
+                        ease: EASE_SMOOTH,
                       }}
                       className="relative rounded-xl border border-[#CBD8D2] bg-white p-4 shadow-2xs"
                     >

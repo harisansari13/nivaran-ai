@@ -16,7 +16,13 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import {
-  CIVIC_EASE,
+  EASE_SMOOTH,
+  SPRING_GENTLE,
+  SPRING_SNAPPY,
+  STAGGER_CONTAINER,
+  STAGGER_ITEM,
+} from "../lib/motion";
+import {
   DisplacementButton,
   KineticLoader,
   StatusBadge,
@@ -59,23 +65,6 @@ const PIPELINE_NODES = [
   { step: "05", title: "Action", role: "Route & Audit" },
 ];
 
-const bentoContainerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.04 },
-  },
-};
-
-const bentoItemVariants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.24, ease: CIVIC_EASE },
-  },
-};
-
 const cardClass =
   "rounded-2xl border border-[#CBD8D2] bg-white p-6 shadow-[0_2px_8px_rgba(15,23,42,0.05),0_10px_24px_-12px_rgba(4,120,87,0.08)]";
 
@@ -106,7 +95,19 @@ export default function CitizenPortal({
   const [trackedGrievance, setTrackedGrievance] = useState(null);
   const [disputeReason, setDisputeReason] = useState("");
   const [trackMsg, setTrackMsg] = useState("");
-  const [activePipelineNode, setActivePipelineNode] = useState(0);
+  const [manualPipelineNode, setManualPipelineNode] = useState(null);
+
+  // Sync sticky Redressal Pipeline active indicator with live execution flow
+  const isPipelineBusy = extracting || submitting;
+  const activePipelineNode = extracting
+    ? 0
+    : submitting
+    ? 3
+    : draftResult
+    ? 2
+    : submittedResult || trackedGrievance
+    ? 4
+    : manualPipelineNode ?? 0;
 
   const toggleVoiceInput = () => {
     const SpeechRecognition =
@@ -153,6 +154,7 @@ export default function CitizenPortal({
     }
     setError("");
     setSubmittedResult(null);
+    setManualPipelineNode(null);
     setExtracting(true);
     if (simHours !== null) setSimulatedHoursAgo(simHours);
 
@@ -276,7 +278,7 @@ export default function CitizenPortal({
         </p>
       </div>
 
-      {/* Full-Width 12-Col Grid (items-start so right sticky column stays compact) */}
+      {/* Full-Width 12-Col Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Left: File a Grievance + Confirmation Gate + Receipt */}
         <div className="flex flex-col gap-6 lg:col-span-7">
@@ -302,48 +304,51 @@ export default function CitizenPortal({
               </div>
             </div>
 
-            {/* Color-Tinted Quick Demo Cases */}
+            {/* Color-Tinted Quick Demo Cases (Mount-only stagger) */}
             <div className="mt-4">
               <div className="mb-2 text-xs font-semibold text-slate-600">
                 Quick Demo Cases
               </div>
               <motion.div
-                variants={bentoContainerVariants}
+                variants={STAGGER_CONTAINER}
                 initial="hidden"
                 animate="visible"
                 className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
               >
                 <motion.button
-                  variants={bentoItemVariants}
-                  whileHover={{ y: -1.5 }}
+                  variants={STAGGER_ITEM}
+                  whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.985 }}
+                  transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("routine")}
-                  className="flex items-center gap-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-950 transition-colors hover:border-emerald-400 hover:bg-emerald-100/80"
+                  className="flex items-center gap-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-950 transition-colors duration-150 hover:border-emerald-400 hover:bg-emerald-100/80"
                 >
                   <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
                   <span>1. Routine Case</span>
                 </motion.button>
 
                 <motion.button
-                  variants={bentoItemVariants}
-                  whileHover={{ y: -1.5 }}
+                  variants={STAGGER_ITEM}
+                  whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.985 }}
+                  transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("sensitive")}
-                  className="flex items-center gap-2.5 rounded-xl border border-rose-200/90 bg-rose-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-rose-950 transition-colors hover:border-rose-400 hover:bg-rose-100/80"
+                  className="flex items-center gap-2.5 rounded-xl border border-rose-200/90 bg-rose-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-rose-950 transition-colors duration-150 hover:border-rose-400 hover:bg-rose-100/80"
                 >
                   <span className="h-2 w-2 shrink-0 rounded-full bg-rose-600" />
                   <span>2. Sensitive &amp; Masked</span>
                 </motion.button>
 
                 <motion.button
-                  variants={bentoItemVariants}
-                  whileHover={{ y: -1.5 }}
+                  variants={STAGGER_ITEM}
+                  whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.985 }}
+                  transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("sla_dup")}
-                  className="flex items-center gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-amber-950 transition-colors hover:border-amber-400 hover:bg-amber-100/80"
+                  className="flex items-center gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-amber-950 transition-colors duration-150 hover:border-amber-400 hover:bg-amber-100/80"
                 >
                   <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
                   <span>3. Marathi SLA Alert</span>
@@ -361,12 +366,13 @@ export default function CitizenPortal({
                   placeholder="Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')..."
                   className="min-h-[190px] w-full rounded-xl border border-[#CBD5E1] bg-[#F4F7F6] p-4 pr-14 text-sm leading-relaxed text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.94 }}
                   type="button"
                   onClick={toggleVoiceInput}
                   title="Voice Input (Web Speech API)"
                   aria-label="Toggle Voice Input"
-                  className={`absolute bottom-3.5 right-3.5 rounded-xl border p-2.5 shadow-sm transition ${
+                  className={`absolute bottom-3.5 right-3.5 rounded-xl border p-2.5 shadow-sm transition-colors duration-150 ${
                     listening
                       ? "animate-pulse border-rose-600 bg-rose-600 text-white"
                       : "border-[#CBD5E1] bg-white text-slate-700 hover:border-emerald-600 hover:text-emerald-700"
@@ -377,7 +383,7 @@ export default function CitizenPortal({
                   ) : (
                     <Mic className="h-4 w-4" />
                   )}
-                </button>
+                </motion.button>
               </div>
 
               {/* Compact Demo Age Bar */}
@@ -400,7 +406,7 @@ export default function CitizenPortal({
                         key={chip.hours}
                         type="button"
                         onClick={() => setSimulatedHoursAgo(chip.hours)}
-                        className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition ${
+                        className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors duration-150 ${
                           active
                             ? chip.hours >= 96
                               ? "border-amber-400 bg-amber-100 text-amber-950"
@@ -450,15 +456,15 @@ export default function CitizenPortal({
             </div>
           </section>
 
-          {/* Stage 2: High-Authority Citizen Confirmation Gate */}
+          {/* Stage 2: Citizen Confirmation Gate */}
           <AnimatePresence>
             {draftResult && (
               <motion.form
                 key="confirmation-gate"
-                initial={{ opacity: 0, y: 12, scale: 0.99 }}
+                initial={{ opacity: 0, y: 14, scale: 0.99 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.99 }}
-                transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={SPRING_GENTLE}
                 onSubmit={handleConfirmSubmit}
                 className={`overflow-hidden rounded-2xl border bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.18)] ${
                   isSensitiveDraft ? "border-rose-400" : "border-emerald-600/50"
@@ -624,7 +630,7 @@ export default function CitizenPortal({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.22, ease: CIVIC_EASE }}
+                transition={{ duration: 0.22, ease: EASE_SMOOTH }}
                 className="rounded-2xl border border-emerald-300 bg-white p-6 shadow-[0_2px_12px_rgba(4,120,87,0.1)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CBD8D2] pb-3.5">
@@ -640,7 +646,7 @@ export default function CitizenPortal({
                         href={submittedResult.langfuse_trace_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-white"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:bg-white"
                       >
                         Langfuse URL <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700" />
                       </a>
@@ -744,7 +750,7 @@ export default function CitizenPortal({
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: CIVIC_EASE }}
+                transition={{ duration: 0.2, ease: EASE_SMOOTH }}
                 className="mt-4 space-y-3 rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-4 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD8D2] pb-2.5">
@@ -830,7 +836,7 @@ export default function CitizenPortal({
             )}
           </section>
 
-          {/* Compact 5-Step Redressal Pipeline Card (No flex-1 stretch) */}
+          {/* Sticky 5-Step Redressal Pipeline with sliding active ring */}
           <section className={cardClass}>
             <div className="border-b border-[#CBD8D2]/70 pb-3.5">
               <h4 className="font-display text-base font-semibold tracking-normal text-slate-900">
@@ -846,24 +852,35 @@ export default function CitizenPortal({
               {PIPELINE_NODES.map((node, idx) => {
                 const selected = activePipelineNode === idx;
                 return (
-                  <button
+                  <motion.button
                     key={node.step}
+                    whileTap={{ scale: 0.97 }}
                     type="button"
-                    onClick={() => setActivePipelineNode(idx)}
-                    className={`relative z-10 flex flex-col items-center rounded-xl border px-2 py-3 text-center transition-all ${
+                    onClick={() => setManualPipelineNode(idx)}
+                    className={`relative z-10 flex flex-col items-center rounded-xl border px-2 py-3 text-center transition-colors duration-150 ${
                       selected
-                        ? "border-emerald-700 bg-emerald-700 text-white shadow-md"
+                        ? "border-transparent text-white"
                         : "border-[#CBD5E1] bg-[#F4F8F6] text-slate-900 hover:border-emerald-500 hover:bg-white"
                     }`}
                   >
+                    {selected && (
+                      <motion.span
+                        layoutId="pipeline-active-ring"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 -z-10 rounded-xl border border-emerald-700 bg-emerald-700 shadow-md"
+                      />
+                    )}
                     <span
-                      className={`flex h-6 w-6 items-center justify-center rounded-full font-mono text-[10px] font-bold tabular-nums ${
+                      className={`relative flex h-6 w-6 items-center justify-center rounded-full font-mono text-[10px] font-bold tabular-nums ${
                         selected
                           ? "bg-white/20 text-white"
                           : "border border-[#CBD8D2] bg-white text-emerald-800"
                       }`}
                     >
-                      {node.step}
+                      {selected && isPipelineBusy && (
+                        <span className="absolute inset-0 animate-ping rounded-full bg-white/60" />
+                      )}
+                      <span className="relative">{node.step}</span>
                     </span>
                     <span
                       className={`mt-2 text-xs font-semibold tracking-normal ${
@@ -879,7 +896,7 @@ export default function CitizenPortal({
                     >
                       {node.role}
                     </span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

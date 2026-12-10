@@ -7,10 +7,10 @@ import GisOperationsView from "./components/GisOperationsView";
 import OfficerDashboard from "./components/OfficerDashboard";
 import TraceModal from "./components/TraceModal";
 import {
-  CIVIC_EASE,
   DynamicIslandStatus,
   SpotlightNavbar,
 } from "./components/ui/Primitives";
+import { TAB_PAGE_VARIANTS } from "./lib/motion";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("citizen");
@@ -130,10 +130,10 @@ export default function App() {
             {activeTab === "citizen" && (
               <motion.div
                 key="tab-citizen"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: CIVIC_EASE }}
+                variants={TAB_PAGE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
               >
                 <CitizenPortal
                   categories={categories}
@@ -146,10 +146,10 @@ export default function App() {
             {activeTab === "officer" && (
               <motion.div
                 key="tab-officer"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: CIVIC_EASE }}
+                variants={TAB_PAGE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
               >
                 <OfficerDashboard
                   grievances={grievances}
@@ -165,10 +165,10 @@ export default function App() {
             {activeTab === "operations" && (
               <motion.div
                 key="tab-operations"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: CIVIC_EASE }}
+                variants={TAB_PAGE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
               >
                 <GisOperationsView
                   analytics={analytics}

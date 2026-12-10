@@ -17,27 +17,15 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import {
-  CIVIC_EASE,
+  EASE_SMOOTH,
+  SPRING_SNAPPY,
+  STAGGER_CONTAINER,
+  STAGGER_ITEM,
+} from "../lib/motion";
+import {
   DisplacementButton,
   StatusBadge,
 } from "./ui/Primitives";
-
-const kpiGridVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.04 },
-  },
-};
-
-const kpiItemVariants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.24, ease: CIVIC_EASE },
-  },
-};
 
 const cardClass =
   "rounded-2xl border border-[#CBD8D2] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.05),0_10px_24px_-12px_rgba(4,120,87,0.08)]";
@@ -70,7 +58,7 @@ export default function OfficerDashboard({
   });
 
   const showBanner = (type, text) => {
-    setActionBanner({ type, text });
+    setActionBanner({ id: Date.now(), type, text });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -204,17 +192,41 @@ export default function OfficerDashboard({
     },
   ];
 
+  const filterOptions = [
+    ["ALL", "All Grievances"],
+    ["HUMAN_REVIEW", "Human Review / Disputed"],
+    ["SENSITIVE", "Sensitive / Identity Hidden"],
+    ["SLA_ALERT", "SLA Breach Risk"],
+    ["AUTO_RESOLVED", "Auto Resolved"],
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Dismissible Action Banner */}
+      {/* Dismissible Action Banner with 403 Guardrail Micro-Shake */}
       <AnimatePresence>
         {actionBanner && (
           <motion.div
-            key="officer-action-banner"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
+            key={actionBanner.id}
+            initial={{ opacity: 0, y: -12 }}
+            animate={
+              actionBanner.type === "blocked"
+                ? {
+                    opacity: 1,
+                    y: 0,
+                    x: [0, -6, 6, -4, 4, 0],
+                  }
+                : { opacity: 1, y: 0 }
+            }
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2, ease: CIVIC_EASE }}
+            transition={
+              actionBanner.type === "blocked"
+                ? {
+                    opacity: { duration: 0.18, ease: EASE_SMOOTH },
+                    y: { duration: 0.2, ease: EASE_SMOOTH },
+                    x: { duration: 0.35, ease: "easeInOut" },
+                  }
+                : { duration: 0.2, ease: EASE_SMOOTH }
+            }
             role="alert"
             className={`sticky top-20 z-20 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold shadow-md ${
               actionBanner.type === "blocked"
@@ -234,7 +246,7 @@ export default function OfficerDashboard({
               type="button"
               onClick={() => setActionBanner(null)}
               aria-label="Dismiss alert"
-              className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 hover:bg-[#F4F7F6]"
+              className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 transition-colors duration-150 hover:bg-[#F4F7F6]"
             >
               <X className="h-3.5 w-3.5" /> Dismiss
             </button>
@@ -252,9 +264,9 @@ export default function OfficerDashboard({
         </DisplacementButton>
       </div>
 
-      {/* KPI Bento Row with 4px Top Accent Bar & Colored Icon Badges */}
+      {/* KPI Bento Row (Mount-Only Stagger + Hover Lift) */}
       <motion.div
-        variants={kpiGridVariants}
+        variants={STAGGER_CONTAINER}
         initial="hidden"
         animate="visible"
         className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-5"
@@ -264,9 +276,9 @@ export default function OfficerDashboard({
           return (
             <motion.div
               key={tile.label}
-              variants={kpiItemVariants}
-              whileHover={{ y: -1.5 }}
-              transition={{ duration: 0.16, ease: CIVIC_EASE }}
+              variants={STAGGER_ITEM}
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.16, ease: EASE_SMOOTH }}
               className={`relative flex flex-col justify-between overflow-hidden p-5 pt-6 ${cardClass}`}
             >
               <div
@@ -383,29 +395,31 @@ export default function OfficerDashboard({
         </div>
       )}
 
-      {/* Filter Bar */}
+      {/* Sliding Pill Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD8D2] bg-white px-4 py-2.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            ["ALL", "All Grievances"],
-            ["HUMAN_REVIEW", "Human Review / Disputed"],
-            ["SENSITIVE", "Sensitive / Identity Hidden"],
-            ["SLA_ALERT", "SLA Breach Risk"],
-            ["AUTO_RESOLVED", "Auto Resolved"],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilterPolicy(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold tracking-normal transition ${
-                filterPolicy === key
-                  ? "bg-emerald-700 text-white shadow-2xs"
-                  : "bg-transparent text-slate-700 hover:bg-[#F4F7F6] hover:text-slate-950"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          {filterOptions.map(([key, label]) => {
+            const active = filterPolicy === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilterPolicy(key)}
+                className={`relative z-10 rounded-lg px-3 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
+                  active ? "text-white" : "text-slate-700 hover:bg-[#F4F7F6] hover:text-slate-950"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="queue-filter-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 -z-10 rounded-lg bg-emerald-700 shadow-2xs"
+                  />
+                )}
+                {label}
+              </button>
+            );
+          })}
         </div>
         <span className="ml-auto font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
           Showing {filtered.length} of {grievances.length}
@@ -425,6 +439,7 @@ export default function OfficerDashboard({
               assigned_officer: g.assigned_officer,
             };
             const conf = Number(g.ai_confidence || 0);
+            const confRatio = Math.max(0.02, Math.min(1, conf));
             const isResolved =
               g.status === "RESOLVED" || g.status === "AUTO_RESOLVED";
             const railClass =
@@ -482,14 +497,15 @@ export default function OfficerDashboard({
                     </div>
                   </div>
 
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.985 }}
                     type="button"
                     onClick={() => onOpenTrace(g.grievance_id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors hover:border-emerald-500 hover:bg-white"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:border-emerald-500 hover:bg-white"
                   >
                     <Activity className="h-3.5 w-3.5 text-emerald-700" />
                     Inspect Trace
-                  </button>
+                  </motion.button>
                 </div>
 
                 <div className="mt-4 grid gap-5 lg:grid-cols-12">
@@ -532,13 +548,9 @@ export default function OfficerDashboard({
                       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E3ECE8]">
                         <motion.div
                           initial={{ scaleX: 0 }}
-                          animate={{ scaleX: 1 }}
-                          transition={{ duration: 0.45, ease: CIVIC_EASE }}
-                          style={{
-                            width: `${Math.round(conf * 100)}%`,
-                            transformOrigin: "left",
-                          }}
-                          className={`h-full rounded-full ${
+                          animate={{ scaleX: confRatio }}
+                          transition={{ duration: 0.45, ease: EASE_SMOOTH }}
+                          className={`h-full w-full origin-left rounded-full ${
                             conf >= 0.85 ? "bg-emerald-600" : "bg-amber-500"
                           }`}
                         />
@@ -557,7 +569,7 @@ export default function OfficerDashboard({
                             type="button"
                             onClick={() => onOpenTrace(g.grievance_id)}
                             title="Inspect trace with retrieved precedent ID"
-                            className="rounded-md border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-800 transition hover:border-emerald-500 hover:bg-white"
+                            className="rounded-md border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-800 transition-colors duration-150 hover:border-emerald-500 hover:bg-white"
                           >
                             {cid}
                           </button>

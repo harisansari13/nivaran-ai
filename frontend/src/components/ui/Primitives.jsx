@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { EASE_SMOOTH, SPRING_SNAPPY } from "../../lib/motion";
 
-export const CIVIC_EASE = [0.22, 1, 0.36, 1];
+export const CIVIC_EASE = EASE_SMOOTH;
 
 /**
- * Centered Mist-Slate tab bar with solid Sovereign Emerald active pill.
+ * Centered Mist-Slate tab bar with solid Sovereign Emerald sliding pill.
  */
 export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
   return (
@@ -20,7 +21,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
             key={tab.id}
             type="button"
             onClick={() => onSelect(tab.id)}
-            className={`relative z-10 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors ${
+            className={`relative z-10 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
               isActive
                 ? "text-white"
                 : "text-slate-700 hover:text-slate-950"
@@ -28,8 +29,8 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
           >
             {isActive && (
               <motion.span
-                layoutId="nav-spotlight-pill"
-                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                layoutId="nav-active-pill"
+                transition={SPRING_SNAPPY}
                 className="absolute inset-0 -z-10 rounded-full bg-emerald-700 shadow-sm"
               />
             )}
@@ -58,7 +59,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
 }
 
 /**
- * Emerald-tinted live status pill with pulsing #10B981 indicator.
+ * Skiper UI Dynamic Island live status pill with GPU pulse & vertical flip count transition.
  */
 export function DynamicIslandStatus({ health, activeReviewCount }) {
   const [open, setOpen] = useState(false);
@@ -78,7 +79,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-100/70"
+        className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-2xs transition-colors duration-150 hover:border-emerald-300 hover:bg-emerald-100/70"
         title={`${modelLabel} · ${dbLabel}`}
       >
         <span className="relative flex h-2 w-2 shrink-0">
@@ -91,11 +92,22 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
             }`}
           />
         </span>
-        <span className="tracking-normal">
-          Live · Review:{" "}
-          <strong className="font-mono font-bold tabular-nums">
-            {activeReviewCount}
-          </strong>
+        <span className="inline-flex items-center gap-1 tracking-normal">
+          <span>Live · Review:</span>
+          <span className="relative inline-flex h-4 min-w-[1ch] items-center justify-center overflow-hidden">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.strong
+                key={activeReviewCount}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: EASE_SMOOTH }}
+                className="font-mono font-bold tabular-nums"
+              >
+                {activeReviewCount}
+              </motion.strong>
+            </AnimatePresence>
+          </span>
         </span>
       </button>
 
@@ -105,7 +117,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
             initial={{ opacity: 0, y: 4, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: CIVIC_EASE }}
+            transition={{ duration: 0.16, ease: EASE_SMOOTH }}
             className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#CBD8D2] bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 shadow-md"
           >
             {modelLabel} · {dbLabel}
@@ -118,7 +130,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
 }
 
 /**
- * Sovereign Emerald gradient primary CTAs + crisp Slate/Tinted secondary controls.
+ * Sovereign Emerald gradient primary CTAs (with GPU sheen sweep) & crisp Slate/Tinted secondary controls.
  */
 export function DisplacementButton({
   children,
@@ -127,11 +139,12 @@ export function DisplacementButton({
   disabled = false,
   ...props
 }) {
+  const isPrimary = variant === "primary" || variant === "emerald";
   const variants = {
     primary:
-      "bg-gradient-to-r from-[#047857] to-[#0F766E] hover:from-[#065F46] hover:to-[#115E59] text-white border border-[#047857] shadow-[0_4px_14px_rgba(4,120,87,0.28)] font-semibold",
+      "btn-sheen bg-gradient-to-r from-[#047857] to-[#0F766E] hover:from-[#065F46] hover:to-[#115E59] text-white border border-[#047857] shadow-[0_4px_14px_rgba(4,120,87,0.28)] font-semibold",
     emerald:
-      "bg-gradient-to-r from-[#047857] to-[#0F766E] hover:from-[#065F46] hover:to-[#115E59] text-white border border-[#047857] shadow-[0_4px_14px_rgba(4,120,87,0.28)] font-semibold",
+      "btn-sheen bg-gradient-to-r from-[#047857] to-[#0F766E] hover:from-[#065F46] hover:to-[#115E59] text-white border border-[#047857] shadow-[0_4px_14px_rgba(4,120,87,0.28)] font-semibold",
     slate:
       "bg-[#0F172A] hover:bg-slate-800 text-white border border-[#0F172A] shadow-sm font-semibold",
     secondary:
@@ -146,11 +159,11 @@ export function DisplacementButton({
 
   return (
     <motion.button
-      whileHover={disabled ? undefined : { y: -1.5 }}
+      whileHover={disabled || isPrimary ? undefined : { y: -1 }}
       whileTap={disabled ? undefined : { scale: 0.985, y: 0 }}
-      transition={{ duration: 0.16, ease: CIVIC_EASE }}
+      transition={{ duration: 0.14, ease: EASE_SMOOTH }}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
         variants[variant] || variants.primary
       } ${className}`}
       {...props}
@@ -161,18 +174,23 @@ export function DisplacementButton({
 }
 
 /**
- * Minimal kinetic bar loader.
+ * GPU-composited kinetic bar loader.
  */
 export function KineticLoader({ label = "Processing" }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <motion.span
+      initial={{ opacity: 0, y: 3 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+      className="inline-flex items-center gap-2"
+    >
       <span className="inline-flex items-end gap-0.5">
         {[0, 1, 2].map((i) => (
           <motion.span
             key={i}
             animate={{ scaleY: [0.45, 1, 0.45], opacity: [0.55, 1, 0.55] }}
             transition={{
-              duration: 0.75,
+              duration: 0.72,
               repeat: Infinity,
               delay: i * 0.14,
               ease: "easeInOut",
@@ -182,7 +200,7 @@ export function KineticLoader({ label = "Processing" }) {
         ))}
       </span>
       <span>{label}</span>
-    </span>
+    </motion.span>
   );
 }
 
