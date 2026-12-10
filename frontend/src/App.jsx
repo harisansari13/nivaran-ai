@@ -83,26 +83,16 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="civic-alabaster-bg flex min-h-screen w-full flex-col text-slate-900">
-        <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+      <div className="porcelain-bg flex min-h-screen w-full flex-col text-[#182230]">
+        <header className="sticky top-0 z-30 w-full border-b border-[#E7E5E0] bg-[#F7F6F2]/85 backdrop-blur-md">
           <div className="grid w-full grid-cols-1 items-center gap-4 px-6 py-3 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
-            <div className="flex items-center gap-3 justify-self-start">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white shadow-sm">
-                <ShieldCheck className="h-4.5 w-4.5" />
+            <div className="flex items-center gap-2.5 justify-self-start">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-sm">
+                <ShieldCheck className="h-4 w-4" />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="font-display text-base font-bold tracking-[-0.015em] text-slate-900">
-                    NivaranAI
-                  </h1>
-                  <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-800">
-                    NANDED · HF4
-                  </span>
-                </div>
-                <p className="whitespace-nowrap text-[11px] text-slate-500">
-                  Civic Redressal Engine · LangGraph &amp; Policy Gate
-                </p>
-              </div>
+              <h1 className="font-display text-base font-bold tracking-normal text-[#182230]">
+                NivaranAI
+              </h1>
             </div>
 
             <div className="justify-self-center">
@@ -193,14 +183,9 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-slate-200/80 bg-white/80">
-          <div className="flex w-full flex-col items-center justify-between gap-2 px-6 py-4 text-xs text-slate-500 sm:flex-row lg:px-10">
-            <span className="font-semibold text-slate-800">
-              NivaranAI · Nanded District Civic Redressal Engine
-            </span>
-            <span className="font-mono text-[11px] text-slate-500">
-              5-Agent LangGraph · Supabase pgvector · Langfuse Observability
-            </span>
+        <footer className="w-full border-t border-[#E7E5E0] bg-[#F7F6F2]">
+          <div className="flex w-full items-center justify-between px-6 py-4 text-xs text-[#57534E] lg:px-10">
+            <span>NivaranAI · Nanded District</span>
           </div>
         </footer>
 

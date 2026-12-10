@@ -4,34 +4,14 @@ import { AnimatePresence, motion } from "framer-motion";
 export const CIVIC_EASE = [0.22, 1, 0.36, 1];
 
 /**
- * Vengeance UI Spotlight Tab Bar (Civic Light Edition) with Framer Motion layoutId pill.
+ * Centered soft-sand tab bar with smooth Framer Motion layoutId pill.
  */
 export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
-  const [hoverPos, setHoverPos] = useState({ x: 0, y: 0, active: false });
-
   return (
     <nav
       aria-label="Primary Workspace Navigation"
-      onMouseMove={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        setHoverPos({
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-          active: true,
-        });
-      }}
-      onMouseLeave={() => setHoverPos((prev) => ({ ...prev, active: false }))}
-      className="relative flex flex-wrap items-center gap-1 rounded-full border border-slate-200/80 bg-slate-100 p-1"
+      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#E7E5E0] bg-[#ECEAE3] p-1"
     >
-      {hoverPos.active && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full transition-opacity duration-200"
-          style={{
-            background: `radial-gradient(130px circle at ${hoverPos.x}px ${hoverPos.y}px, rgba(5,150,105,0.09), transparent 70%)`,
-          }}
-        />
-      )}
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
@@ -42,29 +22,29 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
             onClick={() => onSelect(tab.id)}
             className={`relative z-10 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors ${
               isActive
-                ? "text-slate-900"
-                : "text-slate-600 hover:text-slate-900"
+                ? "text-[#182230]"
+                : "text-[#57534E] hover:text-[#182230]"
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId="nav-spotlight-pill"
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 -z-10 rounded-full border border-slate-200/70 bg-white shadow-sm"
+                className="absolute inset-0 -z-10 rounded-full bg-white shadow-sm"
               />
             )}
             <Icon
               className={`h-3.5 w-3.5 shrink-0 ${
-                isActive ? "text-emerald-700" : "text-slate-500"
+                isActive ? "text-[#0F766E]" : "text-[#57534E]"
               }`}
             />
             <span>{tab.label}</span>
             {tab.badge !== undefined && tab.badge !== null && (
               <span
-                className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                   isActive
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-white/80 text-slate-700"
+                    ? "border-[#E7E5E0] bg-[#F2F1EC] text-[#182230]"
+                    : "border-[#E7E5E0] bg-white/80 text-[#57534E]"
                 }`}
               >
                 {tab.badge}
@@ -78,10 +58,10 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
 }
 
 /**
- * Skiper UI Dynamic Island live status pill (High-contrast slate-900 pill).
+ * Refined light status pill showing live review count with hover/click telemetry tooltip.
  */
 export function DynamicIslandStatus({ health, activeReviewCount }) {
-  const [expanded, setExpanded] = useState(false);
+  const [open, setOpen] = useState(false);
   const isHealthy = health?.status === "healthy";
   const dbLabel =
     health?.database_backend === "supabase_pgvector"
@@ -90,65 +70,55 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
   const modelLabel = health?.gemini_enabled ? "Gemini 2.5" : "Offline NLP";
 
   return (
-    <motion.button
-      type="button"
-      onClick={() => setExpanded((v) => !v)}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
-      layout
-      transition={{ type: "spring", stiffness: 380, damping: 30 }}
-      className="relative flex items-center gap-2.5 overflow-hidden rounded-full border border-slate-800 bg-slate-900 px-3.5 py-1.5 text-[11px] font-medium text-white shadow-sm"
-      title="Live Pipeline Telemetry"
+    <div
+      className="relative inline-flex items-center"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
     >
-      <span className="relative flex h-2 w-2 shrink-0">
-        {isHealthy && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-        )}
-        <span
-          className={`relative inline-flex h-2 w-2 rounded-full ${
-            isHealthy ? "bg-emerald-400" : "bg-amber-400"
-          }`}
-        />
-      </span>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-full border border-[#E7E5E0] bg-white px-3.5 py-1.5 text-xs font-medium text-[#182230] shadow-[0_1px_2px_rgba(24,34,48,0.04)] transition-colors hover:border-[#D6D3CD]"
+        title={`${modelLabel} · ${dbLabel}`}
+      >
+        <span className="relative flex h-2 w-2 shrink-0">
+          {isHealthy && (
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+          )}
+          <span
+            className={`relative inline-flex h-2 w-2 rounded-full ${
+              isHealthy ? "bg-emerald-600" : "bg-amber-500"
+            }`}
+          />
+        </span>
+        <span className="tracking-normal">
+          Live · Review:{" "}
+          <strong className="font-mono font-semibold tabular-nums">
+            {activeReviewCount}
+          </strong>
+        </span>
+      </button>
 
-      <span className="font-mono tracking-normal tabular-nums text-white">
-        {isHealthy ? modelLabel : "Syncing..."}
-      </span>
-
-      <span className="h-3 w-px bg-white/20" />
-
-      <span className="font-mono text-sky-300 tabular-nums">{dbLabel}</span>
-
-      <span className="h-3 w-px bg-white/20" />
-
-      <span className="font-mono text-slate-300 tabular-nums">
-        Review:{" "}
-        <strong className="font-bold text-emerald-400">
-          {activeReviewCount}
-        </strong>
-      </span>
-
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.span
-            key="island-extra"
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: "auto" }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.18, ease: CIVIC_EASE }}
-            className="hidden items-center gap-2 overflow-hidden whitespace-nowrap font-mono text-[10px] text-slate-400 sm:inline-flex"
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: CIVIC_EASE }}
+            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#E7E5E0] bg-white px-3 py-1.5 text-[11px] font-medium text-[#57534E] shadow-md"
           >
-            <span className="h-3 w-px bg-white/20" />
-            <span>{health?.langfuse_enabled ? "Langfuse Live" : "Local Trace"}</span>
-          </motion.span>
+            {modelLabel} · {dbLabel}
+            {health?.langfuse_enabled ? " · Langfuse" : ""}
+          </motion.div>
         )}
       </AnimatePresence>
-    </motion.button>
+    </div>
   );
 }
 
 /**
- * Vengeance UI displacement button (Deep Civic Emerald primary CTA & clean light variants).
+ * Authoritative Deep Civic Slate primary CTA & clean Warm Porcelain secondary buttons.
  */
 export function DisplacementButton({
   children,
@@ -159,13 +129,13 @@ export function DisplacementButton({
 }) {
   const variants = {
     primary:
-      "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 shadow-sm font-semibold",
+      "bg-[#182230] hover:bg-[#0F172A] text-white border border-[#182230] shadow-sm font-semibold",
     secondary:
-      "bg-white text-slate-800 border border-slate-300 hover:border-slate-400 hover:bg-slate-50 shadow-2xs",
+      "bg-white text-[#182230] border border-[#E7E5E0] hover:border-[#CFCBC2] hover:bg-[#F2F1EC]",
     emerald:
       "bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-700 shadow-sm font-semibold",
     cyan:
-      "bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 hover:border-sky-300",
+      "bg-[#F2F1EC] text-[#182230] border border-[#E7E5E0] hover:border-[#0F766E]/40 hover:bg-white",
     danger:
       "bg-rose-600 text-white border border-rose-600 hover:bg-rose-700 shadow-sm font-semibold",
     dangerOutline:
@@ -174,9 +144,9 @@ export function DisplacementButton({
 
   return (
     <motion.button
-      whileHover={disabled ? undefined : { y: -1 }}
+      whileHover={disabled ? undefined : { y: -1.5 }}
       whileTap={disabled ? undefined : { scale: 0.985, y: 0 }}
-      transition={{ duration: 0.14, ease: CIVIC_EASE }}
+      transition={{ duration: 0.16, ease: CIVIC_EASE }}
       disabled={disabled}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         variants[variant] || variants.primary
@@ -189,7 +159,7 @@ export function DisplacementButton({
 }
 
 /**
- * Vengeance UI kinetic bar loader.
+ * Minimal kinetic bar loader.
  */
 export function KineticLoader({ label = "Processing" }) {
   return (
@@ -215,7 +185,7 @@ export function KineticLoader({ label = "Processing" }) {
 }
 
 /**
- * Vengeance UI animated tooltip.
+ * Clean light animated tooltip.
  */
 export function AnimatedTooltip({ content, children }) {
   const [open, setOpen] = useState(false);
@@ -234,7 +204,7 @@ export function AnimatedTooltip({ content, children }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.97 }}
             transition={{ duration: 0.15, ease: CIVIC_EASE }}
-            className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-60 -translate-x-1/2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-[11px] font-normal leading-snug text-white shadow-xl"
+            className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-2 w-60 -translate-x-1/2 rounded-lg border border-[#E7E5E0] bg-[#182230] px-3 py-2 text-[11px] font-normal leading-snug text-white shadow-lg"
           >
             {content}
           </motion.div>
@@ -245,7 +215,7 @@ export function AnimatedTooltip({ content, children }) {
 }
 
 /**
- * Semantic Light-Mode Pill Badge.
+ * Semantic Status Badge — Emerald, Amber, and Rose reserved strictly for real status indicators.
  */
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
@@ -256,9 +226,9 @@ export function StatusBadge({ status, icon: Icon }) {
     HUMAN_REVIEW: "bg-amber-50 text-amber-800 border-amber-200",
     DISPUTED_REOPENED: "bg-rose-50 text-rose-800 border-rose-200",
     SENSITIVE: "bg-rose-50 text-rose-800 border-rose-200",
-    "IDENTITY HIDDEN": "bg-sky-50 text-sky-800 border-sky-200",
-    IN_PROGRESS: "bg-sky-50 text-sky-800 border-sky-200",
-    OPEN: "bg-slate-100 text-slate-700 border-slate-200",
+    "IDENTITY HIDDEN": "bg-[#F2F1EC] text-[#182230] border-[#E7E5E0]",
+    IN_PROGRESS: "bg-[#F2F1EC] text-[#0F766E] border-[#E7E5E0]",
+    OPEN: "bg-[#F2F1EC] text-[#57534E] border-[#E7E5E0]",
   };
   const dotColors = {
     AUTO_RESOLVED: "bg-emerald-600",
@@ -267,21 +237,21 @@ export function StatusBadge({ status, icon: Icon }) {
     HUMAN_REVIEW: "bg-amber-600",
     DISPUTED_REOPENED: "bg-rose-600",
     SENSITIVE: "bg-rose-600",
-    "IDENTITY HIDDEN": "bg-sky-600",
-    IN_PROGRESS: "bg-sky-600",
-    OPEN: "bg-slate-500",
+    "IDENTITY HIDDEN": "bg-[#182230]",
+    IN_PROGRESS: "bg-[#0F766E]",
+    OPEN: "bg-[#57534E]",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider tabular-nums ${
-        styles[s] || "border-slate-200 bg-slate-50 text-slate-700"
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide tabular-nums ${
+        styles[s] || "border-[#E7E5E0] bg-[#F2F1EC] text-[#57534E]"
       }`}
     >
       {Icon ? (
         <Icon className="h-3 w-3 shrink-0" />
       ) : (
-        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-slate-500"}`} />
+        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-[#57534E]"}`} />
       )}
       {status}
     </span>

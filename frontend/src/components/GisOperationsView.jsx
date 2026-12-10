@@ -42,28 +42,28 @@ const NANDED_TALUKA_CENTROIDS = {
 };
 
 const LIGHT_CIVIC_MAP_STYLES = [
-  { elementType: "geometry", stylers: [{ color: "#f6f7f5" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#334155" }] },
+  { elementType: "geometry", stylers: [{ color: "#f7f6f2" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#475569" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#ffffff" }] },
   {
     featureType: "administrative",
     elementType: "geometry.stroke",
-    stylers: [{ color: "#cbd5e1" }],
+    stylers: [{ color: "#d6d3cd" }],
   },
   {
     featureType: "administrative.locality",
     elementType: "labels.text.fill",
-    stylers: [{ color: "#0f172a" }],
+    stylers: [{ color: "#182230" }],
   },
   {
     featureType: "poi",
     elementType: "geometry",
-    stylers: [{ color: "#eef2f6" }],
+    stylers: [{ color: "#efede7" }],
   },
   {
     featureType: "poi.park",
     elementType: "geometry",
-    stylers: [{ color: "#e6f4ea" }],
+    stylers: [{ color: "#e6f2ec" }],
   },
   {
     featureType: "road",
@@ -73,12 +73,12 @@ const LIGHT_CIVIC_MAP_STYLES = [
   {
     featureType: "road",
     elementType: "geometry.stroke",
-    stylers: [{ color: "#e2e8f0" }],
+    stylers: [{ color: "#e7e5e0" }],
   },
   {
     featureType: "water",
     elementType: "geometry",
-    stylers: [{ color: "#dbeafe" }],
+    stylers: [{ color: "#dce8f2" }],
   },
 ];
 
@@ -162,9 +162,9 @@ function resolveTalukaCentroid(talukaName, fallbackLat, fallbackLng) {
 }
 
 function getGroupStatusColor(group) {
-  if (group.sensitive > 0) return "#E11D48"; // Crimson: Sensitive Masked
-  if (group.slaRisk > 0) return "#D97706"; // Amber: SLA Breach Risk
-  return "#059669"; // Emerald: On Track
+  if (group.sensitive > 0) return "#E11D48";
+  if (group.slaRisk > 0) return "#D97706";
+  return "#059669";
 }
 
 function buildTalukaPopupHtml(group) {
@@ -183,22 +183,22 @@ function buildTalukaPopupHtml(group) {
         ? "#B45309"
         : "#047857";
 
-      return `<div style="padding:7px 0;border-top:1px solid #E2E8F0;">
+      return `<div style="padding:7px 0;border-top:1px solid #E7E5E0;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <strong style="color:${badgeColor};font-family:'JetBrains Mono',monospace;font-size:11px;">${escapeHtml(
         m.grievance_id
       )}</strong>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:4px;padding:1px 5px;">${escapeHtml(
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#57534E;background:#F2F1EC;border:1px solid #E7E5E0;border-radius:4px;padding:1px 5px;">${escapeHtml(
             m.category_id || "GENERAL"
           )}</span>
         </div>
-        <div style="margin-top:3px;font-size:11px;color:#334155;">
+        <div style="margin-top:3px;font-size:11px;color:#182230;">
           Status: <strong>${escapeHtml(
             m.status || "OPEN"
           )}</strong> · SLA Risk: <strong style="color:${riskColor};">${riskLabel}</strong>
         </div>
         <div style="margin-top:2px;font-size:11px;color:${
-          isProtected ? "#BE123C" : "#64748B"
+          isProtected ? "#BE123C" : "#57534E"
         };font-weight:${isProtected ? "600" : "400"};">
           ${escapeHtml(localityDisplay)}
         </div>
@@ -209,20 +209,20 @@ function buildTalukaPopupHtml(group) {
   const remaining = group.tickets.length - 6;
   const moreHtml =
     remaining > 0
-      ? `<div style="padding-top:6px;border-top:1px solid #E2E8F0;font-size:11px;color:#64748B;font-family:'JetBrains Mono',monospace;">+${remaining} more ticket${
+      ? `<div style="padding-top:6px;border-top:1px solid #E7E5E0;font-size:11px;color:#57534E;font-family:'JetBrains Mono',monospace;">+${remaining} more ticket${
           remaining === 1 ? "" : "s"
         } in ${escapeHtml(group.taluka)} centroid</div>`
       : "";
 
-  return `<div style="font-family:Inter,sans-serif;min-width:240px;max-width:300px;color:#0F172A;line-height:1.45;">
+  return `<div style="font-family:Inter,sans-serif;min-width:240px;max-width:300px;color:#182230;line-height:1.45;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;">
       <div>
-        <div style="font-size:13px;font-weight:700;color:#0F172A;">${escapeHtml(
+        <div style="font-size:13px;font-weight:700;color:#182230;">${escapeHtml(
           group.taluka
         )} Taluka</div>
-        <div style="font-size:10px;color:#64748B;font-family:'JetBrains Mono',monospace;">Broad Centroid · PII Masked</div>
+        <div style="font-size:10px;color:#57534E;">Broad Centroid · PII Masked</div>
       </div>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#047857;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:6px;padding:2px 7px;">${
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#182230;background:#F2F1EC;border:1px solid #E7E5E0;border-radius:6px;padding:2px 7px;">${
         group.total
       } Ticket${group.total === 1 ? "" : "s"}</span>
     </div>
@@ -230,6 +230,9 @@ function buildTalukaPopupHtml(group) {
     ${moreHtml}
   </div>`;
 }
+
+const cardClass =
+  "rounded-2xl border border-[#E7E5E0] bg-white shadow-[0_1px_3px_rgba(24,34,48,0.04),0_6px_20px_-10px_rgba(24,34,48,0.06)]";
 
 export default function GisOperationsView({
   analytics,
@@ -263,7 +266,6 @@ export default function GisOperationsView({
 
   const markers = analytics?.gis_markers || [];
 
-  // Aggregate grievances strictly to broad Nanded Taluka centroids
   const talukaGroups = useMemo(() => {
     const map = {};
     markers.forEach((m) => {
@@ -594,18 +596,18 @@ export default function GisOperationsView({
 
   return (
     <div className="space-y-6">
-      {/* Masthead + Light Segmented Sub-Tab Switcher */}
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+      {/* Masthead + Soft-Sand Segmented Sub-Tab Switcher */}
+      <div className="flex flex-col gap-4 border-b border-[#E7E5E0] pb-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-700">
-            03 / TELEMETRY, AUDIT TRAIL &amp; GIS OPERATIONS
-          </span>
-          <h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.015em] text-slate-900 sm:text-3xl">
-            GIS, Mock Dispatches &amp; Compliance Logs
+          <h2 className="font-display text-2xl font-bold tracking-normal text-[#182230] sm:text-3xl">
+            GIS, Dispatches &amp; Compliance Logs
           </h2>
+          <p className="mt-1.5 text-sm text-[#57534E]">
+            Broad Taluka spatial view, simulated department webhooks, audit logs, and RAG datasets.
+          </p>
         </div>
 
-        <div className="flex flex-wrap gap-1 self-start rounded-xl border border-slate-200/80 bg-slate-100 p-1 lg:self-end">
+        <div className="flex flex-wrap gap-1 self-start rounded-xl border border-[#E7E5E0] bg-[#ECEAE3] p-1 lg:self-end">
           {subTabs.map((t) => {
             const Icon = t.icon;
             const active = subTab === t.id;
@@ -615,17 +617,17 @@ export default function GisOperationsView({
                 type="button"
                 onClick={() => setSubTab(t.id)}
                 className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors ${
-                  active ? "text-slate-900" : "text-slate-600 hover:text-slate-900"
+                  active ? "text-[#182230]" : "text-[#57534E] hover:text-[#182230]"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="ops-subtab-pill"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-lg border border-slate-200/90 bg-white shadow-sm"
+                    className="absolute inset-0 -z-10 rounded-lg bg-white shadow-sm"
                   />
                 )}
-                <Icon className={`h-3.5 w-3.5 ${active ? "text-emerald-700" : ""}`} />
+                <Icon className={`h-3.5 w-3.5 ${active ? "text-[#0F766E]" : ""}`} />
                 {t.label}
               </button>
             );
@@ -636,18 +638,18 @@ export default function GisOperationsView({
       {/* Nanded GIS Map + Live Taluka Telemetry Split */}
       {subTab === "gis" && (
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-          <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] lg:col-span-8">
+          <section className={`p-5 lg:col-span-8 ${cardClass}`}>
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
+                  <h3 className="font-display text-base font-semibold tracking-normal text-[#182230]">
                     Nanded District Broad-Taluka Grievance GIS
                   </h3>
                   <span
-                    className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${
                       activeMapEngine === "Google Maps"
                         ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                        : "border-slate-200 bg-slate-50 text-slate-600"
+                        : "border-[#E7E5E0] bg-[#F2F1EC] text-[#57534E]"
                     }`}
                   >
                     {activeMapEngine}
@@ -656,19 +658,19 @@ export default function GisOperationsView({
                     <button
                       type="button"
                       onClick={resetMapView}
-                      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                      className="inline-flex items-center gap-1 rounded border border-[#E7E5E0] bg-[#F2F1EC] px-2 py-0.5 text-[10px] font-semibold text-[#182230] transition-colors hover:bg-white"
                     >
                       <RotateCcw className="h-2.5 w-2.5" />
                       Reset District View
                     </button>
                   )}
                 </div>
-                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Shield className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                  Civic light geospatial layer · broad Taluka centroids only
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#57534E]">
+                  <Shield className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                  Broad Taluka centroids only · exact coordinates redacted
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3.5 font-mono text-[11px] font-semibold text-slate-700 sm:shrink-0">
+              <div className="flex flex-wrap items-center gap-3.5 text-xs font-medium text-[#57534E] sm:shrink-0">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
                   On Track
@@ -686,25 +688,25 @@ export default function GisOperationsView({
 
             <div
               ref={mapContainerRef}
-              className="h-[540px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+              className="h-[540px] w-full overflow-hidden rounded-xl border border-[#E7E5E0] bg-[#F2F1EC]"
             />
           </section>
 
           {/* Live Taluka Breakdown & Privacy Guardrail Panel */}
-          <aside className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] lg:col-span-4">
+          <aside className={`flex flex-col justify-between gap-5 p-5 lg:col-span-4 ${cardClass}`}>
             <div>
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <div className="flex items-center justify-between border-b border-[#E7E5E0] pb-3.5">
                 <div>
-                  <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
+                  <h3 className="font-display text-base font-semibold tracking-normal text-[#182230]">
                     Live Taluka Telemetry
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-[#57534E]">
                     Click any taluka to focus centroid on map
                   </p>
                 </div>
-                <span className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-sky-800">
+                <span className="rounded border border-[#E7E5E0] bg-[#F2F1EC] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#182230]">
                   {talukaGroups.length} Taluka{talukaGroups.length === 1 ? "" : "s"} ·{" "}
-                  {markers.length} Ticket{markers.length === 1 ? "" : "s"}
+                  {markers.length}
                 </span>
               </div>
 
@@ -723,33 +725,33 @@ export default function GisOperationsView({
                         onClick={() => focusTalukaOnMap(item)}
                         className={`w-full rounded-xl border p-3 text-left transition-all ${
                           isSelected
-                            ? "border-emerald-500 bg-emerald-50/60 shadow-sm"
-                            : "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100/70"
+                            ? "border-[#0F766E] bg-white shadow-sm"
+                            : "border-[#E7E5E0] bg-[#FAF9F6] hover:border-[#CFCBC2] hover:bg-white"
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs">
-                          <span className="flex items-center gap-1.5 font-semibold text-slate-900">
-                            <MapPin className="h-3.5 w-3.5 text-emerald-700" />
+                          <span className="flex items-center gap-1.5 font-semibold text-[#182230]">
+                            <MapPin className="h-3.5 w-3.5 text-[#0F766E]" />
                             {item.taluka}
                           </span>
-                          <span className="font-mono font-bold tabular-nums text-emerald-700">
+                          <span className="font-mono font-bold tabular-nums text-[#182230]">
                             {item.total} ticket{item.total === 1 ? "" : "s"}
                           </span>
                         </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E7E5E0]">
                           <motion.div
                             initial={{ scaleX: 0 }}
                             animate={{ scaleX: widthPct / 100 }}
                             transition={{ duration: 0.4, ease: CIVIC_EASE }}
-                            className="h-full w-full origin-left rounded-full bg-emerald-600"
+                            className="h-full w-full origin-left rounded-full bg-[#0F766E]"
                           />
                         </div>
-                        <div className="mt-2 flex items-center gap-3 font-mono text-[10px] tabular-nums text-slate-500">
-                          <span className="font-semibold text-amber-700">
+                        <div className="mt-2 flex items-center gap-3 text-[11px] tabular-nums text-[#57534E]">
+                          <span className="font-medium text-amber-700">
                             SLA Risk: {item.slaRisk}
                           </span>
                           <span>·</span>
-                          <span className="font-semibold text-rose-700">
+                          <span className="font-medium text-rose-700">
                             Masked: {item.sensitive}
                           </span>
                         </div>
@@ -757,7 +759,7 @@ export default function GisOperationsView({
                     );
                   })
                 ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                  <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-[#FAF9F6] p-6 text-center text-xs text-[#57534E]">
                     No active grievances plotted yet. Submit a grievance in Tab 1 to populate Taluka telemetry.
                   </div>
                 )}
@@ -765,24 +767,24 @@ export default function GisOperationsView({
             </div>
 
             {/* Privacy-by-Design Centroid Masking Card */}
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+            <div className="rounded-xl border border-[#E7E5E0] bg-[#F2F1EC] p-4">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#0F766E]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Privacy Guardrail Active
                 </span>
-                <span className="rounded border border-emerald-300 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                  VERIFIED
+                <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-800">
+                  Verified
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-700">
+              <p className="mt-2 text-xs leading-relaxed text-[#57534E]">
                 All markers snap strictly to broad Nanded Taluka centroids. Exact street addresses and complainant identifiers are never exposed on GIS layers.
               </p>
-              <div className="mt-3 flex items-center justify-between border-t border-emerald-200/80 pt-2.5 font-mono text-[11px] tabular-nums text-slate-700">
-                <span className="flex items-center gap-1.5 font-semibold text-rose-700">
+              <div className="mt-3 flex items-center justify-between border-t border-[#E7E5E0] pt-2.5 text-xs tabular-nums text-[#57534E]">
+                <span className="flex items-center gap-1.5 font-medium text-rose-700">
                   <Lock className="h-3 w-3" /> Identity-Hidden Cases:
                 </span>
-                <strong className="text-slate-900">{totalSensitiveMasked}</strong>
+                <strong className="font-mono text-[#182230]">{totalSensitiveMasked}</strong>
               </div>
             </div>
           </aside>
@@ -791,18 +793,18 @@ export default function GisOperationsView({
 
       {/* Mock Work-Orders Table */}
       {subTab === "workorders" && (
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
-          <div className="mb-4 border-b border-slate-100 pb-3.5">
-            <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
+        <section className={`p-5 ${cardClass}`}>
+          <div className="mb-4 border-b border-[#E7E5E0] pb-3.5">
+            <h3 className="font-display text-base font-semibold tracking-normal text-[#182230]">
               Mock Department Work-Orders &amp; Simulated Webhooks
             </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#57534E]">
               All routing actions target placeholder mock_webhook_id channels in department_directory.csv.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-[#E7E5E0]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-[#E7E5E0] bg-[#F2F1EC] text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
                 <tr>
                   <th className="px-4 py-3">Work Order</th>
                   <th className="px-4 py-3">Grievance</th>
@@ -813,43 +815,43 @@ export default function GisOperationsView({
                   <th className="px-4 py-3">Payload</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E7E5E0]">
                 {workOrders.map((w) => (
-                  <tr key={w.work_order_id} className="transition-colors hover:bg-slate-50/80">
-                    <td className="px-4 py-3 font-mono font-bold tabular-nums text-slate-900">
+                  <tr key={w.work_order_id} className="transition-colors hover:bg-[#FAF9F6]">
+                    <td className="px-4 py-3 font-mono font-bold tabular-nums text-[#182230]">
                       {w.work_order_id}
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold tabular-nums text-sky-700">
+                    <td className="px-4 py-3 font-mono font-semibold tabular-nums text-[#0F766E]">
                       {w.grievance_id}
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
+                    <td className="px-4 py-3 font-mono text-[#57534E]">
                       {w.department_id}
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase ${
                           w.action_type === "ESCALATION"
                             ? "border-rose-200 bg-rose-50 text-rose-800"
-                            : "border-sky-200 bg-sky-50 text-sky-800"
+                            : "border-[#E7E5E0] bg-[#F2F1EC] text-[#182230]"
                         }`}
                       >
                         {w.action_type}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-500">
+                    <td className="px-4 py-3 font-mono text-[#57534E]">
                       {w.mock_webhook_id}
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={w.status} />
                     </td>
-                    <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-slate-500">
+                    <td className="max-w-xs truncate px-4 py-3 font-mono text-[11px] text-[#57534E]">
                       {JSON.stringify(w.payload)}
                     </td>
                   </tr>
                 ))}
                 {workOrders.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-500">
+                    <td colSpan={7} className="py-10 text-center text-[#57534E]">
                       No mock work-orders dispatched yet.
                     </td>
                   </tr>
@@ -862,13 +864,13 @@ export default function GisOperationsView({
 
       {/* Immutable Audit Logs Table */}
       {subTab === "audit" && (
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)]">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <section className={`p-5 ${cardClass}`}>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E5E0] pb-3.5">
             <div>
-              <h3 className="font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
+              <h3 className="font-display text-base font-semibold tracking-normal text-[#182230]">
                 Immutable AI_SYSTEM, HUMAN_OFFICER &amp; CITIZEN Audit Trail
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-[#57534E]">
                 Records actor, timestamp, model/agent, confidence, tool/action, policy rule, and decision summary.
               </p>
             </div>
@@ -877,19 +879,19 @@ export default function GisOperationsView({
                 aria-label="Filter Audit Actor"
                 value={actorFilter}
                 onChange={(e) => setActorFilter(e.target.value)}
-                className="appearance-none rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-800 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                className="appearance-none rounded-lg border border-[#E7E5E0] bg-[#F2F1EC] py-1.5 pl-3 pr-8 text-xs font-medium text-[#182230] focus:border-[#0F766E] focus:bg-white focus:outline-none"
               >
                 <option value="">All Actors</option>
                 <option value="AI_SYSTEM">AI_SYSTEM</option>
                 <option value="HUMAN_OFFICER">HUMAN_OFFICER</option>
                 <option value="CITIZEN">CITIZEN</option>
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#57534E]" />
             </div>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-[#E7E5E0]">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-[#E7E5E0] bg-[#F2F1EC] text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
                 <tr>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="px-4 py-3">Actor</th>
@@ -900,17 +902,17 @@ export default function GisOperationsView({
                   <th className="px-4 py-3">Reasoning</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#E7E5E0]">
                 {filteredLogs.map((l) => (
-                  <tr key={l.log_id} className="transition-colors hover:bg-slate-50/80">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-slate-500">
+                  <tr key={l.log_id} className="transition-colors hover:bg-[#FAF9F6]">
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-[#57534E]">
                       {new Date(l.created_at).toLocaleString()}
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase ${
                           l.actor === "AI_SYSTEM"
-                            ? "border-sky-200 bg-sky-50 text-sky-800"
+                            ? "border-[#E7E5E0] bg-[#F2F1EC] text-[#182230]"
                             : l.actor === "HUMAN_OFFICER"
                             ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                             : "border-amber-200 bg-amber-50 text-amber-800"
@@ -919,19 +921,19 @@ export default function GisOperationsView({
                         {l.actor}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                    <td className="px-4 py-3 font-mono text-[11px] text-[#57534E]">
                       {l.model_or_agent}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] font-medium text-slate-900">
+                    <td className="px-4 py-3 font-mono text-[11px] font-medium text-[#182230]">
                       {l.tool_or_action}
                     </td>
-                    <td className="px-4 py-3 font-mono font-semibold tabular-nums text-sky-700">
+                    <td className="px-4 py-3 font-mono font-semibold tabular-nums text-[#0F766E]">
                       {l.grievance_id || "—"}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
+                    <td className="px-4 py-3 font-mono text-[11px] text-[#57534E]">
                       {l.policy_rule_applied}
                     </td>
-                    <td className="max-w-md px-4 py-3 leading-relaxed text-slate-700">
+                    <td className="max-w-md px-4 py-3 leading-relaxed text-[#57534E]">
                       {l.reasoning}
                     </td>
                   </tr>
@@ -945,27 +947,27 @@ export default function GisOperationsView({
       {/* Datasets & RAG Precedent Explorer */}
       {subTab === "datasets" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] lg:col-span-5">
-            <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
-              <UploadCloud className="h-4.5 w-4.5 text-emerald-700" />
+          <section className={`space-y-4 p-6 lg:col-span-5 ${cardClass}`}>
+            <h3 className="flex items-center gap-2 font-display text-base font-semibold tracking-normal text-[#182230]">
+              <UploadCloud className="h-4.5 w-4.5 text-[#0F766E]" />
               Live CSV Dataset Refresh &amp; Validator
             </h3>
-            <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center font-mono text-xs tabular-nums">
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-3.5 text-center text-xs tabular-nums">
               <div>
-                <div className="text-[10px] uppercase text-slate-500">Categories</div>
-                <div className="mt-1 text-lg font-bold text-slate-900">
+                <div className="text-[11px] font-medium text-[#57534E]">Categories</div>
+                <div className="mt-1 font-mono text-lg font-bold text-[#182230]">
                   {categories.length}
                 </div>
               </div>
-              <div className="border-x border-slate-200">
-                <div className="text-[10px] uppercase text-slate-500">Depts</div>
-                <div className="mt-1 text-lg font-bold text-slate-900">
+              <div className="border-x border-[#E7E5E0]">
+                <div className="text-[11px] font-medium text-[#57534E]">Depts</div>
+                <div className="mt-1 font-mono text-lg font-bold text-[#182230]">
                   {departments.length}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] uppercase text-slate-500">RAG Rows</div>
-                <div className="mt-1 text-lg font-bold text-emerald-700">
+                <div className="text-[11px] font-medium text-[#57534E]">RAG Rows</div>
+                <div className="mt-1 font-mono text-lg font-bold text-[#0F766E]">
                   {analytics?.kpis?.historical_rag_records ?? 0}
                 </div>
               </div>
@@ -976,19 +978,19 @@ export default function GisOperationsView({
                 <select
                   value={uploadType}
                   onChange={(e) => setUploadType(e.target.value)}
-                  className="w-full appearance-none rounded-lg border border-slate-200 bg-slate-50 py-2 pl-3 pr-8 text-xs font-semibold text-slate-800 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                  className="w-full appearance-none rounded-lg border border-[#E2DFD7] bg-[#FAF9F6] py-2 pl-3 pr-8 text-xs font-medium text-[#182230] focus:border-[#0F766E] focus:bg-white focus:outline-none"
                 >
                   <option value="departments">department_directory.csv</option>
                   <option value="categories">grievance_category_master.csv</option>
                   <option value="history">mock_grievance_history.csv</option>
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#57534E]" />
               </div>
               <input
                 type="file"
                 accept=".csv"
                 onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-700 file:mr-3 file:rounded-md file:border file:border-slate-200 file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-slate-700"
+                className="w-full rounded-lg border border-dashed border-[#D6D3CD] bg-[#FAF9F6] p-3 text-xs text-[#57534E] file:mr-3 file:rounded-md file:border file:border-[#E7E5E0] file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#182230]"
               />
               <DisplacementButton
                 type="submit"
@@ -1006,9 +1008,9 @@ export default function GisOperationsView({
             </form>
           </section>
 
-          <section className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] lg:col-span-7">
-            <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-[-0.015em] text-slate-900">
-              <FileSpreadsheet className="h-4.5 w-4.5 text-sky-700" />
+          <section className={`space-y-4 p-6 lg:col-span-7 ${cardClass}`}>
+            <h3 className="flex items-center gap-2 font-display text-base font-semibold tracking-normal text-[#182230]">
+              <FileSpreadsheet className="h-4.5 w-4.5 text-[#0F766E]" />
               RAG Historical Precedent Explorer (Evidence Only)
             </h3>
             <form onSubmit={handleHistorySearch} className="flex gap-2">
@@ -1017,7 +1019,7 @@ export default function GisOperationsView({
                 value={historyQuery}
                 onChange={(e) => setHistoryQuery(e.target.value)}
                 placeholder="Search historical cases in MR / HI / EN (e.g. पाणी पुरवठा or pothole)..."
-                className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                className="flex-1 rounded-lg border border-[#E2DFD7] bg-[#FAF9F6] px-3.5 py-2 text-xs text-[#182230] placeholder:text-[#78716C] focus:border-[#0F766E] focus:bg-white focus:outline-none"
               />
               <DisplacementButton type="submit" variant="primary">
                 Semantic Search
@@ -1027,10 +1029,10 @@ export default function GisOperationsView({
               {historyResults.map((h) => (
                 <div
                   key={h.grievance_id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs"
+                  className="rounded-xl border border-[#E7E5E0] bg-[#FAF9F6] p-4 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
-                    <span className="font-mono tabular-nums text-sky-700">
+                    <span className="font-mono tabular-nums text-[#182230]">
                       {h.grievance_id} · {h.category}
                     </span>
                     {h.similarity !== undefined && (
@@ -1039,14 +1041,14 @@ export default function GisOperationsView({
                       </span>
                     )}
                   </div>
-                  <p className="mt-2 leading-relaxed text-slate-700">
+                  <p className="mt-2 leading-relaxed text-[#57534E]">
                     {h.complaint_snippet || h.complaint_text}
                   </p>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[10px]">
-                    <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-600">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="rounded border border-[#E7E5E0] bg-white px-2 py-0.5 text-[#57534E]">
                       Taluka: {h.broad_location_taluka}
                     </span>
-                    <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-600">
+                    <span className="rounded border border-[#E7E5E0] bg-white px-2 py-0.5 text-[#57534E]">
                       Status: {h.status}
                     </span>
                     {h.resolution_text && (
@@ -1058,7 +1060,7 @@ export default function GisOperationsView({
                 </div>
               ))}
               {historyResults.length === 0 && (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-xs text-slate-500">
+                <div className="rounded-xl border border-dashed border-[#D6D3CD] bg-[#FAF9F6] py-10 text-center text-xs text-[#57534E]">
                   Run a semantic search above to inspect top-k historical RAG precedents.
                 </div>
               )}

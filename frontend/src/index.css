@@ -11,8 +11,11 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
-    background-color: #f6f7f5;
-    color: #0f172a;
+    background-color: #f7f6f2;
+    color: #182230;
+    font-family: "Inter", system-ui, sans-serif;
+    letter-spacing: 0;
+    word-spacing: normal;
   }
 
   html {
@@ -27,14 +30,8 @@
   }
 }
 
-.civic-alabaster-bg {
-  background-color: #f6f7f5;
-  background-image: radial-gradient(
-    ellipse 75% 35% at 50% -10%,
-    rgba(5, 150, 105, 0.08),
-    transparent
-  );
-  background-repeat: no-repeat;
+.porcelain-bg {
+  background-color: #f7f6f2;
 }
 
 .tabular-metrics {
@@ -42,17 +39,17 @@
 }
 
 .leaflet-container {
-  font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
   z-index: 1;
-  background-color: #f1f5f9;
+  background-color: #f2f1ec;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background-color: #ffffff !important;
-  color: #0f172a !important;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 10px 25px -8px rgba(15, 23, 42, 0.18) !important;
+  color: #182230 !important;
+  border: 1px solid #e7e5e0;
+  box-shadow: 0 8px 24px -10px rgba(24, 34, 48, 0.16) !important;
 }
 
 .taluka-count-tooltip {
