@@ -66,10 +66,7 @@ export default function OfficerDashboard({
             : undefined,
       });
       const updatedStatus = res?.grievance?.status || status;
-      showBanner(
-        "success",
-        `Updated ${grievanceId} — Status: ${updatedStatus}.`
-      );
+      showBanner("success", `Updated ${grievanceId} — Status: ${updatedStatus}.`);
       onRefresh();
     } catch (err) {
       if (err.status === 403 || aiAutoClosed) {
@@ -155,17 +152,17 @@ export default function OfficerDashboard({
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
             role="alert"
-            className={`sticky top-20 z-20 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold shadow-md backdrop-blur-sm ${
+            className={`sticky top-20 z-20 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-md ${
               actionBanner.type === "blocked"
-                ? "border-rose-300 bg-rose-50/95 text-rose-950"
-                : "border-emerald-300 bg-emerald-50/95 text-emerald-950"
+                ? "border-rose-500/50 bg-rose-950/90 text-rose-100"
+                : "border-emerald-500/50 bg-emerald-950/90 text-emerald-100"
             }`}
           >
             <div className="flex items-center gap-2.5">
               {actionBanner.type === "blocked" ? (
-                <ShieldAlert className="h-4.5 w-4.5 shrink-0 text-rose-600" />
+                <ShieldAlert className="h-4.5 w-4.5 shrink-0 text-rose-400" />
               ) : (
-                <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-700" />
+                <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-emerald-400" />
               )}
               <span>{actionBanner.text}</span>
             </div>
@@ -173,7 +170,7 @@ export default function OfficerDashboard({
               type="button"
               onClick={() => setActionBanner(null)}
               aria-label="Dismiss alert"
-              className="inline-flex items-center gap-1 rounded-md border border-black/10 bg-white/70 px-2.5 py-1 text-[11px] font-bold hover:bg-white"
+              className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/20"
             >
               <X className="h-3.5 w-3.5" /> Dismiss
             </button>
@@ -182,13 +179,13 @@ export default function OfficerDashboard({
       </AnimatePresence>
 
       {/* Editorial Header */}
-      <div className="flex flex-col gap-4 border-b border-zinc-200/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-            02 / District Command Center · Guardrails & Escalations
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-400">
+            02 / DISTRICT COMMAND CENTER · GUARDRAILS &amp; ESCALATIONS
           </span>
-          <h2 className="mt-1 text-2xl font-extrabold tracking-[-0.01em] text-[#111315] sm:text-3xl">
-            Officer Review & Routing Queue
+          <h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.015em] text-[#F4F4F5] sm:text-3xl">
+            Officer Review &amp; Routing Queue
           </h2>
         </div>
         <div className="shrink-0">
@@ -203,17 +200,17 @@ export default function OfficerDashboard({
         <motion.div
           whileHover={{ y: -2 }}
           transition={{ duration: 0.15 }}
-          className="flex h-full flex-col justify-between rounded-2xl border border-[#111315] bg-[#111315] p-4 text-[#FAF9F6] shadow-sm"
+          className="flex h-full flex-col justify-between rounded-2xl border border-emerald-500/35 bg-gradient-to-b from-emerald-500/15 to-[#11141C] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
               Active Review Queue
             </span>
             <AnimatedTooltip content="Includes grievances in HUMAN_REVIEW or DISPUTED_REOPENED requiring human officer verification.">
-              <Info className="h-3.5 w-3.5 cursor-help text-zinc-400" />
+              <Info className="h-3.5 w-3.5 cursor-help text-emerald-300/80" />
             </AnimatedTooltip>
           </div>
-          <div className="my-3 font-mono text-3xl font-extrabold tracking-[-0.01em] tabular-nums">
+          <div className="my-3 font-mono text-3xl font-bold tracking-[-0.015em] tabular-nums text-[#F4F4F5]">
             {kpis.human_review_queue ?? 0}
           </div>
           <div className="border-t border-white/10 pt-2.5 font-mono text-[11px] text-zinc-300 tabular-nums">
@@ -226,28 +223,28 @@ export default function OfficerDashboard({
             label: "Auto Resolved",
             val: kpis.auto_resolved_count ?? 0,
             sub: `${kpis.auto_resolved_count ?? 0} auto-closed via SOP`,
-            accent: "text-emerald-700",
+            accent: "text-emerald-400",
             tip: "Non-sensitive cases with auto_resolution_allowed=true, confidence >= 0.85, and no SLA breach risk.",
           },
           {
             label: "Sensitive Protected",
             val: kpis.sensitive_cases ?? 0,
             sub: `${kpis.sensitive_cases ?? 0} PII masked · human-only`,
-            accent: "text-rose-700",
+            accent: "text-rose-400",
             tip: "Locked by deterministic Category Master guardrail; never eligible for AI auto-closure.",
           },
           {
             label: "SLA Breach Risk",
             val: kpis.sla_alerts_count ?? 0,
             sub: `${kpis.sla_alerts_count ?? 0} SLA monitored`,
-            accent: "text-amber-700",
+            accent: "text-amber-400",
             tip: "Flagged when historical duration exceeds demo SLA days, chronic recurrence is detected, or disputed.",
           },
           {
             label: "Incident Clusters",
             val: kpis.incident_clusters_count ?? 0,
             sub: `${kpis.incident_clusters_count ?? 0} active clusters`,
-            accent: "text-[#111315]",
+            accent: "text-sky-400",
             tip: "Geo-temporal groups (7d window, cosine >= 0.82). Individual grievance IDs are always preserved.",
           },
         ].map((tile) => (
@@ -255,22 +252,22 @@ export default function OfficerDashboard({
             key={tile.label}
             whileHover={{ y: -2 }}
             transition={{ duration: 0.15 }}
-            className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(17,19,21,0.03)]"
+            className="flex h-full flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#11141C] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
                 {tile.label}
               </span>
               <AnimatedTooltip content={tile.tip}>
-                <Info className="h-3.5 w-3.5 cursor-help text-zinc-400 hover:text-[#111315]" />
+                <Info className="h-3.5 w-3.5 cursor-help text-zinc-500 hover:text-zinc-200" />
               </AnimatedTooltip>
             </div>
             <div
-              className={`my-3 font-mono text-3xl font-extrabold tracking-[-0.01em] tabular-nums ${tile.accent}`}
+              className={`my-3 font-mono text-3xl font-bold tracking-[-0.015em] tabular-nums ${tile.accent}`}
             >
               {tile.val}
             </div>
-            <div className="border-t border-zinc-100 pt-2.5 font-mono text-[11px] text-zinc-500 tabular-nums">
+            <div className="border-t border-white/[0.07] pt-2.5 font-mono text-[11px] text-zinc-400 tabular-nums">
               {tile.sub}
             </div>
           </motion.div>
@@ -281,14 +278,14 @@ export default function OfficerDashboard({
       {(slaAlerts.length > 0 || multiClusters.length > 0) && (
         <div className="grid gap-4 lg:grid-cols-12">
           {slaAlerts.length > 0 && (
-            <div className="rounded-2xl border border-amber-300/90 bg-amber-50/60 p-5 lg:col-span-6">
+            <div className="rounded-2xl border border-amber-500/30 bg-[#11141C] p-5 shadow-[inset_0_1px_0_rgba(245,158,11,0.12)] lg:col-span-6">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 text-sm font-bold tracking-normal text-amber-950">
-                  <AlertOctagon className="h-4 w-4 text-amber-700" />
-                  Predictive SLA & Escalation Alerts ({slaAlerts.length})
+                <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-[-0.015em] text-amber-200">
+                  <AlertOctagon className="h-4 w-4 text-amber-400" />
+                  Predictive SLA &amp; Escalation Alerts ({slaAlerts.length})
                 </h3>
                 <AnimatedTooltip content="SLA thresholds use synthetic HackFusion 4.0 demo values from grievance_category_master.csv.">
-                  <span className="cursor-help rounded border border-amber-300 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-900">
+                  <span className="cursor-help rounded border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
                     DEMO SLA
                   </span>
                 </AnimatedTooltip>
@@ -297,17 +294,17 @@ export default function OfficerDashboard({
                 {slaAlerts.slice(0, 4).map((a) => (
                   <div
                     key={a.grievance_id}
-                    className="rounded-xl border border-amber-200/90 bg-white p-3 text-xs"
+                    className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3 text-xs"
                   >
                     <div className="flex items-center justify-between font-semibold">
-                      <span className="font-mono tabular-nums text-[#111315]">
+                      <span className="font-mono tabular-nums text-[#F4F4F5]">
                         {a.grievance_id} · {a.taluka}
                       </span>
-                      <span className="rounded border border-rose-300 bg-rose-50 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-900">
+                      <span className="rounded border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-300">
                         SLA BREACH RISK
                       </span>
                     </div>
-                    <p className="mt-1.5 leading-relaxed text-zinc-600">
+                    <p className="mt-1.5 leading-relaxed text-zinc-400">
                       {a.sla_alert_reason}
                     </p>
                   </div>
@@ -318,16 +315,16 @@ export default function OfficerDashboard({
 
           {multiClusters.length > 0 && (
             <div
-              className={`rounded-2xl border border-zinc-300 bg-[#F3F2EE]/80 p-5 ${
+              className={`rounded-2xl border border-white/[0.08] bg-[#11141C] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${
                 slaAlerts.length > 0 ? "lg:col-span-6" : "lg:col-span-12"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 text-sm font-bold tracking-normal text-[#111315]">
-                  <GitMerge className="h-4 w-4 text-zinc-700" />
+                <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-[-0.015em] text-[#F4F4F5]">
+                  <GitMerge className="h-4 w-4 text-sky-400" />
                   Geo-Temporal Incident Clusters (Zero Silent Drops)
                 </h3>
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                   7d · cos ≥ 0.82
                 </span>
               </div>
@@ -335,17 +332,17 @@ export default function OfficerDashboard({
                 {multiClusters.slice(0, 4).map((cl) => (
                   <div
                     key={cl.incident_id}
-                    className="rounded-xl border border-zinc-200 bg-white p-3 text-xs"
+                    className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono font-bold tabular-nums text-[#111315]">
+                      <span className="font-mono font-bold tabular-nums text-[#F4F4F5]">
                         {cl.incident_id} · {cl.broad_location_taluka} ({cl.ticket_count}{" "}
                         ticket{cl.ticket_count === 1 ? "" : "s"})
                       </span>
                       {cl.status !== "CONFIRMED" ? (
                         <DisplacementButton
                           type="button"
-                          variant="primary"
+                          variant="cyan"
                           className="px-2.5 py-1 text-[11px]"
                           onClick={() => handleConfirmIncident(cl.incident_id)}
                         >
@@ -359,7 +356,7 @@ export default function OfficerDashboard({
                       {(cl.linked_grievances || []).map((m) => (
                         <span
                           key={m.grievance_id}
-                          className="rounded border border-zinc-200 bg-[#FAF9F6] px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-800"
+                          className="rounded border border-white/10 bg-[#0B0E14] px-2 py-0.5 font-mono text-[11px] tabular-nums text-sky-300"
                         >
                           {m.grievance_id}
                         </span>
@@ -374,7 +371,7 @@ export default function OfficerDashboard({
       )}
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/90 bg-white px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#11141C] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             ["ALL", "All Grievances"],
@@ -389,22 +386,22 @@ export default function OfficerDashboard({
               onClick={() => setFilterPolicy(key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold tracking-normal transition ${
                 filterPolicy === key
-                  ? "bg-[#111315] text-[#FAF9F6]"
-                  : "bg-[#F3F2EE] text-zinc-700 hover:bg-zinc-200/80 hover:text-[#111315]"
+                  ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                  : "border border-transparent bg-[#171B26] text-zinc-400 hover:text-zinc-100"
               }`}
             >
               {label}
             </button>
           ))}
         </div>
-        <span className="ml-auto font-mono text-[11px] font-medium text-zinc-500 tabular-nums">
+        <span className="ml-auto font-mono text-[11px] font-medium text-zinc-400 tabular-nums">
           Showing {filtered.length} of {grievances.length}
         </span>
       </div>
 
       {/* Queue Cards */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center text-sm text-zinc-500">
+        <div className="rounded-2xl border border-dashed border-white/15 bg-[#11141C] p-12 text-center text-sm text-zinc-400">
           No grievances match this filter yet. Submit one from the Citizen Intake tab.
         </div>
       ) : (
@@ -419,21 +416,21 @@ export default function OfficerDashboard({
               <motion.article
                 key={g.grievance_id}
                 layout="position"
-                className={`rounded-2xl border bg-white p-5 shadow-[0_1px_3px_rgba(17,19,21,0.04)] ${
-                  g.sensitive ? "border-rose-300" : "border-zinc-200/90"
+                className={`rounded-2xl border bg-[#11141C] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ${
+                  g.sensitive ? "border-rose-500/40" : "border-white/[0.08]"
                 }`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 pb-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.07] pb-3.5">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-extrabold tabular-nums text-[#111315]">
+                      <span className="font-mono text-sm font-bold tabular-nums text-[#F4F4F5]">
                         {g.grievance_id}
                       </span>
-                      <span className="rounded border border-zinc-200 bg-[#F3F2EE] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-zinc-700">
+                      <span className="rounded border border-white/10 bg-[#171B26] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-sky-300">
                         {g.original_language}
                       </span>
                       <StatusBadge status={g.status} />
-                      <span className="rounded border border-zinc-800 bg-[#111315] px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#FAF9F6]">
+                      <span className="rounded border border-white/15 bg-[#0B0E14] px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums text-zinc-200">
                         P {g.priority_score}
                       </span>
                       {g.sensitive && (
@@ -445,8 +442,8 @@ export default function OfficerDashboard({
                       <span
                         className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tabular-nums ${
                           g.sla_breach_risk
-                            ? "border-amber-300 bg-amber-50 text-amber-950"
-                            : "border-emerald-300 bg-emerald-50 text-emerald-900"
+                            ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                            : "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
                         }`}
                       >
                         {g.sla_breach_risk ? "SLA BREACH RISK" : "SLA ON TRACK"} ·{" "}
@@ -454,14 +451,14 @@ export default function OfficerDashboard({
                       </span>
                     </div>
 
-                    <div className="mt-2 text-xs font-semibold text-zinc-800">
-                      <span className="font-mono">{g.category_id}</span> ·{" "}
+                    <div className="mt-2 text-xs font-semibold text-zinc-200">
+                      <span className="font-mono text-sky-300">{g.category_id}</span> ·{" "}
                       {g.category} — {g.subcategory}{" "}
-                      <span className="font-normal text-zinc-500">
+                      <span className="font-normal text-zinc-400">
                         · {g.broad_location_locality}, {g.broad_location_taluka}
                       </span>
                       {g.incident_id && (
-                        <span className="ml-2 font-mono text-[11px] font-semibold text-zinc-600">
+                        <span className="ml-2 font-mono text-[11px] font-semibold text-zinc-400">
                           [{g.incident_id}]
                         </span>
                       )}
@@ -470,7 +467,7 @@ export default function OfficerDashboard({
 
                   <DisplacementButton
                     type="button"
-                    variant="primary"
+                    variant="cyan"
                     onClick={() => onOpenTrace(g.grievance_id)}
                   >
                     <Activity className="h-3.5 w-3.5" /> Inspect Trace
@@ -479,57 +476,57 @@ export default function OfficerDashboard({
 
                 <div className="mt-4 grid gap-4 lg:grid-cols-12">
                   <div className="space-y-3 lg:col-span-7">
-                    <div className="rounded-xl border border-zinc-200/80 bg-[#FAF9F6] p-3.5 text-xs text-zinc-700">
-                      <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                    <div className="rounded-xl border border-white/[0.07] bg-[#0B0E14] p-3.5 text-xs text-zinc-300">
+                      <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                         <span>AI Recommendation (Not Verified Fact)</span>
-                        <span>Sentiment: {g.sentiment}</span>
+                        <span className="text-sky-300">Sentiment: {g.sentiment}</span>
                       </div>
-                      <p className="leading-relaxed text-[#111315]">
+                      <p className="leading-relaxed text-zinc-100">
                         {g.ai_summary}
                       </p>
-                      <p className="mt-2 border-t border-zinc-200/70 pt-2 text-zinc-600">
-                        <b className="text-zinc-800">Complaint:</b>{" "}
+                      <p className="mt-2 border-t border-white/[0.06] pt-2 text-zinc-400">
+                        <b className="text-zinc-200">Complaint:</b>{" "}
                         {g.complaint_text}
                       </p>
                       {g.resolution_text && (
-                        <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-950">
+                        <p className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-emerald-200">
                           <b>Resolution:</b> {g.resolution_text}
                         </p>
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-zinc-200/90 bg-white p-3.5 text-xs">
-                      <div className="flex items-center justify-between font-semibold text-[#111315]">
+                    <div className="rounded-xl border border-white/[0.08] bg-[#171B26] p-3.5 text-xs">
+                      <div className="flex items-center justify-between font-semibold text-[#F4F4F5]">
                         <span className="flex items-center gap-1.5">
-                          <ShieldCheck className="h-4 w-4 text-emerald-700" />
+                          <ShieldCheck className="h-4 w-4 text-emerald-400" />
                           Policy Gate Reason
                         </span>
-                        <span className="font-mono text-xs font-bold tabular-nums text-[#111315]">
+                        <span className="font-mono text-xs font-bold tabular-nums text-emerald-300">
                           {(conf * 100).toFixed(0)}% conf
                         </span>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                         <div
                           className={`h-full transition-all ${
-                            conf >= 0.85 ? "bg-emerald-600" : "bg-amber-500"
+                            conf >= 0.85 ? "bg-emerald-400" : "bg-amber-400"
                           }`}
                           style={{ width: `${Math.round(conf * 100)}%` }}
                         />
                       </div>
-                      <p className="mt-2 leading-relaxed text-zinc-600">
+                      <p className="mt-2 leading-relaxed text-zinc-300">
                         {g.policy_gate_reason}
                       </p>
                     </div>
 
                     {(g.retrieved_case_ids || []).length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-wider">
                           RAG Precedents:
                         </span>
                         {g.retrieved_case_ids.map((cid) => (
                           <span
                             key={cid}
-                            className="rounded border border-zinc-200 bg-[#F3F2EE] px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-800"
+                            className="rounded border border-white/10 bg-[#171B26] px-2 py-0.5 font-mono text-[11px] tabular-nums text-sky-300"
                           >
                             {cid}
                           </span>
@@ -539,10 +536,10 @@ export default function OfficerDashboard({
                   </div>
 
                   {/* Officer Controls */}
-                  <div className="flex flex-col justify-between space-y-3.5 rounded-xl border border-zinc-200/90 bg-[#F3F2EE]/75 p-4 text-xs lg:col-span-5">
+                  <div className="flex flex-col justify-between space-y-3.5 rounded-xl border border-white/[0.08] bg-[#171B26] p-4 text-xs lg:col-span-5">
                     <div className="space-y-2.5">
-                      <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">
-                        Officer Routing & Controls
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                        Officer Routing &amp; Controls
                       </div>
                       <select
                         value={draft.department_id}
@@ -555,7 +552,7 @@ export default function OfficerDashboard({
                             },
                           })
                         }
-                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-[#111315] focus:border-[#111315] focus:outline-none"
+                        className="w-full rounded-lg border border-white/10 bg-[#0B0E14] px-2.5 py-2 text-xs text-[#F4F4F5] focus:border-emerald-500/60 focus:outline-none"
                       >
                         {departments.map((d) => (
                           <option key={d.department_id} value={d.department_id}>
@@ -576,7 +573,7 @@ export default function OfficerDashboard({
                               },
                             })
                           }
-                          className="flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-[#111315] focus:border-[#111315] focus:outline-none"
+                          className="flex-1 rounded-lg border border-white/10 bg-[#0B0E14] px-2.5 py-2 text-xs text-[#F4F4F5] focus:border-emerald-500/60 focus:outline-none"
                         />
                         <DisplacementButton
                           type="button"
@@ -588,7 +585,7 @@ export default function OfficerDashboard({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 border-t border-zinc-200/80 pt-3">
+                    <div className="flex flex-wrap gap-2 border-t border-white/[0.08] pt-3">
                       <DisplacementButton
                         type="button"
                         variant="secondary"

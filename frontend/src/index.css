@@ -11,10 +11,13 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
+    background-color: #090b10;
+    color: #f4f4f5;
   }
 
   html {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    color-scheme: dark;
   }
 
   input,
@@ -24,8 +27,12 @@
   }
 }
 
-.swiss-hairline {
-  border-color: rgba(17, 19, 21, 0.09);
+.obsidian-canvas-bg {
+  background-color: #090b10;
+  background-image:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(16, 185, 129, 0.12), transparent),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
 }
 
 .tabular-metrics {
@@ -33,7 +40,15 @@
 }
 
 .leaflet-container {
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
   z-index: 1;
-  background-color: #f3f2ee;
+  background-color: #0b0e14;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background-color: #11141c !important;
+  color: #f4f4f5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55) !important;
 }
