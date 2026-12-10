@@ -78,14 +78,14 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#111315]">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#111315]">
       <header className="sticky top-0 z-30 border-b border-zinc-200/90 bg-[#FAF9F6]/95 backdrop-blur-md">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-4 px-4 py-3 sm:px-6 lg:grid-cols-[1fr_auto_1fr]">
+        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-4 px-6 py-3 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
           <div className="flex items-center gap-3 justify-self-start">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#111315] bg-[#111315] text-[#FAF9F6] shadow-sm">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#111315] bg-[#111315] text-[#FAF9F6] shadow-sm">
               <ShieldCheck className="h-4.5 w-4.5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="text-base font-extrabold tracking-[-0.01em] text-[#111315]">
                   NivaranAI
@@ -94,8 +94,8 @@ export default function App() {
                   Nanded · HF4
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-500">
-                Agentic Grievance Redressal · LangGraph & Deterministic Policy Gate
+              <p className="whitespace-nowrap text-[11px] text-zinc-500">
+                Agentic Redressal · LangGraph &amp; Policy Gate
               </p>
             </div>
           </div>
@@ -117,7 +117,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 sm:pt-8 sm:pb-16">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-6 py-8 lg:px-10">
         {loadError && (
           <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
             <span>{loadError}</span>
@@ -187,6 +187,17 @@ export default function App() {
           )}
         </AnimatePresence>
       </main>
+
+      <footer className="border-t border-black/10 bg-[#FAF9F6]">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-2 px-6 py-4 text-xs text-zinc-500 sm:flex-row lg:px-10">
+          <span className="font-semibold text-[#111315]">
+            NivaranAI · Nanded District Civic Redressal Engine
+          </span>
+          <span className="font-mono text-[11px]">
+            5-Agent LangGraph · Supabase pgvector · Langfuse Observability
+          </span>
+        </div>
+      </footer>
 
       <TraceModal trace={activeTrace} onClose={() => setActiveTrace(null)} />
     </div>

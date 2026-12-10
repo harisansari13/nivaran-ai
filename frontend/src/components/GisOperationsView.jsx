@@ -198,7 +198,7 @@ export default function GisOperationsView({
 
           <div
             ref={mapContainerRef}
-            className="h-[460px] w-full overflow-hidden rounded-xl border border-zinc-200"
+            className="h-[500px] w-full overflow-hidden rounded-xl border border-zinc-200"
           />
         </section>
       )}
