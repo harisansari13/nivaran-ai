@@ -160,7 +160,20 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_grievance
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor
     ON audit_logs (actor);
 
--- 9. Automatic updated_at Trigger for Live Grievances
+-- 9. Structured 5-Agent Trace Cache (mirrors Langfuse trace spans)
+CREATE TABLE IF NOT EXISTS public.agent_traces (
+    id SERIAL PRIMARY KEY,
+    trace_id TEXT UNIQUE NOT NULL,
+    grievance_id TEXT NOT NULL,
+    langfuse_trace_url TEXT,
+    spans JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_traces_grievance
+    ON public.agent_traces (grievance_id);
+
+-- 10. Automatic updated_at Trigger for Live Grievances
 CREATE OR REPLACE FUNCTION set_grievances_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -177,7 +190,7 @@ CREATE TRIGGER trg_grievances_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION set_grievances_updated_at();
 
--- 10. Semantic RAG RPC Function for Supabase / PostgREST
+-- 11. Semantic RAG RPC Function for Supabase / PostgREST
 CREATE OR REPLACE FUNCTION match_historical_grievances(
     query_embedding vector(768),
     match_count int DEFAULT 5
@@ -212,9 +225,11 @@ AS $$
     LIMIT match_count;
 $$;
 
--- 11. Explicit Supabase Role Grants (ensures PostgREST service_role access)
+-- 12. Explicit Supabase Role Grants (ensures PostgREST service_role access)
 GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON TABLE public.agent_traces TO service_role;
+GRANT ALL PRIVILEGES ON SEQUENCE public.agent_traces_id_seq TO service_role;
 GRANT EXECUTE ON FUNCTION match_historical_grievances(vector(768), int) TO anon, authenticated, service_role;
 

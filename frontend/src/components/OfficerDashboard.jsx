@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   UserCheck,
   Wrench,
+  X,
 } from "lucide-react";
 import { api } from "../api";
 
@@ -40,10 +41,15 @@ export default function OfficerDashboard({
     return true;
   });
 
+  const showBanner = (type, text) => {
+    setActionBanner({ type, text });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const handleStatusChange = async (grievanceId, status, aiAutoClosed = false) => {
     setActionBanner(null);
     try {
-      await api.updateStatus(grievanceId, {
+      const res = await api.updateStatus(grievanceId, {
         status,
         officer_name: aiAutoClosed ? "ai_auto_closer_test" : "District Review Officer",
         ai_auto_closed: aiAutoClosed,
@@ -52,16 +58,21 @@ export default function OfficerDashboard({
             ? "Verified & resolved by District Review Officer."
             : undefined,
       });
-      setActionBanner({
-        type: "success",
-        text: `${grievanceId} updated to ${status}.`,
-      });
+      const updatedStatus = res?.grievance?.status || status;
+      showBanner(
+        "success",
+        `Updated ${grievanceId} — Status: ${updatedStatus}.`
+      );
       onRefresh();
     } catch (err) {
-      setActionBanner({
-        type: "blocked",
-        text: `Guardrail Active: ${err.message}`,
-      });
+      if (err.status === 403 || aiAutoClosed) {
+        showBanner(
+          "blocked",
+          "Policy Guardrail Blocked (403): Sensitive case cannot be auto-closed"
+        );
+      } else {
+        showBanner("blocked", `Action Failed: ${err.message}`);
+      }
       onRefresh();
     }
   };
@@ -73,18 +84,19 @@ export default function OfficerDashboard({
     };
     setActionBanner(null);
     try {
-      await api.assignGrievance(g.grievance_id, {
+      const res = await api.assignGrievance(g.grievance_id, {
         department_id: draft.department_id,
         assigned_officer: draft.assigned_officer,
         officer_name: "District Nodal Officer",
       });
-      setActionBanner({
-        type: "success",
-        text: `Assigned ${g.grievance_id} to ${draft.department_id} (${draft.assigned_officer}).`,
-      });
+      const updatedStatus = res?.grievance?.status || g.status;
+      showBanner(
+        "success",
+        `Assigned ${g.grievance_id} to ${draft.department_id} (${draft.assigned_officer}) — Status: ${updatedStatus}.`
+      );
       onRefresh();
     } catch (err) {
-      setActionBanner({ type: "blocked", text: err.message });
+      showBanner("blocked", `Assignment Failed: ${err.message}`);
     }
   };
 
@@ -96,35 +108,64 @@ export default function OfficerDashboard({
         action_type: "OFFICER_DISPATCH",
         officer_name: "District Nodal Officer",
       });
-      setActionBanner({
-        type: "success",
-        text: `Mock Work-Order ${res.work_order.work_order_id} dispatched to ${res.work_order.mock_webhook_id}.`,
-      });
+      showBanner(
+        "success",
+        `Mock Work-Order ${res.work_order.work_order_id} dispatched to ${res.work_order.mock_webhook_id} — Status: ${res.work_order.status}.`
+      );
       onRefresh();
     } catch (err) {
-      setActionBanner({ type: "blocked", text: err.message });
+      showBanner("blocked", `Work-Order Failed: ${err.message}`);
     }
   };
 
   const handleConfirmIncident = async (incidentId) => {
     setActionBanner(null);
     try {
-      await api.confirmIncident(incidentId, {
+      const res = await api.confirmIncident(incidentId, {
         status: "CONFIRMED",
         officer_name: "District Nodal Officer",
       });
-      setActionBanner({
-        type: "success",
-        text: `Incident cluster ${incidentId} confirmed; individual ticket IDs preserved.`,
-      });
+      const updatedStatus = res?.incident?.status || "CONFIRMED";
+      showBanner(
+        "success",
+        `Incident cluster ${incidentId} updated — Status: ${updatedStatus} (individual ticket IDs preserved).`
+      );
       onRefresh();
     } catch (err) {
-      setActionBanner({ type: "blocked", text: err.message });
+      showBanner("blocked", `Cluster Confirmation Failed: ${err.message}`);
     }
   };
 
   return (
     <div className="space-y-6">
+      {actionBanner && (
+        <div
+          role="alert"
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold shadow-sm ${
+            actionBanner.type === "blocked"
+              ? "border-rose-300 bg-rose-50 text-rose-900"
+              : "border-emerald-300 bg-emerald-50 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {actionBanner.type === "blocked" ? (
+              <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            )}
+            <span>{actionBanner.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionBanner(null)}
+            aria-label="Dismiss alert"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold opacity-80 hover:bg-black/5 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" /> Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         {[
           { label: "Live Grievances", val: kpis.total_live_grievances ?? 0, tone: "text-slate-900" },
@@ -145,24 +186,6 @@ export default function OfficerDashboard({
           </div>
         ))}
       </div>
-
-      {actionBanner && (
-        <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold ${
-            actionBanner.type === "blocked"
-              ? "border-rose-300 bg-rose-50 text-rose-900"
-              : "border-emerald-300 bg-emerald-50 text-emerald-900"
-          }`}
-        >
-          <span>{actionBanner.text}</span>
-          <button
-            onClick={() => setActionBanner(null)}
-            className="underline opacity-75 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {(slaAlerts.length > 0 || multiClusters.length > 0) && (
         <div className="grid gap-4 lg:grid-cols-2">

@@ -60,6 +60,10 @@ export default function App() {
     }
   };
 
+  const activeOfficerQueueCount = grievances.filter(
+    (g) => !["RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes((g.status || "").toUpperCase())
+  ).length;
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -88,13 +92,17 @@ export default function App() {
               { id: "citizen", label: "Citizen Intake & Tracker", icon: Bot },
               {
                 id: "officer",
-                label: `Officer Queue (${grievances.length})`,
+                label: `Officer Queue (${activeOfficerQueueCount})`,
                 icon: LayoutDashboard,
               },
               { id: "operations", label: "GIS, Audit & Datasets", icon: Map },
             ].map((tab) => {
               const Icon = tab.icon;
-              return (
+              const activeOfficerQueueCount = grievances.filter(
+    (g) => !["RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes((g.status || "").toUpperCase())
+  ).length;
+
+  return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}

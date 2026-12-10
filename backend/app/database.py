@@ -436,6 +436,20 @@ class DataStore:
     def save_local_trace(
         self, trace_id: str, grievance_id: str, langfuse_trace_url: str, spans: List[Dict[str, Any]]
     ) -> None:
+        if self.sb:
+            try:
+                self.sb.table("agent_traces").upsert(
+                    {
+                        "trace_id": trace_id,
+                        "grievance_id": grievance_id,
+                        "langfuse_trace_url": langfuse_trace_url,
+                        "spans": spans,
+                    },
+                    on_conflict="trace_id",
+                ).execute()
+                return
+            except Exception:
+                pass
         if self.db is None:
             return
         obj = AgentTrace(
@@ -448,6 +462,21 @@ class DataStore:
         self.db.commit()
 
     def get_local_trace(self, grievance_id: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            try:
+                rows = (
+                    self.sb.table("agent_traces")
+                    .select("*")
+                    .eq("grievance_id", grievance_id)
+                    .order("id", desc=True)
+                    .limit(1)
+                    .execute()
+                    .data
+                )
+                if rows:
+                    return rows[0]
+            except Exception:
+                pass
         if self.db is None:
             return None
         row = (
