@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Bot, LayoutDashboard, Map, ShieldCheck } from "lucide-react";
+import { Bot, LayoutDashboard, Map, Menu, ShieldCheck, X } from "lucide-react";
 import { api } from "./api";
 import CitizenPortal from "./components/CitizenPortal";
 import GisOperationsView from "./components/GisOperationsView";
@@ -10,10 +10,11 @@ import {
   DynamicIslandStatus,
   SpotlightNavbar,
 } from "./components/ui/Primitives";
-import { TAB_PAGE_VARIANTS } from "./lib/motion";
+import { EASE_SMOOTH, TAB_PAGE_VARIANTS } from "./lib/motion";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("citizen");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [health, setHealth] = useState(null);
   const [categories, setCategories] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -81,12 +82,18 @@ export default function App() {
     { id: "operations", label: "GIS, Audit & Datasets", icon: Map },
   ];
 
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    setMobileMenuOpen(false);
+  };
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="mist-emerald-bg flex min-h-screen w-full flex-col text-slate-900">
         <header className="sticky top-0 z-30 w-full border-b border-[#CBD8D2] bg-white/95 backdrop-blur-md">
-          <div className="grid w-full grid-cols-1 items-center gap-4 px-6 py-3 lg:grid-cols-[1fr_auto_1fr] lg:px-10">
-            <div className="flex items-center gap-2.5 justify-self-start">
+          <div className="flex h-16 w-full items-center justify-between px-6 lg:px-10">
+            {/* Left: Brand */}
+            <div className="flex shrink-0 items-center gap-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#047857] to-[#0F766E] text-white shadow-sm">
                 <ShieldCheck className="h-4 w-4" />
               </div>
@@ -95,21 +102,94 @@ export default function App() {
               </h1>
             </div>
 
-            <div className="justify-self-center">
+            {/* Right (Desktop >= lg): Nav Tabs + Divider + Status Pill */}
+            <div className="hidden items-center gap-3.5 lg:flex">
               <SpotlightNavbar
                 tabs={navTabs}
                 activeTab={activeTab}
-                onSelect={setActiveTab}
+                onSelect={handleSelectTab}
               />
-            </div>
-
-            <div className="flex items-center justify-self-center lg:justify-self-end">
+              <div
+                aria-hidden="true"
+                className="hidden h-6 w-px bg-slate-200 sm:block"
+              />
               <DynamicIslandStatus
                 health={health}
                 activeReviewCount={activeOfficerQueueCount}
               />
             </div>
+
+            {/* Right (Mobile < lg): Status Pill + Menu Toggle */}
+            <div className="flex items-center gap-2.5 lg:hidden">
+              <DynamicIslandStatus
+                health={health}
+                activeReviewCount={activeOfficerQueueCount}
+              />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+                aria-expanded={mobileMenuOpen}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#CBD8D2] bg-[#F4F7F6] text-slate-800 transition-colors duration-150 hover:bg-[#E3ECE8]"
+              >
+                {mobileMenuOpen ? (
+                  <X className="h-4 w-4" />
+                ) : (
+                  <Menu className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
+
+          {/* Compact Mobile Drawer (< lg) */}
+          <AnimatePresence initial={false}>
+            {mobileMenuOpen && (
+              <motion.nav
+                key="mobile-nav-drawer"
+                aria-label="Mobile Workspace Navigation"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: EASE_SMOOTH }}
+                className="border-t border-[#CBD8D2] bg-white px-6 py-3 lg:hidden"
+              >
+                <div className="flex flex-col gap-1.5">
+                  {navTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => handleSelectTab(tab.id)}
+                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors duration-150 ${
+                          isActive
+                            ? "bg-emerald-700 text-white shadow-sm"
+                            : "bg-[#F4F7F6] text-slate-800 hover:bg-[#E3ECE8]"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Icon className="h-3.5 w-3.5" />
+                          {tab.label}
+                        </span>
+                        {tab.badge !== undefined && tab.badge !== null && (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                              isActive
+                                ? "border-white/25 bg-white/20 text-white"
+                                : "border-[#CBD8D2] bg-white text-slate-800"
+                            }`}
+                          >
+                            {tab.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.nav>
+            )}
+          </AnimatePresence>
         </header>
 
         <main className="w-full flex-1 px-6 py-8 lg:px-10">

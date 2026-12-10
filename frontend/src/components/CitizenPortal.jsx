@@ -96,6 +96,7 @@ export default function CitizenPortal({
   const [disputeReason, setDisputeReason] = useState("");
   const [trackMsg, setTrackMsg] = useState("");
   const [manualPipelineNode, setManualPipelineNode] = useState(null);
+  const [activeDemoPreset, setActiveDemoPreset] = useState(null);
 
   // Sync sticky Redressal Pipeline active indicator with live execution flow
   const isPipelineBusy = extracting || submitting;
@@ -205,6 +206,7 @@ export default function CitizenPortal({
 
   const applyDemoPreset = (preset) => {
     setSubmittedResult(null);
+    setActiveDemoPreset(preset);
     if (preset === "routine") {
       const txt =
         "Streetlight not working in Cidco, Nanded since 4 days; pedestrians face darkness at night.";
@@ -306,7 +308,7 @@ export default function CitizenPortal({
 
             {/* Color-Tinted Quick Demo Cases (Mount-only stagger) */}
             <div className="mt-4">
-              <div className="mb-2 text-xs font-semibold text-slate-600">
+              <div className="mt-1 mb-3 text-xs font-semibold text-slate-700">
                 Quick Demo Cases
               </div>
               <motion.div
@@ -322,9 +324,17 @@ export default function CitizenPortal({
                   transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("routine")}
-                  className="flex items-center gap-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-emerald-950 transition-colors duration-150 hover:border-emerald-400 hover:bg-emerald-100/80"
+                  className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
+                    activeDemoPreset === "routine"
+                      ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
+                      : "border-emerald-400 bg-emerald-100/90 text-emerald-950 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-emerald-500 hover:bg-emerald-200/90"
+                  }`}
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      activeDemoPreset === "routine" ? "bg-emerald-300" : "bg-emerald-600"
+                    }`}
+                  />
                   <span>1. Routine Case</span>
                 </motion.button>
 
@@ -335,9 +345,17 @@ export default function CitizenPortal({
                   transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("sensitive")}
-                  className="flex items-center gap-2.5 rounded-xl border border-rose-200/90 bg-rose-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-rose-950 transition-colors duration-150 hover:border-rose-400 hover:bg-rose-100/80"
+                  className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
+                    activeDemoPreset === "sensitive"
+                      ? "border-rose-600 bg-rose-600 text-white shadow-sm"
+                      : "border-rose-400 bg-rose-100/90 text-rose-950 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-rose-500 hover:bg-rose-200/90"
+                  }`}
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-rose-600" />
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      activeDemoPreset === "sensitive" ? "bg-rose-200" : "bg-rose-600"
+                    }`}
+                  />
                   <span>2. Sensitive &amp; Masked</span>
                 </motion.button>
 
@@ -348,9 +366,17 @@ export default function CitizenPortal({
                   transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("sla_dup")}
-                  className="flex items-center gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-left text-xs font-semibold text-amber-950 transition-colors duration-150 hover:border-amber-400 hover:bg-amber-100/80"
+                  className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
+                    activeDemoPreset === "sla_dup"
+                      ? "border-amber-600 bg-amber-600 text-white shadow-sm"
+                      : "border-amber-400 bg-amber-100/95 text-amber-950 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-amber-500 hover:bg-amber-200/95"
+                  }`}
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      activeDemoPreset === "sla_dup" ? "bg-amber-200" : "bg-amber-600"
+                    }`}
+                  />
                   <span>3. Marathi SLA Alert</span>
                 </motion.button>
               </motion.div>
@@ -362,7 +388,10 @@ export default function CitizenPortal({
                 <textarea
                   rows={6}
                   value={complaintText}
-                  onChange={(e) => setComplaintText(e.target.value)}
+                  onChange={(e) => {
+                    setComplaintText(e.target.value);
+                    if (!e.target.value.trim()) setActiveDemoPreset(null);
+                  }}
                   placeholder="Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')..."
                   className="min-h-[190px] w-full rounded-xl border border-[#CBD5E1] bg-[#F4F7F6] p-4 pr-14 text-sm leading-relaxed text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                 />
