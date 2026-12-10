@@ -21,7 +21,10 @@ class Settings(BaseSettings):
 
     app_name: str = "NivaranAI"
     app_env: str = "development"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = (
+        "http://localhost:5174,http://127.0.0.1:5174,"
+        "http://localhost:5173,http://127.0.0.1:5173"
+    )
 
     # Local fallback DB when Supabase credentials are absent
     database_url: str = f"sqlite:///{(BASE_DIR / 'nivaran_local.db').as_posix()}"

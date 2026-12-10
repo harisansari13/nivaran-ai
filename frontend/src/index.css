@@ -2,7 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  input,
+  textarea,
+  select {
+    @apply transition-colors duration-150;
+  }
+}
+
+.swiss-hairline {
+  border-color: rgba(17, 19, 21, 0.09);
+}
+
+.tabular-metrics {
+  font-variant-numeric: tabular-nums;
+}
+
 .leaflet-container {
   font-family: "Plus Jakarta Sans", system-ui, sans-serif;
   z-index: 1;
+  background-color: #f3f2ee;
 }

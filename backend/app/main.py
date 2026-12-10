@@ -36,9 +36,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+allowed_origins = list(
+    dict.fromkeys(
+        [
+            *settings.cors_origin_list,
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+        ]
+    )
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

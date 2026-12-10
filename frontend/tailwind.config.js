@@ -5,7 +5,13 @@ export default {
     extend: {
       fontFamily: {
         sans: ["'Plus Jakarta Sans'", "system-ui", "sans-serif"],
+        serif: ["'Instrument Serif'", "Georgia", "serif"],
         mono: ["'JetBrains Mono'", "monospace"],
+      },
+      colors: {
+        alabaster: "#FAF9F6",
+        stonepanel: "#F3F2EE",
+        obsidian: "#111315",
       },
     },
   },
