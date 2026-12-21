@@ -16,7 +16,7 @@ function CollapsiblePayload({ title, data }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-lg border border-[#CBD8D2] bg-[#F4F7F6]">
+    <div className="rounded-lg border border-[#DCE2E8] bg-[#F8FAFC]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -36,7 +36,7 @@ function CollapsiblePayload({ title, data }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
-            className="border-t border-[#CBD8D2]"
+            className="border-t border-[#DCE2E8]"
           >
             <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-slate-800">
               {JSON.stringify(data, null, 2)}
@@ -71,11 +71,11 @@ export default function TraceModal({ trace, onClose }) {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={SPRING_SNAPPY}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#CBD8D2] bg-white shadow-2xl"
+            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#DCE2E8] bg-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CBD8D2] bg-gradient-to-r from-[#065F46] to-[#0F766E] px-6 py-4 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2E8] bg-[#1D4ED8] px-6 py-4 text-white">
               <div>
-                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-100">
+                <div className="flex items-center gap-2 text-xs font-semibold text-blue-100">
                   <Activity className="h-3.5 w-3.5" />
                   5-Agent LangGraph Execution Trace
                 </div>
@@ -110,7 +110,7 @@ export default function TraceModal({ trace, onClose }) {
               <div className="relative space-y-4 pl-8">
                 <div
                   aria-hidden="true"
-                  className="absolute bottom-5 left-3 top-5 w-0.5 bg-[#CBD8D2]"
+                  className="absolute bottom-5 left-3 top-5 w-0.5 bg-[#DCE2E8]"
                 />
 
                 {(trace.spans || []).map((span, idx) => {
@@ -129,13 +129,13 @@ export default function TraceModal({ trace, onClose }) {
                         duration: 0.22,
                         ease: EASE_SMOOTH,
                       }}
-                      className="relative rounded-xl border border-[#CBD8D2] bg-white p-4 shadow-2xs"
+                      className="relative rounded-xl border border-[#DCE2E8] bg-white p-4 shadow-2xs"
                     >
                       <span
                         className={`absolute -left-8 top-4 flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-bold tabular-nums ${
                           isAlert
-                            ? "border-amber-300 bg-amber-100 text-amber-900"
-                            : "border-emerald-700 bg-emerald-700 text-white"
+                            ? "border-amber-300 bg-amber-50 text-[#B45309]"
+                            : "border-[#1D4ED8] bg-[#1D4ED8] text-white"
                         }`}
                       >
                         {idx + 1}
@@ -146,7 +146,7 @@ export default function TraceModal({ trace, onClose }) {
                           <span className="font-mono text-sm font-bold text-slate-900">
                             {span.agent}
                           </span>
-                          <span className="rounded border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                          <span className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
                             {span.tool_action}
                           </span>
                         </div>
@@ -155,8 +155,8 @@ export default function TraceModal({ trace, onClose }) {
                           <span
                             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                               isAlert
-                                ? "border-amber-300 bg-amber-100 text-amber-900"
-                                : "border-emerald-300 bg-emerald-100 text-emerald-800"
+                                ? "border-amber-300 bg-amber-50 text-[#B45309]"
+                                : "border-emerald-300 bg-emerald-50 text-[#15803D]"
                             }`}
                           >
                             {isAlert ? (
@@ -168,7 +168,7 @@ export default function TraceModal({ trace, onClose }) {
                           </span>
 
                           {span.confidence !== null && span.confidence !== undefined && (
-                            <span className="rounded border border-[#CBD5E1] bg-[#F4F7F6] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-800">
+                            <span className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-800">
                               conf {Number(span.confidence).toFixed(2)}
                             </span>
                           )}

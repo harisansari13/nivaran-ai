@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Clock,
   FileSearch,
   Lock,
@@ -12,20 +13,18 @@ import {
   MicOff,
   Send,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import { api } from "../api";
 import {
   EASE_SMOOTH,
   SPRING_GENTLE,
-  SPRING_SNAPPY,
   STAGGER_CONTAINER,
   STAGGER_ITEM,
 } from "../lib/motion";
+import VelourBolster from "./VelourBolster";
 import {
   DisplacementButton,
   KineticLoader,
-  PageHeaderBanner,
   StatusBadge,
 } from "./ui/Primitives";
 
@@ -48,8 +47,8 @@ const TALUKAS = [
   "Mahoor",
 ];
 
-const mistInputClass =
-  "w-full rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20";
+const civicInputClass =
+  "w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20";
 
 const TIME_WARP_CHIPS = [
   { label: "Live 0h", hours: 0 },
@@ -58,16 +57,31 @@ const TIME_WARP_CHIPS = [
   { label: "96h", hours: 96 },
 ];
 
-const PIPELINE_NODES = [
-  { step: "01", title: "Intake", role: "MR / HI / EN" },
-  { step: "02", title: "RAG", role: "5 Case Matches" },
-  { step: "03", title: "Policy Gate", role: "Safety Guardrail" },
-  { step: "04", title: "SLA", role: "Breach Forecast" },
-  { step: "05", title: "Action", role: "Route & Audit" },
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: "1",
+    title: "Describe your issue",
+    desc: "Write or speak in Marathi, Hindi, or English.",
+  },
+  {
+    step: "2",
+    title: "Review your summary",
+    desc: "Check the category and location before submitting.",
+  },
+  {
+    step: "3",
+    title: "Routed to department",
+    desc: "Sent to the right Nanded district office automatically.",
+  },
+  {
+    step: "4",
+    title: "Track & resolve",
+    desc: "Follow live progress or reopen if unresolved.",
+  },
 ];
 
 const cardClass =
-  "rounded-2xl border border-[#CBD8D2] bg-white p-6 shadow-[0_2px_8px_rgba(15,23,42,0.05),0_10px_24px_-12px_rgba(4,120,87,0.08)]";
+  "rounded-2xl border border-[#DCE2E8] bg-white p-6 lg:p-7 shadow-[0_2px_8px_rgba(15,23,42,0.04),0_10px_24px_-12px_rgba(29,78,216,0.07)]";
 
 export default function CitizenPortal({
   categories,
@@ -77,6 +91,7 @@ export default function CitizenPortal({
   const [language, setLanguage] = useState("auto");
   const [complaintText, setComplaintText] = useState("");
   const [simulatedHoursAgo, setSimulatedHoursAgo] = useState(0);
+  const [showDemoControls, setShowDemoControls] = useState(false);
   const [listening, setListening] = useState(false);
 
   const [extracting, setExtracting] = useState(false);
@@ -96,20 +111,15 @@ export default function CitizenPortal({
   const [trackedGrievance, setTrackedGrievance] = useState(null);
   const [disputeReason, setDisputeReason] = useState("");
   const [trackMsg, setTrackMsg] = useState("");
-  const [manualPipelineNode, setManualPipelineNode] = useState(null);
   const [activeDemoPreset, setActiveDemoPreset] = useState(null);
 
-  // Sync sticky Redressal Pipeline active indicator with live execution flow
-  const isPipelineBusy = extracting || submitting;
-  const activePipelineNode = extracting
-    ? 0
-    : submitting
+  const activeHowItWorksStep = submittedResult || trackedGrievance
     ? 3
-    : draftResult
+    : submitting
     ? 2
-    : submittedResult || trackedGrievance
-    ? 4
-    : manualPipelineNode ?? 0;
+    : draftResult
+    ? 1
+    : 0;
 
   const toggleVoiceInput = () => {
     const SpeechRecognition =
@@ -156,7 +166,6 @@ export default function CitizenPortal({
     }
     setError("");
     setSubmittedResult(null);
-    setManualPipelineNode(null);
     setExtracting(true);
     if (simHours !== null) setSimulatedHoursAgo(simHours);
 
@@ -271,26 +280,35 @@ export default function CitizenPortal({
 
   return (
     <div className="space-y-6">
-      <PageHeaderBanner
-        icon={FileSearch}
-        titleLead="Submit & Track"
-        titleAccent="Grievances"
-        subtitle="Marathi, Hindi, or English — reviewed before submission."
-        rightSlot={
-          <span className="rounded-full border border-emerald-200 bg-white/90 px-3.5 py-1.5 text-xs font-semibold text-emerald-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            मराठी · हिन्दी · EN
-          </span>
-        }
-      />
+      {/* Clean Page Heading directly on #F6F8F5 canvas */}
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+        className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between"
+      >
+        <div>
+          <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-slate-900 sm:text-3xl">
+            File a Complaint
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Write or speak in Marathi, Hindi, or English.
+          </p>
+        </div>
 
-      {/* Full-Width 12-Col Grid */}
+        <span className="self-start rounded-full border border-[#DCE2E8] bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs sm:self-auto">
+          मराठी · हिन्दी · EN
+        </span>
+      </motion.div>
+
+      {/* Balanced 12-Col Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Left: File a Grievance + Confirmation Gate + Receipt */}
+        {/* Left: Complaint Form + VelourBolster + Confirmation Gate + Receipt */}
         <div className="flex flex-col gap-6 lg:col-span-7">
           <section className={cardClass}>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CBD8D2]/70 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2E8] pb-4">
               <h3 className="font-display text-base font-semibold tracking-normal text-slate-900">
-                File a Grievance
+                Complaint Details
               </h3>
 
               <div className="relative">
@@ -298,7 +316,7 @@ export default function CitizenPortal({
                   aria-label="Complaint Language"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="appearance-none rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-800 hover:border-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="appearance-none rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-800 hover:border-slate-400 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
                 >
                   <option value="auto">Auto Detect (MR / HI / EN)</option>
                   <option value="mr">मराठी (Marathi)</option>
@@ -309,10 +327,10 @@ export default function CitizenPortal({
               </div>
             </div>
 
-            {/* Color-Tinted Quick Demo Cases (Mount-only stagger) */}
+            {/* Sample Complaints */}
             <div className="mt-4">
               <div className="mt-1 mb-3 text-xs font-semibold text-slate-700">
-                Quick Demo Cases
+                Try a sample complaint
               </div>
               <motion.div
                 variants={STAGGER_CONTAINER}
@@ -329,13 +347,13 @@ export default function CitizenPortal({
                   onClick={() => applyDemoPreset("routine")}
                   className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
                     activeDemoPreset === "routine"
-                      ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
-                      : "border-emerald-400 bg-emerald-100/90 text-emerald-950 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-emerald-500 hover:bg-emerald-200/90"
+                      ? "border-[#15803D] bg-[#15803D] text-white shadow-sm"
+                      : "border-emerald-400 bg-emerald-50/90 text-emerald-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-emerald-500 hover:bg-emerald-100"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "routine" ? "bg-emerald-300" : "bg-emerald-600"
+                      activeDemoPreset === "routine" ? "bg-emerald-200" : "bg-[#15803D]"
                     }`}
                   />
                   <span>1. Routine Case</span>
@@ -350,13 +368,13 @@ export default function CitizenPortal({
                   onClick={() => applyDemoPreset("sensitive")}
                   className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
                     activeDemoPreset === "sensitive"
-                      ? "border-rose-600 bg-rose-600 text-white shadow-sm"
-                      : "border-rose-400 bg-rose-100/90 text-rose-950 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-rose-500 hover:bg-rose-200/90"
+                      ? "border-[#BE123C] bg-[#BE123C] text-white shadow-sm"
+                      : "border-rose-400 bg-rose-50/90 text-rose-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-rose-500 hover:bg-rose-100"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "sensitive" ? "bg-rose-200" : "bg-rose-600"
+                      activeDemoPreset === "sensitive" ? "bg-rose-200" : "bg-[#BE123C]"
                     }`}
                   />
                   <span>2. Sensitive &amp; Masked</span>
@@ -371,13 +389,13 @@ export default function CitizenPortal({
                   onClick={() => applyDemoPreset("sla_dup")}
                   className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
                     activeDemoPreset === "sla_dup"
-                      ? "border-amber-600 bg-amber-600 text-white shadow-sm"
-                      : "border-amber-400 bg-amber-100/95 text-amber-950 shadow-[0_1px_2px_rgba(15,23,42,0.06)] hover:border-amber-500 hover:bg-amber-200/95"
+                      ? "border-[#B45309] bg-[#B45309] text-white shadow-sm"
+                      : "border-amber-400 bg-amber-50/90 text-amber-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-amber-500 hover:bg-amber-100"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "sla_dup" ? "bg-amber-200" : "bg-amber-600"
+                      activeDemoPreset === "sla_dup" ? "bg-amber-200" : "bg-[#B45309]"
                     }`}
                   />
                   <span>3. Marathi SLA Alert</span>
@@ -386,17 +404,17 @@ export default function CitizenPortal({
             </div>
 
             <div className="mt-4 space-y-4">
-              {/* Mist-Slate Textarea + Floating Mic */}
+              {/* Airy Textarea + Floating Mic */}
               <div className="relative">
                 <textarea
-                  rows={6}
+                  rows={7}
                   value={complaintText}
                   onChange={(e) => {
                     setComplaintText(e.target.value);
                     if (!e.target.value.trim()) setActiveDemoPreset(null);
                   }}
                   placeholder="Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')..."
-                  className="min-h-[190px] w-full rounded-xl border border-[#CBD5E1] bg-[#F4F7F6] p-4 pr-14 text-sm leading-relaxed text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="min-h-[210px] w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 pr-14 text-sm leading-relaxed text-slate-900 placeholder:text-slate-500 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
                 />
                 <motion.button
                   whileTap={{ scale: 0.94 }}
@@ -406,8 +424,8 @@ export default function CitizenPortal({
                   aria-label="Toggle Voice Input"
                   className={`absolute bottom-3.5 right-3.5 rounded-xl border p-2.5 shadow-sm transition-colors duration-150 ${
                     listening
-                      ? "animate-pulse border-rose-600 bg-rose-600 text-white"
-                      : "border-[#CBD5E1] bg-white text-slate-700 hover:border-emerald-600 hover:text-emerald-700"
+                      ? "animate-pulse border-[#BE123C] bg-[#BE123C] text-white"
+                      : "border-[#CBD5E1] bg-white text-slate-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
                   }`}
                 >
                   {listening ? (
@@ -418,77 +436,105 @@ export default function CitizenPortal({
                 </motion.button>
               </div>
 
-              {/* Compact Demo Age Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] px-3.5 py-2.5">
-                <div className="flex items-center gap-2">
-                  <Clock className="h-3.5 w-3.5 text-amber-600" />
-                  <label
-                    htmlFor="demo-age-hours"
-                    className="text-xs font-semibold text-slate-800"
-                  >
-                    Demo Age
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {TIME_WARP_CHIPS.map((chip) => {
-                    const active = Number(simulatedHoursAgo) === chip.hours;
-                    return (
-                      <button
-                        key={chip.hours}
-                        type="button"
-                        onClick={() => setSimulatedHoursAgo(chip.hours)}
-                        className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors duration-150 ${
-                          active
-                            ? chip.hours >= 96
-                              ? "border-amber-400 bg-amber-100 text-amber-950"
-                              : "border-emerald-600 bg-emerald-700 text-white shadow-2xs"
-                            : "border-[#CBD5E1] bg-white text-slate-700 hover:border-slate-400 hover:text-slate-950"
-                        }`}
-                      >
-                        {chip.label}
-                      </button>
-                    );
-                  })}
-                  <input
-                    id="demo-age-hours"
-                    type="number"
-                    min="0"
-                    max="720"
-                    value={simulatedHoursAgo}
-                    onChange={(e) => setSimulatedHoursAgo(e.target.value)}
-                    className="ml-1 w-16 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-center font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                  <span className="text-[11px] font-medium text-slate-600">hrs</span>
-                </div>
-              </div>
-
               {error && (
-                <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-900">
+                <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
                   {error}
                 </div>
               )}
 
-              <DisplacementButton
-                type="button"
-                variant="primary"
-                onClick={() => handleExtract()}
-                disabled={extracting}
-                className="w-full py-3 text-xs font-semibold"
-              >
-                {extracting ? (
-                  <KineticLoader label="Extracting Draft (Intake Node)" />
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Extract Draft &amp; Run Confirmation Gate
-                  </>
-                )}
-              </DisplacementButton>
+              {/* Plush WebGL2 VelourBolster CTA */}
+              <div className="my-1 py-1">
+                <VelourBolster
+                  text={extracting ? "Analyzing Complaint..." : "Review & Submit"}
+                  fabric="#4B8A10"
+                  textColor="#ECFFD8"
+                  height={54}
+                  radius={27}
+                  loading={extracting}
+                  disabled={extracting}
+                  onClick={() => handleExtract()}
+                />
+              </div>
+
+              {/* Collapsed Developer Demo Controls Accordion */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowDemoControls((v) => !v)}
+                  aria-expanded={showDemoControls}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors duration-150 hover:text-slate-800"
+                >
+                  <ChevronRight
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      showDemoControls ? "rotate-90" : ""
+                    }`}
+                  />
+                  <span>Demo Controls</span>
+                  {Number(simulatedHoursAgo) > 0 && (
+                    <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#B45309]">
+                      {simulatedHoursAgo}h
+                    </span>
+                  )}
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {showDemoControls && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+                      className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] px-3.5 py-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5 text-[#B45309]" />
+                        <label
+                          htmlFor="demo-age-hours"
+                          className="text-xs font-semibold text-slate-700"
+                        >
+                          Demo Age
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {TIME_WARP_CHIPS.map((chip) => {
+                          const active = Number(simulatedHoursAgo) === chip.hours;
+                          return (
+                            <button
+                              key={chip.hours}
+                              type="button"
+                              onClick={() => setSimulatedHoursAgo(chip.hours)}
+                              className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors duration-150 ${
+                                active
+                                  ? chip.hours >= 96
+                                    ? "border-amber-400 bg-amber-100 text-[#B45309]"
+                                    : "border-[#1D4ED8] bg-[#1D4ED8] text-white shadow-2xs"
+                                  : "border-[#CBD5E1] bg-white text-slate-700 hover:border-slate-400 hover:text-slate-950"
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                        <input
+                          id="demo-age-hours"
+                          type="number"
+                          min="0"
+                          max="720"
+                          value={simulatedHoursAgo}
+                          onChange={(e) => setSimulatedHoursAgo(e.target.value)}
+                          className="ml-1 w-16 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-center font-mono text-xs font-semibold tabular-nums text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+                        />
+                        <span className="text-[11px] font-medium text-slate-600">hrs</span>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </section>
 
-          {/* Stage 2: Citizen Confirmation Gate */}
+          {/* Stage 2: Confirmation Gate */}
           <AnimatePresence>
             {draftResult && (
               <motion.form
@@ -498,20 +544,18 @@ export default function CitizenPortal({
                 exit={{ opacity: 0, y: -8 }}
                 transition={SPRING_GENTLE}
                 onSubmit={handleConfirmSubmit}
-                className={`overflow-hidden rounded-2xl border bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.18)] ${
-                  isSensitiveDraft ? "border-rose-400" : "border-emerald-600/50"
+                className={`overflow-hidden rounded-2xl border bg-white shadow-[0_12px_32px_-12px_rgba(15,23,42,0.16)] ${
+                  isSensitiveDraft ? "border-rose-400" : "border-[#93C5FD]"
                 }`}
               >
                 <div
                   className={`flex flex-wrap items-start justify-between gap-3 px-6 py-4 text-white ${
-                    isSensitiveDraft
-                      ? "bg-rose-700"
-                      : "bg-gradient-to-r from-[#065F46] to-[#0F766E]"
+                    isSensitiveDraft ? "bg-[#BE123C]" : "bg-[#1D4ED8]"
                   }`}
                 >
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-                      Citizen Confirmation Gate
+                      Review Before Submitting
                     </span>
                     <h3 className="mt-1 font-display text-sm font-semibold leading-snug text-white">
                       {draftResult.draft.confirmation_prompt}
@@ -529,13 +573,13 @@ export default function CitizenPortal({
 
                 <div className="space-y-4 p-6">
                   {isSensitiveDraft && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-950">
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-[#BE123C]">
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0" />
                       <div>
                         <span className="font-bold">
-                          Sensitive &amp; Identity-Hiding Guardrail Active:
+                          Privacy Protection Active:
                         </span>{" "}
-                        Personal identifiers and locality are masked from public and dashboard records, and this case is locked to mandatory human review.
+                        Personal identifiers and locality are masked from public records, and a human review officer will handle this case.
                       </div>
                     </div>
                   )}
@@ -543,24 +587,24 @@ export default function CitizenPortal({
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
-                        AI Extracted Summary (Editable)
+                        Summary (Editable)
                       </label>
                       <textarea
                         rows={2}
                         value={confirmedSummary}
                         onChange={(e) => setConfirmedSummary(e.target.value)}
-                        className={mistInputClass}
+                        className={civicInputClass}
                       />
                     </div>
 
                     <div>
                       <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
-                        Category Master
+                        Category
                       </label>
                       <select
                         value={confirmedCatId}
                         onChange={(e) => setConfirmedCatId(e.target.value)}
-                        className={mistInputClass}
+                        className={civicInputClass}
                       >
                         {categories.map((c) => (
                           <option key={c.category_id} value={c.category_id}>
@@ -578,7 +622,7 @@ export default function CitizenPortal({
                       <select
                         value={confirmedUrgency}
                         onChange={(e) => setConfirmedUrgency(e.target.value)}
-                        className={mistInputClass}
+                        className={civicInputClass}
                       >
                         <option value="Low">Low</option>
                         <option value="Medium">Medium</option>
@@ -589,12 +633,12 @@ export default function CitizenPortal({
 
                     <div>
                       <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
-                        Broad Taluka (Nanded District)
+                        Taluka (Nanded District)
                       </label>
                       <select
                         value={confirmedTaluka}
                         onChange={(e) => setConfirmedTaluka(e.target.value)}
-                        className={mistInputClass}
+                        className={civicInputClass}
                       >
                         {TALUKAS.map((t) => (
                           <option key={t} value={t}>
@@ -606,41 +650,41 @@ export default function CitizenPortal({
 
                     <div>
                       <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
-                        Broad Locality / Ward
+                        Locality / Ward
                       </label>
                       <input
                         type="text"
                         value={confirmedLocality}
                         onChange={(e) => setConfirmedLocality(e.target.value)}
-                        className={mistInputClass}
+                        className={civicInputClass}
                       />
                     </div>
                   </div>
 
                   {draftResult.draft.missing_details?.length > 0 && (
-                    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-[#B45309]">
                       <span className="font-bold">
-                        Follow-Up Details Requested:
+                        Helpful Details:
                       </span>{" "}
                       {draftResult.draft.missing_details.join(" | ")}
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#CBD8D2] pt-4">
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#DCE2E8] pt-4">
                     <DisplacementButton
                       type="button"
-                      variant="slate"
+                      variant="secondary"
                       onClick={() => setDraftResult(null)}
                     >
                       Edit Input
                     </DisplacementButton>
                     <DisplacementButton
                       type="submit"
-                      variant="primary"
+                      variant="emerald"
                       disabled={submitting}
                     >
                       {submitting ? (
-                        <KineticLoader label="Running 5-Agent LangGraph" />
+                        <KineticLoader label="Submitting Complaint" />
                       ) : (
                         <>
                           <Send className="h-3.5 w-3.5" />
@@ -663,11 +707,11 @@ export default function CitizenPortal({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                className="rounded-2xl border border-emerald-300 bg-white p-6 shadow-[0_2px_12px_rgba(4,120,87,0.1)]"
+                className="rounded-2xl border border-emerald-300 bg-white p-6 shadow-[0_2px_12px_rgba(21,128,61,0.08)]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CBD8D2] pb-3.5">
-                  <div className="flex items-center gap-2 text-emerald-900">
-                    <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2E8] pb-3.5">
+                  <div className="flex items-center gap-2 text-[#15803D]">
+                    <CheckCircle2 className="h-5 w-5" />
                     <span className="font-mono text-sm font-bold tabular-nums">
                       {submittedResult.grievance.grievance_id}
                     </span>
@@ -678,9 +722,9 @@ export default function CitizenPortal({
                         href={submittedResult.langfuse_trace_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:bg-white"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:bg-white"
                       >
-                        Langfuse URL <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700" />
+                        Trace Link <ArrowUpRight className="h-3.5 w-3.5 text-[#1D4ED8]" />
                       </a>
                     )}
                     <DisplacementButton
@@ -690,17 +734,17 @@ export default function CitizenPortal({
                         onOpenTrace(submittedResult.grievance.grievance_id, submittedResult)
                       }
                     >
-                      Inspect 5-Agent Trace
+                      Inspect Trace
                     </DisplacementButton>
                   </div>
                 </div>
 
-                <p className="mt-3 rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-3.5 text-xs leading-relaxed text-slate-800">
+                <p className="mt-3 rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] p-3.5 text-xs leading-relaxed text-slate-800">
                   {submittedResult.grievance.ai_summary}
                 </p>
 
                 <div className="mt-4 grid gap-2.5 text-xs sm:grid-cols-4">
-                  <div className="rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-3">
+                  <div className="rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] p-3">
                     <div className="text-[11px] font-medium text-slate-600">
                       Status
                     </div>
@@ -708,15 +752,15 @@ export default function CitizenPortal({
                       <StatusBadge status={submittedResult.grievance.status} />
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-3">
+                  <div className="rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] p-3">
                     <div className="text-[11px] font-medium text-slate-600">
-                      Priority Score
+                      Priority
                     </div>
                     <div className="mt-1 font-mono text-sm font-bold tabular-nums text-slate-900">
                       {submittedResult.grievance.priority_score} / 10
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-3">
+                  <div className="rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] p-3">
                     <div className="text-[11px] font-medium text-slate-600">
                       Department
                     </div>
@@ -724,21 +768,21 @@ export default function CitizenPortal({
                       {submittedResult.grievance.department_name}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-3">
+                  <div className="rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] p-3">
                     <div className="text-[11px] font-medium text-slate-600">
-                      SLA Monitor
+                      SLA Status
                     </div>
                     <div
                       className={`mt-1 font-mono font-bold tabular-nums ${
                         submittedResult.grievance.sla_breach_risk
-                          ? "text-amber-700"
-                          : "text-emerald-700"
+                          ? "text-[#B45309]"
+                          : "text-[#15803D]"
                       }`}
                     >
                       {submittedResult.grievance.sla_breach_risk
-                        ? "BREACH RISK"
+                        ? "AT RISK"
                         : "ON TRACK"}{" "}
-                      ({submittedResult.grievance.sla_days}d demo)
+                      ({submittedResult.grievance.sla_days}d)
                     </div>
                   </div>
                 </div>
@@ -747,16 +791,21 @@ export default function CitizenPortal({
           </AnimatePresence>
         </div>
 
-        {/* Right Sticky Column: Track Grievance + Compact Redressal Pipeline */}
+        {/* Right Sticky Column: Track Grievance + Friendly 4-Step How It Works */}
         <div className="flex flex-col gap-6 lg:sticky lg:top-24 lg:col-span-5">
           <section className={cardClass}>
-            <div className="flex items-center gap-2.5 border-b border-[#CBD8D2]/70 pb-4">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
+            <div className="flex items-center gap-2.5 border-b border-[#DCE2E8] pb-4">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8]">
                 <FileSearch className="h-4 w-4" />
               </div>
-              <h3 className="font-display text-base font-semibold tracking-normal text-slate-900">
-                Track Grievance
-              </h3>
+              <div>
+                <h3 className="font-display text-base font-semibold tracking-normal text-slate-900">
+                  Track Grievance
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Check your complaint status or reopen an issue.
+                </p>
+              </div>
             </div>
 
             <form onSubmit={handleTrackLookup} className="mt-4 flex gap-2.5">
@@ -765,7 +814,7 @@ export default function CitizenPortal({
                 value={trackId}
                 onChange={(e) => setTrackId(e.target.value)}
                 placeholder="GRV-2026-XXXXXX"
-                className="flex-1 rounded-lg border border-[#CBD5E1] bg-[#F4F7F6] px-3.5 py-2.5 font-mono text-xs tabular-nums text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="flex-1 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 font-mono text-xs tabular-nums text-slate-900 placeholder:text-slate-500 focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
               />
               <DisplacementButton type="submit" variant="primary" className="px-4">
                 Track
@@ -773,7 +822,7 @@ export default function CitizenPortal({
             </form>
 
             {trackMsg && (
-              <div className="mt-3 rounded-lg border border-[#CBD8D2] bg-[#F4F7F6] px-3 py-2 text-xs font-semibold text-slate-800">
+              <div className="mt-3 rounded-lg border border-[#DCE2E8] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800">
                 {trackMsg}
               </div>
             )}
@@ -783,9 +832,9 @@ export default function CitizenPortal({
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-                className="mt-4 space-y-3 rounded-xl border border-[#CBD8D2] bg-[#F4F7F6] p-4 text-xs"
+                className="mt-4 space-y-3 rounded-xl border border-[#DCE2E8] bg-[#F8FAFC] p-4 text-xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD8D2] pb-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE2E8] pb-2.5">
                   <span className="font-mono text-sm font-bold tabular-nums text-slate-900">
                     {trackedGrievance.grievance_id}
                   </span>
@@ -803,135 +852,119 @@ export default function CitizenPortal({
                     {trackedGrievance.broad_location_taluka}
                   </div>
                   <div>
-                    <span className="font-semibold text-slate-900">Policy Gate:</span>{" "}
+                    <span className="font-semibold text-slate-900">Update:</span>{" "}
                     {trackedGrievance.policy_gate_reason}
                   </div>
                 </div>
 
                 {trackedGrievance.resolution_text && (
-                  <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-2.5 text-emerald-950">
+                  <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-2.5 text-[#15803D]">
                     <span className="font-bold">Resolution:</span>{" "}
                     {trackedGrievance.resolution_text}
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-amber-800">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-[#B45309]">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>
                     SLA:{" "}
                     <b>
                       {trackedGrievance.sla_breach_risk
-                        ? "BREACH RISK"
+                        ? "AT RISK"
                         : "ON TRACK"}
                     </b>{" "}
-                    ({trackedGrievance.sla_days}d demo)
+                    ({trackedGrievance.sla_days}d)
                   </span>
                 </div>
 
                 {trackedGrievance.sensitive && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 font-semibold text-rose-900">
-                    <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
-                    Sensitive Case: Protected under Human-Review Guardrail
+                  <div className="flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 font-semibold text-[#BE123C]">
+                    <ShieldAlert className="h-4 w-4 shrink-0" />
+                    Protected under officer review
                   </div>
                 )}
 
-                <div className="border-t border-[#CBD8D2] pt-3">
+                <div className="border-t border-[#DCE2E8] pt-3">
                   <label className="mb-1.5 block font-semibold text-slate-800">
-                    Not satisfied? File Citizen Dispute &amp; Escalation
+                    Not satisfied? Reopen this issue
                   </label>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={disputeReason}
                       onChange={(e) => setDisputeReason(e.target.value)}
-                      placeholder="Explain why you dispute this outcome..."
-                      className="flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-rose-500 focus:outline-none"
+                      placeholder="Explain why you want to reopen..."
+                      className="flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-[#BE123C] focus:outline-none"
                     />
                     <DisplacementButton
                       type="button"
                       variant="danger"
                       onClick={handleRaiseDispute}
                     >
-                      Dispute
+                      Reopen
                     </DisplacementButton>
                   </div>
                 </div>
               </motion.div>
             ) : (
-              <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F4F7F6] p-5 text-center text-xs leading-relaxed text-slate-600">
-                Enter an existing{" "}
-                <span className="font-mono font-semibold text-emerald-800">
+              <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center text-xs leading-relaxed text-slate-600">
+                Enter your{" "}
+                <span className="font-mono font-semibold text-[#1D4ED8]">
                   GRV-2026-…
                 </span>{" "}
-                ticket ID to inspect policy status or file a dispute.
+                reference ID above to view live status.
               </div>
             )}
           </section>
 
-          {/* Sticky 5-Step Redressal Pipeline with sliding active ring */}
+          {/* Friendly 4-Step Vertical How It Works Card */}
           <section className={cardClass}>
-            <div className="border-b border-[#CBD8D2]/70 pb-3.5">
+            <div className="border-b border-[#DCE2E8] pb-3.5">
               <h4 className="font-display text-base font-semibold tracking-normal text-slate-900">
-                Redressal Pipeline
+                How it works
               </h4>
             </div>
 
-            <div className="relative mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-6 right-6 top-6 hidden h-px bg-[#CBD8D2] sm:block"
-              />
-              {PIPELINE_NODES.map((node, idx) => {
-                const selected = activePipelineNode === idx;
+            <ol className="mt-4 space-y-2.5">
+              {HOW_IT_WORKS_STEPS.map((item, idx) => {
+                const isActive = idx === activeHowItWorksStep;
+                const isDone = idx < activeHowItWorksStep;
                 return (
-                  <motion.button
-                    key={node.step}
-                    whileTap={{ scale: 0.97 }}
-                    type="button"
-                    onClick={() => setManualPipelineNode(idx)}
-                    className={`relative z-10 flex flex-col items-center rounded-xl border px-2 py-3 text-center transition-colors duration-150 ${
-                      selected
-                        ? "border-transparent text-white"
-                        : "border-[#CBD5E1] bg-[#F4F8F6] text-slate-900 hover:border-emerald-500 hover:bg-white"
+                  <li
+                    key={item.step}
+                    className={`flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors duration-150 ${
+                      isActive
+                        ? "border-[#BFDBFE] bg-[#EFF6FF]"
+                        : "border-[#DCE2E8] bg-[#F8FAFC]"
                     }`}
                   >
-                    {selected && (
-                      <motion.span
-                        layoutId="pipeline-active-ring"
-                        transition={SPRING_SNAPPY}
-                        className="absolute inset-0 -z-10 rounded-xl border border-emerald-700 bg-emerald-700 shadow-md"
-                      />
-                    )}
                     <span
-                      className={`relative flex h-6 w-6 items-center justify-center rounded-full font-mono text-[10px] font-bold tabular-nums ${
-                        selected
-                          ? "bg-white/20 text-white"
-                          : "border border-[#CBD8D2] bg-white text-emerald-800"
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold tabular-nums ${
+                        isActive
+                          ? "bg-[#1D4ED8] text-white"
+                          : isDone
+                          ? "bg-[#15803D] text-white"
+                          : "border border-[#CBD5E1] bg-white text-slate-700"
                       }`}
                     >
-                      {selected && isPipelineBusy && (
-                        <span className="absolute inset-0 animate-ping rounded-full bg-white/60" />
-                      )}
-                      <span className="relative">{node.step}</span>
+                      {item.step}
                     </span>
-                    <span
-                      className={`mt-2 text-xs font-semibold tracking-normal ${
-                        selected ? "text-white" : "text-slate-900"
-                      }`}
-                    >
-                      {node.title}
-                    </span>
-                    <span
-                      className={`mt-1 text-[10px] leading-tight ${
-                        selected ? "text-emerald-50" : "text-slate-600"
-                      }`}
-                    >
-                      {node.role}
-                    </span>
-                  </motion.button>
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs font-semibold ${
+                          isActive ? "text-[#1E3A8A]" : "text-slate-900"
+                        }`}
+                      >
+                        {item.title}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-600">
+                        {item.desc}
+                      </div>
+                    </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           </section>
         </div>
       </div>

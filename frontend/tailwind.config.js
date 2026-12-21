@@ -9,13 +9,13 @@ export default {
         mono: ["'JetBrains Mono'", "monospace"],
       },
       colors: {
-        mist: {
-          canvas: "#EBF1EE",
+        civic: {
+          canvas: "#F6F8F5",
           surface: "#FFFFFF",
-          nested: "#F4F7F6",
-          border: "#CBD8D2",
-          track: "#E3ECE8",
-          emerald: "#047857",
+          border: "#DCE2E8",
+          blue: "#1D4ED8",
+          blueSoft: "#EFF6FF",
+          velour: "#4B8A10",
         },
       },
     },

@@ -12,10 +12,7 @@ import CitizenPortal from "./components/CitizenPortal";
 import GisOperationsView from "./components/GisOperationsView";
 import OfficerDashboard from "./components/OfficerDashboard";
 import TraceModal from "./components/TraceModal";
-import {
-  DynamicIslandStatus,
-  SpotlightNavbar,
-} from "./components/ui/Primitives";
+import { SpotlightNavbar } from "./components/ui/Primitives";
 import { EASE_SMOOTH, TAB_PAGE_VARIANTS } from "./lib/motion";
 
 export default function App() {
@@ -139,14 +136,14 @@ export default function App() {
     : analytics?.kpis?.human_review_queue ?? 0;
 
   const navTabs = [
-    { id: "citizen", label: "Citizen Intake & Tracker", icon: Bot },
+    { id: "citizen", label: "File Complaint", icon: Bot },
     {
       id: "officer",
-      label: "Officer Queue",
+      label: "Officer Panel",
       badge: activeOfficerQueueCount,
       icon: LayoutDashboard,
     },
-    { id: "operations", label: "GIS, Audit & Datasets", icon: Map },
+    { id: "operations", label: "Map & Logs", icon: Map },
   ];
 
   const handleSelectTab = (tabId) => {
@@ -156,9 +153,9 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mist-emerald-bg flex min-h-screen w-full flex-col text-slate-900">
-        <header className="sticky top-0 z-30 w-full border-b border-[#CBD8D2] bg-white/95 backdrop-blur-md">
-          <div className="flex h-16 w-full items-center justify-between px-6 lg:px-10">
+      <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-slate-900">
+        <header className="sticky top-0 z-30 w-full border-b border-[#DCE2E8] bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center justify-between px-5 sm:px-8">
             {/* Left: Brand */}
             <div className="flex shrink-0 items-center gap-2.5">
               <img
@@ -166,40 +163,28 @@ export default function App() {
                 alt="NivaranAI logo"
                 className="h-9 w-9 shrink-0 object-contain"
               />
-              <h1 className="font-display text-lg font-bold tracking-[-0.02em] text-slate-900">
-                Nivaran<span className="text-emerald-700">AI</span>
+              <h1 className="font-display text-lg font-extrabold tracking-[-0.02em] text-slate-900">
+                Nivaran<span className="text-[#1D4ED8]">AI</span>
               </h1>
             </div>
 
-            {/* Right (Desktop >= lg): Nav Tabs + Divider + Status Pill */}
-            <div className="hidden items-center gap-3.5 lg:flex">
+            {/* Right (Desktop >= md): Clean Navigation Pills */}
+            <div className="hidden items-center md:flex">
               <SpotlightNavbar
                 tabs={navTabs}
                 activeTab={activeTab}
                 onSelect={handleSelectTab}
               />
-              <div
-                aria-hidden="true"
-                className="hidden h-6 w-px bg-slate-200 sm:block"
-              />
-              <DynamicIslandStatus
-                health={health}
-                activeReviewCount={activeOfficerQueueCount}
-              />
             </div>
 
-            {/* Right (Mobile < lg): Status Pill + Menu Toggle */}
-            <div className="flex items-center gap-2.5 lg:hidden">
-              <DynamicIslandStatus
-                health={health}
-                activeReviewCount={activeOfficerQueueCount}
-              />
+            {/* Right (Mobile < md): Menu Toggle */}
+            <div className="flex items-center md:hidden">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#CBD8D2] bg-[#F4F7F6] text-slate-800 transition-colors duration-150 hover:bg-[#E3ECE8]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE2E8] bg-[#F8FAFC] text-slate-800 transition-colors duration-150 hover:bg-[#EFF6FF]"
               >
                 {mobileMenuOpen ? (
                   <X className="h-4 w-4" />
@@ -210,7 +195,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Compact Mobile Drawer (< lg) */}
+          {/* Compact Mobile Drawer (< md) */}
           <AnimatePresence initial={false}>
             {mobileMenuOpen && (
               <motion.nav
@@ -220,7 +205,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-                className="border-t border-[#CBD8D2] bg-white px-6 py-3 lg:hidden"
+                className="border-t border-[#DCE2E8] bg-white px-5 py-3 md:hidden"
               >
                 <div className="flex flex-col gap-1.5">
                   {navTabs.map((tab) => {
@@ -233,8 +218,8 @@ export default function App() {
                         onClick={() => handleSelectTab(tab.id)}
                         className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors duration-150 ${
                           isActive
-                            ? "bg-emerald-700 text-white shadow-sm"
-                            : "bg-[#F4F7F6] text-slate-800 hover:bg-[#E3ECE8]"
+                            ? "bg-[#1D4ED8] text-white shadow-sm"
+                            : "bg-[#F8FAFC] text-slate-800 hover:bg-[#EFF6FF]"
                         }`}
                       >
                         <span className="inline-flex items-center gap-2">
@@ -246,7 +231,7 @@ export default function App() {
                             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                               isActive
                                 ? "border-white/25 bg-white/20 text-white"
-                                : "border-[#CBD8D2] bg-white text-slate-800"
+                                : "border-[#DCE2E8] bg-white text-slate-800"
                             }`}
                           >
                             {tab.badge}
@@ -261,14 +246,14 @@ export default function App() {
           </AnimatePresence>
         </header>
 
-        <main className="w-full flex-1 px-6 py-8 lg:px-10">
+        <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-8 sm:px-8">
           {loadError && (
-            <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-900">
+            <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
               <span>{loadError}</span>
               <button
                 type="button"
                 onClick={refreshAll}
-                className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#BE123C] hover:bg-rose-100"
               >
                 Retry
               </button>
@@ -302,6 +287,8 @@ export default function App() {
               >
                 <OfficerDashboard
                   authUser={authUser}
+                  health={health}
+                  activeReviewCount={activeOfficerQueueCount}
                   onAuthenticated={handleAuthenticated}
                   onSignOut={handleSignOut}
                   grievances={grievances}
@@ -338,8 +325,8 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-[#CBD8D2] bg-white/80">
-          <div className="flex w-full items-center justify-between px-6 py-4 text-xs font-medium text-slate-600 lg:px-10">
+        <footer className="w-full border-t border-[#DCE2E8] bg-white/85">
+          <div className="mx-auto flex w-full max-w-[1240px] items-center justify-between px-5 py-4 text-xs font-medium text-slate-600 sm:px-8">
             <div className="flex items-center gap-2">
               <img
                 src="/nivaran-logo-icon.png"
