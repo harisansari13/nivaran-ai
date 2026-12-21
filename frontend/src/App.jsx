@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Bot, LayoutDashboard, Map, Menu, ShieldCheck, X } from "lucide-react";
+import { Bot, LayoutDashboard, Map, Menu, X } from "lucide-react";
 import { api } from "./api";
 import CitizenPortal from "./components/CitizenPortal";
 import GisOperationsView from "./components/GisOperationsView";
@@ -94,11 +94,13 @@ export default function App() {
           <div className="flex h-16 w-full items-center justify-between px-6 lg:px-10">
             {/* Left: Brand */}
             <div className="flex shrink-0 items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#047857] to-[#0F766E] text-white shadow-sm">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <h1 className="font-display text-base font-bold tracking-normal text-slate-900">
-                NivaranAI
+              <img
+                src="/nivaran-logo-icon.png"
+                alt="NivaranAI logo"
+                className="h-9 w-9 shrink-0 object-contain"
+              />
+              <h1 className="font-display text-lg font-bold tracking-[-0.02em] text-slate-900">
+                Nivaran<span className="text-emerald-700">AI</span>
               </h1>
             </div>
 
@@ -265,7 +267,14 @@ export default function App() {
 
         <footer className="w-full border-t border-[#CBD8D2] bg-white/80">
           <div className="flex w-full items-center justify-between px-6 py-4 text-xs font-medium text-slate-600 lg:px-10">
-            <span>NivaranAI · Nanded District</span>
+            <div className="flex items-center gap-2">
+              <img
+                src="/nivaran-logo-icon.png"
+                alt="NivaranAI"
+                className="h-5 w-5 object-contain"
+              />
+              <span>NivaranAI · Nanded District</span>
+            </div>
           </div>
         </footer>
 

@@ -1,8 +1,16 @@
 /* NivaranAI Standalone PWA Service Worker
  * Strictly bypasses /api/* and /health so live grievance data is never stale.
  */
-const CACHE_NAME = "nivaran-ai-shell-v1";
-const SHELL_ASSETS = ["/", "/index.html", "/manifest.webmanifest", "/nivaran-icon.svg"];
+const CACHE_NAME = "nivaran-ai-shell-v2";
+const SHELL_ASSETS = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/nivaran-logo-icon.png",
+  "/nivaran-pwa-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

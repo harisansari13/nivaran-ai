@@ -5,15 +5,9 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FAF9F6",
-  "theme_color": "#111827",
+  "background_color": "#EBF1EE",
+  "theme_color": "#047857",
   "icons": [
-    {
-      "src": "/nivaran-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
