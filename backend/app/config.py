@@ -11,7 +11,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    """Typed environment settings for Supabase, Gemini, Langfuse, and guardrails."""
+    """Typed environment settings for Supabase, Gemini, Langfuse, security, and guardrails."""
 
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),
@@ -21,10 +21,26 @@ class Settings(BaseSettings):
 
     app_name: str = "NivaranAI"
     app_env: str = "development"
-    cors_origins: str = (
-        "http://localhost:5174,http://127.0.0.1:5174,"
-        "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = Field(
+        default="http://localhost:5174,http://127.0.0.1:5174",
+        validation_alias=AliasChoices("CORS_ALLOWED_ORIGINS", "CORS_ORIGINS"),
     )
+
+    # JWT & RBAC Authentication
+    jwt_secret_key: str = ""
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 480
+    officer_demo_email: str = "officer@nivaran.local"
+    officer_demo_password_hash: str = ""
+    admin_demo_email: str = "admin@nivaran.local"
+    admin_demo_password_hash: str = ""
+
+    # Rate Limiting (slowapi)
+    redis_url: str = ""
+    rate_limit_default: str = "120/minute"
+    rate_limit_submit: str = "15/minute"
+    rate_limit_login: str = "10/minute"
+    rate_limit_upload: str = "5/minute"
 
     # Local fallback DB when Supabase credentials are absent
     database_url: str = f"sqlite:///{(BASE_DIR / 'nivaran_local.db').as_posix()}"
@@ -57,8 +73,17 @@ class Settings(BaseSettings):
     embedding_dim: int = 768
 
     @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
+
+    @property
     def cors_origin_list(self) -> List[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = [
+            o.strip()
+            for o in self.cors_origins.split(",")
+            if o.strip() and o.strip() != "*"
+        ]
+        return origins or ["http://localhost:5174", "http://127.0.0.1:5174"]
 
     @property
     def supabase_enabled(self) -> bool:

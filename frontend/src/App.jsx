@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Bot, LayoutDashboard, Map, Menu, X } from "lucide-react";
-import { api } from "./api";
+import {
+  api,
+  clearAuthSession,
+  getAuthToken,
+  getStoredUser,
+  onUnauthorized,
+} from "./api";
 import CitizenPortal from "./components/CitizenPortal";
 import GisOperationsView from "./components/GisOperationsView";
 import OfficerDashboard from "./components/OfficerDashboard";
@@ -15,6 +21,7 @@ import { EASE_SMOOTH, TAB_PAGE_VARIANTS } from "./lib/motion";
 export default function App() {
   const [activeTab, setActiveTab] = useState("citizen");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authUser, setAuthUser] = useState(() => getStoredUser());
   const [health, setHealth] = useState(null);
   const [categories, setCategories] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -26,26 +33,61 @@ export default function App() {
   const [activeTrace, setActiveTrace] = useState(null);
   const [loadError, setLoadError] = useState("");
 
+  useEffect(() => {
+    const unsub = onUnauthorized(() => {
+      setAuthUser(null);
+      setGrievances([]);
+      setIncidents([]);
+      setWorkOrders([]);
+      setAuditLogs([]);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (getAuthToken()) {
+      api
+        .me()
+        .then((res) => {
+          if (res?.user) setAuthUser(res.user);
+        })
+        .catch(() => {
+          clearAuthSession();
+          setAuthUser(null);
+        });
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     try {
-      const [h, cats, depts, grvs, incs, wos, logs, stats] = await Promise.all([
+      const [h, cats, depts, stats] = await Promise.all([
         api.health(),
         api.getCategories(),
         api.getDepartments(),
-        api.listGrievances(),
-        api.listIncidents(),
-        api.listWorkOrders(),
-        api.listAuditLogs(),
         api.getAnalytics(),
       ]);
       setHealth(h);
       setCategories(cats.categories || []);
       setDepartments(depts.departments || []);
-      setGrievances(grvs.grievances || []);
-      setIncidents(incs.incidents || []);
-      setWorkOrders(wos.work_orders || []);
-      setAuditLogs(logs.audit_logs || []);
       setAnalytics(stats);
+
+      if (getAuthToken()) {
+        const [grvs, incs, wos, logs] = await Promise.all([
+          api.listGrievances(),
+          api.listIncidents(),
+          api.listWorkOrders(),
+          api.listAuditLogs(),
+        ]);
+        setGrievances(grvs.grievances || []);
+        setIncidents(incs.incidents || []);
+        setWorkOrders(wos.work_orders || []);
+        setAuditLogs(logs.audit_logs || []);
+      } else {
+        setGrievances([]);
+        setIncidents([]);
+        setWorkOrders([]);
+        setAuditLogs([]);
+      }
       setLoadError("");
     } catch (err) {
       setLoadError(
@@ -56,9 +98,32 @@ export default function App() {
 
   useEffect(() => {
     refreshAll();
-  }, [refreshAll]);
+  }, [refreshAll, authUser]);
 
-  const handleOpenTrace = async (grievanceId) => {
+  const handleAuthenticated = (user) => {
+    setAuthUser(user);
+    refreshAll();
+  };
+
+  const handleSignOut = () => {
+    clearAuthSession();
+    setAuthUser(null);
+    setGrievances([]);
+    setIncidents([]);
+    setWorkOrders([]);
+    setAuditLogs([]);
+  };
+
+  const handleOpenTrace = async (grievanceId, inlineReceipt = null) => {
+    if (inlineReceipt?.trace_spans) {
+      setActiveTrace({
+        grievance_id: grievanceId,
+        trace_id: inlineReceipt.trace_id || "inline",
+        langfuse_trace_url: inlineReceipt.langfuse_trace_url,
+        spans: inlineReceipt.trace_spans,
+      });
+      return;
+    }
     try {
       const trace = await api.getTrace(grievanceId);
       setActiveTrace(trace);
@@ -67,9 +132,11 @@ export default function App() {
     }
   };
 
-  const activeOfficerQueueCount = grievances.filter(
-    (g) => !["RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes((g.status || "").toUpperCase())
-  ).length;
+  const activeOfficerQueueCount = authUser
+    ? grievances.filter(
+        (g) => !["RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes((g.status || "").toUpperCase())
+      ).length
+    : analytics?.kpis?.human_review_queue ?? 0;
 
   const navTabs = [
     { id: "citizen", label: "Citizen Intake & Tracker", icon: Bot },
@@ -234,6 +301,9 @@ export default function App() {
                 exit="exit"
               >
                 <OfficerDashboard
+                  authUser={authUser}
+                  onAuthenticated={handleAuthenticated}
+                  onSignOut={handleSignOut}
                   grievances={grievances}
                   departments={departments}
                   incidents={incidents}
@@ -253,6 +323,9 @@ export default function App() {
                 exit="exit"
               >
                 <GisOperationsView
+                  authUser={authUser}
+                  onAuthenticated={handleAuthenticated}
+                  onSignOut={handleSignOut}
                   analytics={analytics}
                   workOrders={workOrders}
                   auditLogs={auditLogs}

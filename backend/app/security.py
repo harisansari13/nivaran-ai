@@ -1,0 +1,252 @@
+"""Security module: JWT auth, bcrypt password hashing, RBAC, rate limiting, and text sanitization."""
+
+import logging
+import os
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Dict, Optional
+
+import bcrypt
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+from app.config import get_settings
+
+logger = logging.getLogger("nivaran.security")
+
+settings = get_settings()
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+_TRANSIENT_DEV_JWT_SECRET: Optional[str] = None
+_GRIEVANCE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{3,47}$")
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    storage_uri=settings.redis_url.strip() or "memory://",
+    default_limits=[settings.rate_limit_default],
+)
+
+
+class AuthenticatedUser(BaseModel):
+    """Verified identity extracted strictly from signed JWT claims."""
+
+    email: str
+    role: str
+    name: str
+
+
+def _env_or_setting(env_key: str, setting_attr: str) -> str:
+    env_val = os.environ.get(env_key)
+    if env_val is not None:
+        return env_val.strip()
+    return str(getattr(get_settings(), setting_attr, "") or "").strip()
+
+
+def get_jwt_secret() -> str:
+    """Return signing secret; fail loudly in production if missing or < 32 chars."""
+    global _TRANSIENT_DEV_JWT_SECRET
+    secret = _env_or_setting("JWT_SECRET_KEY", "jwt_secret_key")
+    app_env = _env_or_setting("APP_ENV", "app_env").lower() or "development"
+
+    if app_env == "production":
+        if len(secret) < 32:
+            raise RuntimeError(
+                "Security Error: JWT_SECRET_KEY must be set (>= 32 chars) when APP_ENV=production."
+            )
+        return secret
+
+    if len(secret) >= 32:
+        return secret
+
+    if _TRANSIENT_DEV_JWT_SECRET is None:
+        _TRANSIENT_DEV_JWT_SECRET = secrets.token_hex(32)
+        logger.warning(
+            "JWT_SECRET_KEY is missing or <32 chars in %s mode; using transient dev-only secret. "
+            "Set JWT_SECRET_KEY in backend/.env for persistent tokens.",
+            app_env,
+        )
+    return _TRANSIENT_DEV_JWT_SECRET
+
+
+def hash_password(plain_password: str) -> str:
+    """Hash a plaintext password using bcrypt."""
+    raw = (plain_password or "").encode("utf-8")
+    if not raw or len(raw) > 72:
+        raise ValueError("Password must be between 1 and 72 UTF-8 bytes.")
+    return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
+
+
+def verify_password(plain_password: str, password_hash: str) -> bool:
+    """Verify plaintext password against bcrypt hash safely."""
+    if not plain_password or not password_hash:
+        return False
+    try:
+        raw = plain_password.encode("utf-8")
+        if len(raw) > 72:
+            return False
+        return bcrypt.checkpw(raw, password_hash.encode("utf-8"))
+    except Exception:
+        return False
+
+
+def create_access_token(
+    *,
+    email: str,
+    role: str,
+    name: str,
+    expires_minutes: Optional[int] = None,
+) -> str:
+    """Create a signed HS256 JWT with exp, iat, sub, and role claims."""
+    now = datetime.now(timezone.utc)
+    ttl_min = expires_minutes or int(
+        _env_or_setting("JWT_EXPIRE_MINUTES", "jwt_expire_minutes") or 480
+    )
+    algorithm = _env_or_setting("JWT_ALGORITHM", "jwt_algorithm") or "HS256"
+    payload = {
+        "sub": email,
+        "email": email,
+        "role": role,
+        "name": name,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=ttl_min)).timestamp()),
+    }
+    return jwt.encode(payload, get_jwt_secret(), algorithm=algorithm)
+
+
+def decode_access_token(token: str) -> AuthenticatedUser:
+    """Decode and validate a signed JWT bearer token."""
+    algorithm = _env_or_setting("JWT_ALGORITHM", "jwt_algorithm") or "HS256"
+    try:
+        payload = jwt.decode(
+            token,
+            get_jwt_secret(),
+            algorithms=[algorithm],
+            options={"require": ["exp", "iat", "sub", "role"]},
+        )
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token has expired.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    email = str(payload.get("email") or payload.get("sub") or "").strip()
+    role = str(payload.get("role") or "").strip().upper()
+    name = str(payload.get("name") or email).strip()
+    if not email or role not in {"OFFICER", "ADMIN"}:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token claims.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return AuthenticatedUser(email=email, role=role, name=name)
+
+
+def authenticate_account(email: str, password: str) -> Optional[AuthenticatedUser]:
+    """Authenticate an OFFICER or ADMIN account from configured env password hashes."""
+    normalized_email = (email or "").strip().lower()
+    if not normalized_email or not password:
+        return None
+
+    accounts = [
+        (
+            _env_or_setting("OFFICER_DEMO_EMAIL", "officer_demo_email").lower(),
+            _env_or_setting("OFFICER_DEMO_PASSWORD_HASH", "officer_demo_password_hash"),
+            "OFFICER",
+            "District Review Officer",
+        ),
+        (
+            _env_or_setting("ADMIN_DEMO_EMAIL", "admin_demo_email").lower(),
+            _env_or_setting("ADMIN_DEMO_PASSWORD_HASH", "admin_demo_password_hash"),
+            "ADMIN",
+            "System Administrator",
+        ),
+    ]
+
+    for acct_email, acct_hash, role, display_name in accounts:
+        if acct_email and acct_hash and secrets.compare_digest(normalized_email, acct_email):
+            if verify_password(password, acct_hash):
+                return AuthenticatedUser(email=acct_email, role=role, name=display_name)
+    return None
+
+
+def get_current_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+) -> AuthenticatedUser:
+    """FastAPI dependency requiring a valid Bearer JWT."""
+    if not credentials or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return decode_access_token(credentials.credentials)
+
+
+def get_optional_user(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+) -> Optional[AuthenticatedUser]:
+    """FastAPI dependency returning AuthenticatedUser if Bearer token is valid, else None."""
+    if not credentials or not credentials.credentials:
+        return None
+    if credentials.scheme.lower() != "bearer":
+        return None
+    try:
+        return decode_access_token(credentials.credentials)
+    except HTTPException:
+        return None
+
+
+def require_roles(*allowed_roles: str) -> Callable[[AuthenticatedUser], AuthenticatedUser]:
+    """Dependency factory enforcing RBAC role membership."""
+    normalized = {r.upper() for r in allowed_roles}
+
+    def _checker(user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+        if user.role.upper() not in normalized:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions for this action.",
+            )
+        return user
+
+    return _checker
+
+
+def sanitize_untrusted_text(text: str, max_length: int = 4000) -> str:
+    """Strip control/null bytes and bound length on untrusted citizen/search text."""
+    cleaned = _CONTROL_CHARS_RE.sub("", text or "")
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+    if len(cleaned) > max_length:
+        cleaned = cleaned[:max_length].rstrip()
+    return cleaned
+
+
+def wrap_untrusted_for_llm(text: str, max_length: int = 4000) -> str:
+    """Delimit untrusted citizen input cleanly to resist prompt injection in LLM prompts."""
+    safe_text = sanitize_untrusted_text(text, max_length=max_length)
+    safe_text = safe_text.replace("</citizen_complaint_untrusted>", "")
+    return f"<citizen_complaint_untrusted>\n{safe_text}\n</citizen_complaint_untrusted>"
+
+
+def validate_grievance_id(grievance_id: str) -> str:
+    """Validate reference ID format before DB lookup."""
+    gid = (grievance_id or "").strip()
+    if not _GRIEVANCE_ID_PATTERN.match(gid):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid grievance reference ID format.",
+        )
+    return gid

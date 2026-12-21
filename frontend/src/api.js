@@ -1,15 +1,69 @@
 const API_BASE = "";
+const TOKEN_KEY = "nivaran_auth_token";
+const USER_KEY = "nivaran_auth_user";
+
+let unauthorizedHandler = null;
+
+export function onUnauthorized(handler) {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) {
+      unauthorizedHandler = null;
+    }
+  };
+}
+
+export function getAuthToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function getStoredUser() {
+  try {
+    const raw = sessionStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthSession(token, user) {
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearAuthSession() {
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 async function request(path, options = {}) {
+  const token = getAuthToken();
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
     ...options,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && path !== "/api/auth/login") {
+      clearAuthSession();
+      unauthorizedHandler?.();
+    }
     const err = new Error(data.detail || `Request failed (${res.status})`);
     err.status = res.status;
     throw err;
@@ -19,6 +73,17 @@ async function request(path, options = {}) {
 
 export const api = {
   health: () => request("/health"),
+  healthz: () => request("/healthz"),
+  readyz: () => request("/readyz"),
+  login: async (email, password) => {
+    const data = await request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    setAuthSession(data.access_token, data.user);
+    return data;
+  },
+  me: () => request("/api/auth/me"),
   getCategories: () => request("/api/categories"),
   getDepartments: () => request("/api/departments"),
   extractDraft: (payload) =>

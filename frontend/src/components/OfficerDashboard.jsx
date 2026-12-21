@@ -8,6 +8,7 @@ import {
   ClipboardList,
   GitMerge,
   Lock,
+  LogOut,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -16,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api";
+import AuthCard from "./AuthCard";
 import {
   EASE_SMOOTH,
   SPRING_SNAPPY,
@@ -32,6 +34,9 @@ const cardClass =
   "rounded-2xl border border-[#CBD8D2] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.05),0_10px_24px_-12px_rgba(4,120,87,0.08)]";
 
 export default function OfficerDashboard({
+  authUser,
+  onAuthenticated,
+  onSignOut,
   grievances,
   departments,
   incidents,
@@ -260,11 +265,33 @@ export default function OfficerDashboard({
         titleLead="Officer Review"
         titleAccent="Queue"
         rightSlot={
-          <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
-          </DisplacementButton>
+          authUser ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-full border border-emerald-200 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                {authUser.name} ·{" "}
+                <span className="font-mono text-emerald-700">{authUser.role}</span>
+              </span>
+              <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh
+              </DisplacementButton>
+              <DisplacementButton type="button" variant="secondary" onClick={onSignOut}>
+                <LogOut className="h-3.5 w-3.5" /> Sign Out
+              </DisplacementButton>
+            </div>
+          ) : null
         }
       />
+
+      {!authUser ? (
+        <div className="py-4">
+          <AuthCard
+            title="Officer Queue Sign-In"
+            subtitle="Sign in with Officer or Admin credentials to review grievances, confirm incident clusters, and dispatch department work-orders."
+            onAuthenticated={onAuthenticated}
+          />
+        </div>
+      ) : (
+        <>
 
       {/* KPI Bento Row (Mount-Only Stagger + Hover Lift) */}
       <motion.div
@@ -678,6 +705,8 @@ export default function OfficerDashboard({
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

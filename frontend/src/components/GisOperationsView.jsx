@@ -7,12 +7,14 @@ import {
   FileSpreadsheet,
   History,
   Lock,
+  LogOut,
   MapPin,
   RotateCcw,
   UploadCloud,
   Wrench,
 } from "lucide-react";
 import { api } from "../api";
+import AuthCard from "./AuthCard";
 import {
   EASE_SMOOTH,
   SPRING_SNAPPY,
@@ -250,6 +252,9 @@ const cardClass =
   "rounded-2xl border border-[#CBD8D2] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.05),0_10px_24px_-12px_rgba(4,120,87,0.08)]";
 
 export default function GisOperationsView({
+  authUser,
+  onAuthenticated,
+  onSignOut,
   analytics,
   workOrders,
   auditLogs,
@@ -599,8 +604,16 @@ export default function GisOperationsView({
 
   const subTabs = [
     { id: "gis", label: "GIS Map", icon: MapPin },
-    { id: "workorders", label: `Work-Orders (${workOrders.length})`, icon: Wrench },
-    { id: "audit", label: `Audit Logs (${auditLogs.length})`, icon: History },
+    {
+      id: "workorders",
+      label: authUser ? `Work-Orders (${workOrders.length})` : "Work-Orders",
+      icon: Wrench,
+    },
+    {
+      id: "audit",
+      label: authUser ? `Audit Logs (${auditLogs.length})` : "Audit Logs",
+      icon: History,
+    },
     { id: "datasets", label: "Datasets & RAG", icon: Database },
   ];
 
@@ -614,31 +627,38 @@ export default function GisOperationsView({
         titleLead="GIS Map &"
         titleAccent="Audit Logs"
         rightSlot={
-          <div className="flex flex-wrap gap-1 rounded-xl border border-[#CBD8D2] bg-[#E3ECE8] p-1">
-            {subTabs.map((t) => {
-              const Icon = t.icon;
-              const active = subTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setSubTab(t.id)}
-                  className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
-                    active ? "text-white" : "text-slate-700 hover:text-slate-950"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="gis-subtab-pill"
-                      transition={SPRING_SNAPPY}
-                      className="absolute inset-0 -z-10 rounded-lg bg-emerald-700 shadow-sm"
-                    />
-                  )}
-                  <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : "text-slate-600"}`} />
-                  {t.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap gap-1 rounded-xl border border-[#CBD8D2] bg-[#E3ECE8] p-1">
+              {subTabs.map((t) => {
+                const Icon = t.icon;
+                const active = subTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSubTab(t.id)}
+                    className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
+                      active ? "text-white" : "text-slate-700 hover:text-slate-950"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="gis-subtab-pill"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 -z-10 rounded-lg bg-emerald-700 shadow-sm"
+                      />
+                    )}
+                    <Icon className={`h-3.5 w-3.5 ${active ? "text-white" : "text-slate-600"}`} />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+            {authUser && (
+              <DisplacementButton type="button" variant="secondary" onClick={onSignOut}>
+                <LogOut className="h-3.5 w-3.5" /> Sign Out
+              </DisplacementButton>
+            )}
           </div>
         }
       />
@@ -775,6 +795,15 @@ export default function GisOperationsView({
 
       {/* Mock Work-Orders Table */}
       {subTab === "workorders" && (
+        !authUser ? (
+          <div className="py-4">
+            <AuthCard
+              title="Sign In to View Work-Orders"
+              subtitle="Mock department work-orders and simulated webhook payloads require Officer or Admin authentication."
+              onAuthenticated={onAuthenticated}
+            />
+          </div>
+        ) : (
         <section className={`p-5 ${cardClass}`}>
           <div className="mb-4 border-b border-[#CBD8D2]/70 pb-3.5">
             <h3 className="font-display text-base font-semibold tracking-normal text-slate-900">
@@ -839,10 +868,20 @@ export default function GisOperationsView({
             </table>
           </div>
         </section>
+        )
       )}
 
       {/* Immutable Audit Logs Table */}
       {subTab === "audit" && (
+        !authUser ? (
+          <div className="py-4">
+            <AuthCard
+              title="Sign In to View Audit Logs"
+              subtitle="The immutable AI_SYSTEM, HUMAN_OFFICER, and CITIZEN audit trail requires Officer or Admin authentication."
+              onAuthenticated={onAuthenticated}
+            />
+          </div>
+        ) : (
         <section className={`p-5 ${cardClass}`}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#CBD8D2]/70 pb-3.5">
             <h3 className="font-display text-base font-semibold tracking-normal text-slate-900">
@@ -916,10 +955,20 @@ export default function GisOperationsView({
             </table>
           </div>
         </section>
+        )
       )}
 
       {/* Datasets & RAG Precedent Explorer */}
       {subTab === "datasets" && (
+        !authUser ? (
+          <div className="py-4">
+            <AuthCard
+              title="Sign In for Datasets & RAG Search"
+              subtitle="Historical RAG precedent search requires Officer or Admin authentication; live CSV dataset upload requires Admin privileges."
+              onAuthenticated={onAuthenticated}
+            />
+          </div>
+        ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <section className={`space-y-4 p-6 lg:col-span-5 ${cardClass}`}>
             <h3 className="flex items-center gap-2 font-display text-base font-semibold tracking-normal text-slate-900">
@@ -969,11 +1018,17 @@ export default function GisOperationsView({
               <DisplacementButton
                 type="submit"
                 variant="primary"
-                disabled={!uploadFile}
+                disabled={!uploadFile || authUser.role !== "ADMIN"}
                 className="w-full py-2.5"
               >
                 Validate &amp; Ingest CSV
               </DisplacementButton>
+              {authUser.role !== "ADMIN" && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                  Admin role required to upload master CSV datasets (signed in as{" "}
+                  <span className="font-mono font-semibold">{authUser.role}</span>).
+                </div>
+              )}
               {uploadStatus && (
                 <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
                   {uploadStatus}
@@ -1064,6 +1119,7 @@ export default function GisOperationsView({
             </div>
           </section>
         </div>
+        )
       )}
     </div>
   );

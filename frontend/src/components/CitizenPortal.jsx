@@ -687,7 +687,7 @@ export default function CitizenPortal({
                       type="button"
                       variant="primary"
                       onClick={() =>
-                        onOpenTrace(submittedResult.grievance.grievance_id)
+                        onOpenTrace(submittedResult.grievance.grievance_id, submittedResult)
                       }
                     >
                       Inspect 5-Agent Trace

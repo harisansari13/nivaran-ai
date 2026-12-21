@@ -16,3 +16,6 @@ sqlalchemy==2.1.10
 psycopg2-binary==2.9.13
 pgvector==0.5.1
 pytest==9.2.0
+PyJWT==2.15.1
+bcrypt==5.1.0
+slowapi==0.1.10

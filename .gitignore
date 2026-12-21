@@ -9,6 +9,10 @@ backend/.env
 .env
 .env.local
 .env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Frontend
 frontend/node_modules/
