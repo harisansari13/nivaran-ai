@@ -10,9 +10,9 @@ export default {
       },
       colors: {
         civic: {
-          canvas: "#E5ECF4",
+          canvas: "#F6F8F5",
           surface: "#FFFFFF",
-          border: "#C9D6E4",
+          border: "#DCE2E8",
           blue: "#1D4ED8",
           blueSoft: "#EFF6FF",
           velour: "#4B8A10",

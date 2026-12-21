@@ -38,9 +38,9 @@ export default function AuthCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-      className="mx-auto max-w-md overflow-hidden rounded-2xl border border-[#C9D6E4] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_28px_-14px_rgba(30,58,138,0.12)]"
+      className="mx-auto max-w-md overflow-hidden rounded-2xl border border-[#DCE2E8] bg-white shadow-[0_2px_10px_rgba(15,23,42,0.06),0_12px_28px_-12px_rgba(29,78,216,0.12)]"
     >
-      <div className="border-b border-[#C9D6E4] bg-[#1D4ED8] px-6 py-4 text-white">
+      <div className="border-b border-[#DCE2E8] bg-[#1D4ED8] px-6 py-4 text-white">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
             <Lock className="h-4 w-4" />

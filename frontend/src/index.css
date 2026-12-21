@@ -11,7 +11,7 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
-    background-color: #e5ecf4;
+    background-color: #f6f8f5;
     color: #0f172a;
     font-family: "Inter", system-ui, sans-serif;
     letter-spacing: 0;
@@ -31,12 +31,13 @@
 }
 
 .civic-canvas-bg {
-  background-color: #e5ecf4;
-  background-image:
-    radial-gradient(ellipse 70% 45% at 12% 0%, rgba(29, 78, 216, 0.08), transparent 60%),
-    radial-gradient(ellipse 65% 40% at 88% 8%, rgba(75, 138, 16, 0.08), transparent 55%),
-    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 26px 26px;
+  background-color: #f6f8f5;
+  background-image: radial-gradient(
+    ellipse 75% 30% at 50% -8%,
+    rgba(29, 78, 216, 0.06),
+    transparent
+  );
+  background-repeat: no-repeat;
 }
 
 .tabular-metrics {
@@ -53,7 +54,7 @@
 .leaflet-popup-tip {
   background-color: #ffffff !important;
   color: #0f172a !important;
-  border: 1px solid #c9d6e4;
+  border: 1px solid #dce2e8;
   box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.16) !important;
 }
 
