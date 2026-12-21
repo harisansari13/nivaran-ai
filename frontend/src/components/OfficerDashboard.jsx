@@ -32,7 +32,7 @@ import {
 } from "./ui/Primitives";
 
 const cardClass =
-  "rounded-2xl border border-[#DCE2E8] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.04),0_10px_24px_-12px_rgba(29,78,216,0.07)]";
+  "rounded-2xl border border-[#36415A]/[0.14] bg-white shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]";
 
 export default function OfficerDashboard({
   authUser,
@@ -163,17 +163,17 @@ export default function OfficerDashboard({
       label: "Active Review",
       val: kpis.human_review_queue ?? 0,
       icon: ClipboardList,
-      iconClass: "bg-[#EFF6FF] text-[#1D4ED8]",
-      valColor: "text-slate-900",
-      topBar: "bg-[#1D4ED8]",
+      iconClass: "bg-[#9ED3DC]/40 text-[#36415A]",
+      valColor: "text-[#36415A]",
+      topBar: "bg-[#36415A]",
     },
     {
       label: "Auto Resolved",
       val: kpis.auto_resolved_count ?? 0,
       icon: CheckCircle2,
-      iconClass: "bg-emerald-50 text-[#15803D]",
-      valColor: "text-[#15803D]",
-      topBar: "bg-[#15803D]",
+      iconClass: "bg-emerald-50 text-[#2A835F]",
+      valColor: "text-[#2A835F]",
+      topBar: "bg-[#2A835F]",
     },
     {
       label: "Sensitive",
@@ -195,9 +195,9 @@ export default function OfficerDashboard({
       label: "Clusters",
       val: kpis.incident_clusters_count ?? 0,
       icon: GitMerge,
-      iconClass: "bg-[#EFF6FF] text-[#1D4ED8]",
-      valColor: "text-slate-900",
-      topBar: "bg-[#1D4ED8]",
+      iconClass: "bg-[#9ED3DC]/40 text-[#36415A]",
+      valColor: "text-[#36415A]",
+      topBar: "bg-[#9ED3DC]",
     },
   ];
 
@@ -275,9 +275,9 @@ export default function OfficerDashboard({
             />
             {authUser && (
               <>
-                <span className="rounded-full border border-[#DCE2E8] bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <span className="rounded-full border border-[#36415A]/[0.14] bg-white px-3 py-1.5 text-xs font-semibold text-[#36415A] shadow-[0_1px_2px_rgba(54,65,90,0.04)]">
                   {authUser.name} ·{" "}
-                  <span className="font-mono text-[#1D4ED8]">{authUser.role}</span>
+                  <span className="font-mono text-[#2A835F]">{authUser.role}</span>
                 </span>
                 <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
                   <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -382,9 +382,9 @@ export default function OfficerDashboard({
                     slaAlerts.length === 0 ? "lg:col-span-2" : ""
                   }`}
                 >
-                  <div className="border-b border-[#DCE2E8] pb-3.5">
-                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-slate-900">
-                      <GitMerge className="h-4 w-4 text-[#1D4ED8]" />
+                  <div className="border-b border-[#36415A]/[0.12] pb-3.5">
+                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#36415A]">
+                      <GitMerge className="h-4 w-4 text-[#2A835F]" />
                       Incident Clusters
                     </h3>
                   </div>
@@ -433,7 +433,7 @@ export default function OfficerDashboard({
           )}
 
           {/* Sliding Pill Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE2E8] bg-white px-4 py-2.5 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#36415A]/[0.14] bg-white px-4 py-2.5 shadow-2xs">
             <div className="flex flex-wrap items-center gap-1.5">
               {filterOptions.map(([key, label]) => {
                 const active = filterPolicy === key;
@@ -443,14 +443,14 @@ export default function OfficerDashboard({
                     type="button"
                     onClick={() => setFilterPolicy(key)}
                     className={`relative z-10 rounded-lg px-3 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
-                      active ? "text-white" : "text-slate-700 hover:bg-[#F8FAFC] hover:text-slate-950"
+                      active ? "text-white" : "text-[#36415A]/80 hover:bg-[#9ED3DC]/25 hover:text-[#36415A]"
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="queue-filter-pill"
                         transition={SPRING_SNAPPY}
-                        className="absolute inset-0 -z-10 rounded-lg bg-[#1D4ED8] shadow-2xs"
+                        className="absolute inset-0 -z-10 rounded-lg bg-[#36415A] shadow-2xs"
                       />
                     )}
                     {label}
@@ -485,8 +485,8 @@ export default function OfficerDashboard({
                     : g.sla_breach_risk
                     ? "bg-[#B45309]"
                     : isResolved
-                    ? "bg-[#15803D]"
-                    : "bg-[#1D4ED8]";
+                    ? "bg-[#2A835F]"
+                    : "bg-[#36415A]";
 
                 return (
                   <article
@@ -537,9 +537,9 @@ export default function OfficerDashboard({
                         whileTap={{ scale: 0.985 }}
                         type="button"
                         onClick={() => onOpenTrace(g.grievance_id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#36415A]/[0.16] bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/30"
                       >
-                        <Activity className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                        <Activity className="h-3.5 w-3.5 text-[#2A835F]" />
                         Inspect Trace
                       </motion.button>
                     </div>
@@ -571,13 +571,13 @@ export default function OfficerDashboard({
                           )}
                         </div>
 
-                        <div className="rounded-xl border border-[#DCE2E8] bg-white p-3.5 text-xs">
-                          <div className="flex items-center justify-between font-semibold text-slate-900">
+                        <div className="rounded-xl border border-[#36415A]/[0.14] bg-white p-3.5 text-xs">
+                          <div className="flex items-center justify-between font-semibold text-[#36415A]">
                             <span className="flex items-center gap-1.5">
-                              <ShieldCheck className="h-4 w-4 text-[#1D4ED8]" />
+                              <ShieldCheck className="h-4 w-4 text-[#2A835F]" />
                               Policy Gate Reason
                             </span>
-                            <span className="font-mono text-xs font-bold tabular-nums text-[#1D4ED8]">
+                            <span className="font-mono text-xs font-bold tabular-nums text-[#36415A]">
                               {(conf * 100).toFixed(0)}% conf
                             </span>
                           </div>
@@ -587,7 +587,7 @@ export default function OfficerDashboard({
                               animate={{ scaleX: confRatio }}
                               transition={{ duration: 0.45, ease: EASE_SMOOTH }}
                               className={`h-full w-full origin-left rounded-full ${
-                                conf >= 0.85 ? "bg-[#15803D]" : "bg-[#B45309]"
+                                conf >= 0.85 ? "bg-[#2A835F]" : "bg-[#B45309]"
                               }`}
                             />
                           </div>
@@ -605,7 +605,7 @@ export default function OfficerDashboard({
                                 type="button"
                                 onClick={() => onOpenTrace(g.grievance_id)}
                                 title="Inspect trace with retrieved precedent ID"
-                                className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-slate-800 transition-colors duration-150 hover:border-[#1D4ED8] hover:bg-[#EFF6FF]"
+                                className="rounded-md border border-[#36415A]/[0.16] bg-[#F7FAFB] px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/30"
                               >
                                 {cid}
                               </button>
@@ -631,7 +631,7 @@ export default function OfficerDashboard({
                                 },
                               })
                             }
-                            className="w-full rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+                            className="w-full rounded-lg border border-[#36415A]/[0.16] bg-white px-2.5 py-2 text-xs text-[#36415A] focus:border-[#36415A] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/75"
                           >
                             {departments.map((d) => (
                               <option key={d.department_id} value={d.department_id}>
@@ -652,7 +652,7 @@ export default function OfficerDashboard({
                                   },
                                 })
                               }
-                              className="flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+                              className="flex-1 rounded-lg border border-[#36415A]/[0.16] bg-white px-2.5 py-2 text-xs text-[#36415A] focus:border-[#36415A] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/75"
                             />
                             <DisplacementButton
                               type="button"

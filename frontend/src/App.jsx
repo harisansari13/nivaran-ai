@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Bot, LayoutDashboard, Map, Menu, X } from "lucide-react";
+import { LayoutDashboard, Map, Menu, X } from "lucide-react";
 import {
   api,
   clearAuthSession,
@@ -9,6 +9,7 @@ import {
   onUnauthorized,
 } from "./api";
 import CitizenPortal from "./components/CitizenPortal";
+import { FolderIcon } from "./components/FolderIcon";
 import GisOperationsView from "./components/GisOperationsView";
 import OfficerDashboard from "./components/OfficerDashboard";
 import TraceModal from "./components/TraceModal";
@@ -17,6 +18,7 @@ import { EASE_SMOOTH, TAB_PAGE_VARIANTS } from "./lib/motion";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("citizen");
+  const [folderAnimKey, setFolderAnimKey] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authUser, setAuthUser] = useState(() => getStoredUser());
   const [health, setHealth] = useState(null);
@@ -136,7 +138,14 @@ export default function App() {
     : analytics?.kpis?.human_review_queue ?? 0;
 
   const navTabs = [
-    { id: "citizen", label: "File Complaint", icon: Bot },
+    {
+      id: "citizen",
+      label: "File Complaint",
+      renderIcon: ({ className }) => (
+        <FolderIcon size={17} playKey={folderAnimKey} className={className} />
+      ),
+      onHover: () => setFolderAnimKey((k) => k + 1),
+    },
     {
       id: "officer",
       label: "Officer Panel",
@@ -147,15 +156,18 @@ export default function App() {
   ];
 
   const handleSelectTab = (tabId) => {
+    if (tabId === "citizen") {
+      setFolderAnimKey((k) => k + 1);
+    }
     setActiveTab(tabId);
     setMobileMenuOpen(false);
   };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-slate-900">
-        <header className="sticky top-0 z-30 w-full border-b border-[#DCE2E8] bg-white/95 backdrop-blur-md">
-          <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center justify-between px-5 sm:px-8">
+      <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-[#36415A]">
+        <header className="sticky top-0 z-30 w-full border-b border-[#36415A]/[0.14] bg-white/92 backdrop-blur-md">
+          <div className="flex h-16 w-full items-center justify-between px-6 lg:px-10">
             {/* Left: Brand */}
             <div className="flex shrink-0 items-center gap-2.5">
               <img
@@ -163,8 +175,8 @@ export default function App() {
                 alt="NivaranAI logo"
                 className="h-9 w-9 shrink-0 object-contain"
               />
-              <h1 className="font-display text-lg font-extrabold tracking-[-0.02em] text-slate-900">
-                Nivaran<span className="text-[#1D4ED8]">AI</span>
+              <h1 className="font-display text-lg font-extrabold tracking-[-0.02em] text-[#36415A]">
+                Nivaran<span className="text-[#2A835F]">AI</span>
               </h1>
             </div>
 
@@ -184,7 +196,7 @@ export default function App() {
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCE2E8] bg-[#F8FAFC] text-slate-800 transition-colors duration-150 hover:bg-[#EFF6FF]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#36415A]/[0.14] bg-[#F7FAFB] text-[#36415A] transition-colors duration-150 hover:bg-[#9ED3DC]/30"
               >
                 {mobileMenuOpen ? (
                   <X className="h-4 w-4" />
@@ -205,7 +217,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-                className="border-t border-[#DCE2E8] bg-white px-5 py-3 md:hidden"
+                className="border-t border-[#36415A]/[0.14] bg-white px-6 py-3 md:hidden"
               >
                 <div className="flex flex-col gap-1.5">
                   {navTabs.map((tab) => {
@@ -215,15 +227,20 @@ export default function App() {
                       <button
                         key={tab.id}
                         type="button"
+                        onMouseEnter={() => tab.onHover?.()}
                         onClick={() => handleSelectTab(tab.id)}
                         className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors duration-150 ${
                           isActive
-                            ? "bg-[#1D4ED8] text-white shadow-sm"
-                            : "bg-[#F8FAFC] text-slate-800 hover:bg-[#EFF6FF]"
+                            ? "bg-[#36415A] text-white shadow-sm"
+                            : "bg-[#F7FAFB] text-[#36415A] hover:bg-[#9ED3DC]/25"
                         }`}
                       >
                         <span className="inline-flex items-center gap-2">
-                          <Icon className="h-3.5 w-3.5" />
+                          {tab.renderIcon ? (
+                            tab.renderIcon({ className: "h-4 w-4 shrink-0" })
+                          ) : (
+                            <Icon className="h-3.5 w-3.5 shrink-0" />
+                          )}
                           {tab.label}
                         </span>
                         {tab.badge !== undefined && tab.badge !== null && (
@@ -231,7 +248,7 @@ export default function App() {
                             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                               isActive
                                 ? "border-white/25 bg-white/20 text-white"
-                                : "border-[#DCE2E8] bg-white text-slate-800"
+                                : "border-[#36415A]/[0.14] bg-white text-[#36415A]"
                             }`}
                           >
                             {tab.badge}
@@ -246,7 +263,7 @@ export default function App() {
           </AnimatePresence>
         </header>
 
-        <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-8 sm:px-8">
+        <main className="w-full flex-1 px-6 py-8 lg:px-10">
           {loadError && (
             <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
               <span>{loadError}</span>
@@ -325,8 +342,8 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-[#DCE2E8] bg-white/85">
-          <div className="mx-auto flex w-full max-w-[1240px] items-center justify-between px-5 py-4 text-xs font-medium text-slate-600 sm:px-8">
+        <footer className="w-full border-t border-[#36415A]/[0.14] bg-white/92 backdrop-blur-md">
+          <div className="flex w-full items-center justify-between px-6 py-4 text-xs font-medium text-[#36415A]/80 lg:px-10">
             <div className="flex items-center gap-2">
               <img
                 src="/nivaran-logo-icon.png"

@@ -71,11 +71,11 @@ export default function TraceModal({ trace, onClose }) {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={SPRING_SNAPPY}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#DCE2E8] bg-white shadow-2xl"
+            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#36415A]/[0.14] bg-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCE2E8] bg-[#1D4ED8] px-6 py-4 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/[0.14] bg-[#36415A] px-6 py-4 text-white">
               <div>
-                <div className="flex items-center gap-2 text-xs font-semibold text-blue-100">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#9ED3DC]">
                   <Activity className="h-3.5 w-3.5" />
                   5-Agent LangGraph Execution Trace
                 </div>
@@ -135,7 +135,7 @@ export default function TraceModal({ trace, onClose }) {
                         className={`absolute -left-8 top-4 flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-bold tabular-nums ${
                           isAlert
                             ? "border-amber-300 bg-amber-50 text-[#B45309]"
-                            : "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                            : "border-[#36415A] bg-[#36415A] text-white"
                         }`}
                       >
                         {idx + 1}
