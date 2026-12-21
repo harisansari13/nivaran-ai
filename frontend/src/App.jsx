@@ -154,8 +154,8 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-slate-900">
-        <header className="sticky top-0 z-30 w-full border-b border-[#DCE2E8] bg-white/95 backdrop-blur-md">
-          <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center justify-between px-5 sm:px-8">
+        <header className="sticky top-0 z-30 w-full border-b border-[#C9D6E4] bg-white/88 backdrop-blur-md">
+          <div className="flex h-16 w-full items-center justify-between px-6 lg:px-10">
             {/* Left: Brand */}
             <div className="flex shrink-0 items-center gap-2.5">
               <img
@@ -205,7 +205,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-                className="border-t border-[#DCE2E8] bg-white px-5 py-3 md:hidden"
+                className="border-t border-[#C9D6E4] bg-white px-6 py-3 md:hidden"
               >
                 <div className="flex flex-col gap-1.5">
                   {navTabs.map((tab) => {
@@ -246,7 +246,7 @@ export default function App() {
           </AnimatePresence>
         </header>
 
-        <main className="mx-auto w-full max-w-[1240px] flex-1 px-5 py-8 sm:px-8">
+        <main className="w-full flex-1 px-6 py-8 lg:px-10">
           {loadError && (
             <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
               <span>{loadError}</span>
@@ -325,8 +325,8 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-[#DCE2E8] bg-white/85">
-          <div className="mx-auto flex w-full max-w-[1240px] items-center justify-between px-5 py-4 text-xs font-medium text-slate-600 sm:px-8">
+        <footer className="w-full border-t border-[#C9D6E4] bg-white/88 backdrop-blur-md">
+          <div className="flex w-full items-center justify-between px-6 py-4 text-xs font-medium text-slate-600 lg:px-10">
             <div className="flex items-center gap-2">
               <img
                 src="/nivaran-logo-icon.png"

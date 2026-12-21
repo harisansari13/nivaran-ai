@@ -11,7 +11,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
   return (
     <nav
       aria-label="Primary Workspace Navigation"
-      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#DCE2E8] bg-[#F1F5F9] p-1"
+      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#CBD5E1] bg-[#F1F5F9] p-1"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -263,7 +263,7 @@ export function PageHeaderBanner({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-      className="relative overflow-hidden rounded-2xl border border-[#DCE2E8] bg-gradient-to-r from-white via-[#F8FAFC] to-[#EFF6FF] px-6 py-5 shadow-[0_2px_10px_rgba(29,78,216,0.05)]"
+      className="relative overflow-hidden rounded-2xl border border-[#C9D6E4] bg-gradient-to-r from-white via-[#F8FAFC] to-[#EFF6FF] px-6 py-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_28px_-14px_rgba(30,58,138,0.12)]"
     >
       <div
         aria-hidden="true"

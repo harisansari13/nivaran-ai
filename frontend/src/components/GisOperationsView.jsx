@@ -249,7 +249,7 @@ function buildTalukaPopupHtml(group) {
 }
 
 const cardClass =
-  "rounded-2xl border border-[#DCE2E8] bg-white shadow-[0_2px_8px_rgba(15,23,42,0.04),0_10px_24px_-14px_rgba(29,78,216,0.08)]";
+  "rounded-2xl border border-[#C9D6E4] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_12px_28px_-14px_rgba(30,58,138,0.12)]";
 
 export default function GisOperationsView({
   authUser,
