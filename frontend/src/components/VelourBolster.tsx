@@ -23,7 +23,7 @@ const CLOTH_TY = 1.6;
 const MARGIN = 0.55;
 const REST_PUFF = 0.38;
 const DOME_H = 0.22;
-const HOVER_GROW = 0.07;
+const HOVER_GROW = 0.075;
 const SWELL_XY = 0.34;
 const SWELL_Z = 0.32;
 const PRESS_Z = 0.38;
@@ -106,7 +106,8 @@ vec4 sampleCloth(vec2 q) {
 }
 
 float surfaceHeight(vec2 q, vec4 D, float e, float wr) {
-  float dome = ${DOME_H.toFixed(3)} * pow(sin(clamp(e, 0.0, 1.0) * 1.5707963), 0.56);
+  float domeScale = 1.0 + 0.24 * uHover - 0.28 * uPress;
+  float dome = ${DOME_H.toFixed(3)} * domeScale * pow(sin(clamp(e, 0.0, 1.0) * 1.5707963), 0.56);
   float hemTuck = -0.022 * exp(-e * uHem) * smoothstep(0.0, 0.025, e);
 
   // Smooth undulating velvet folds (zero harsh zebra stripes)
@@ -116,14 +117,14 @@ float surfaceHeight(vec2 q, vec4 D, float e, float wr) {
   float ripple = fbmSoft(fc * 1.15 + vec2(D.w * 0.9, -D.z * 0.6));
   float softFold = 0.45 * wave + 0.55 * (ripple - 0.5);
 
-  return dome + D.z * 0.24 + hemTuck - softFold * wr * 1.4;
+  return dome + D.z * 0.28 + hemTuck - softFold * wr * 1.4;
 }
 
 void main() {
   vec2 q = (v_uv * 2.0 - 1.0) * u_canvasHalf;
 
   vec4 D = sampleCloth(q);
-  float grow = ${HOVER_GROW.toFixed(3)} * uHover;
+  float grow = ${HOVER_GROW.toFixed(3)} * uHover - 0.025 * uPress;
   vec2 halfGrown = uHalf + vec2(grow * 0.65, grow * 0.55);
   float radGrown = uRad + grow * 0.55;
 
@@ -145,7 +146,6 @@ void main() {
   }
 
   float e = max(0.0, -d);
-  // Softened fold slope multiplier so Forest Emerald surface stays smooth & readable
   float wr = uLook.z * (0.004 + 0.012 * max(uInflate - 0.35, 0.0) + 0.024 * D.w) * smoothstep(0.0, 0.08, e);
 
   float eps = 0.016;
@@ -160,15 +160,14 @@ void main() {
   float hX = surfaceHeight(q + vec2(eps, 0.0), Dx, ex, wrX);
   float hY = surfaceHeight(q + vec2(0.0, eps), Dy, ey, wrY);
 
-  vec3 N = normalize(vec3((hC - hX) / eps, (hC - hY) / eps, 0.72));
+  vec3 N = normalize(vec3((hC - hX) / eps, (hC - hY) / eps, 0.70));
 
-  // Subtle brushed velour nap micro-normal (capped to avoid dark striping)
   float napDir = vnoise(q * vec2(16.0, 36.0) + D.xy * 12.0);
   float napFine = vnoise(q * vec2(52.0, 76.0) - D.xy * 14.0);
   vec3 napPerturb = vec3((napDir - 0.5) * 0.14 * uLook.x, (napFine - 0.5) * 0.16 * uLook.y, 0.0);
   N = normalize(N + napPerturb * smoothstep(0.0, 0.14, e));
 
-  vec3 L = normalize(vec3(-0.26 + 0.20 * uPointer.x * uHover, 0.64 + 0.18 * uPointer.y * uHover, 0.72));
+  vec3 L = normalize(vec3(-0.26 + 0.26 * uPointer.x * uHover, 0.64 + 0.22 * uPointer.y * uHover, 0.72));
   vec3 V = vec3(0.0, 0.0, 1.0);
   vec3 H = normalize(L + V);
 
@@ -186,15 +185,14 @@ void main() {
   vec3 rimHighlight = min(uFabric * vec3(1.45, 1.50, 1.28) + vec3(0.10, 0.14, 0.08), vec3(1.0));
 
   vec3 surfCol = mix(foldValley, midVelour, smoothstep(0.12, 0.62, diff));
-  surfCol = mix(surfCol, crestVelour, smoothstep(0.58, 0.96, diff + 0.10 * D.w + 0.12 * pileSheen));
-  surfCol += rimHighlight * fresnel * (0.28 + 0.14 * uLook.w + 0.10 * uHover);
-  surfCol += vec3(0.90, 1.0, 0.94) * spec * 0.20 * uLook.w;
+  surfCol = mix(surfCol, crestVelour, smoothstep(0.58, 0.96, diff + 0.12 * D.w + 0.14 * pileSheen));
+  surfCol += rimHighlight * fresnel * (0.28 + 0.14 * uLook.w + 0.14 * uHover);
+  surfCol += vec3(0.90, 1.0, 0.94) * spec * (0.20 + 0.12 * uHover) * uLook.w;
 
-  // Soft perimeter hem shading (capped <= 0.18)
   float hemShade = mix(0.82, 1.0, smoothstep(0.0, 0.11, e));
   surfCol *= hemShade;
 
-  // Razor-sharp flock-ink text sampling with smoothstep(0.02, 0.14, nz.g) & zero grain bleed
+  // Razor-sharp flock-ink text sampling with smoothstep(0.02, 0.14, nz.g)
   vec2 textPlaneQ = q - D.xy * 0.36 - vec2(0.0, D.z * 0.03);
   vec2 textUv = textPlaneQ / (2.0 * uHalf) + 0.5;
   float inTextBox = step(0.0, textUv.x) * step(textUv.x, 1.0) * step(0.0, textUv.y) * step(textUv.y, 1.0);
@@ -271,6 +269,7 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.warn("VelourBolster shader compile error:", gl.getShaderInfoLog(shader));
     gl.deleteShader(shader);
     return null;
   }
@@ -293,10 +292,9 @@ export default function VelourBolster({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textTexRef = useRef<{
-    gl: WebGL2RenderingContext | null;
-    tex: WebGLTexture | null;
     draw: () => void;
-  }>({ gl: null, tex: null, draw: () => {} });
+  }>({ draw: () => {} });
+  const wakeRef = useRef<() => void>(() => {});
 
   const [webglReady, setWebglReady] = useState(true);
   const [isPressed, setIsPressed] = useState(false);
@@ -323,8 +321,8 @@ export default function VelourBolster({
     visible: true,
     reducedMotion: false,
     frameTick: 0,
-    rafId: 0,
     needsRender: true,
+    lost: false,
   });
 
   useEffect(() => {
@@ -335,11 +333,13 @@ export default function VelourBolster({
       stateRef.current.pressTarget = 0;
     }
     stateRef.current.needsRender = true;
+    wakeRef.current();
   }, [loading, disabled]);
 
   useEffect(() => {
     textTexRef.current.draw();
     stateRef.current.needsRender = true;
+    wakeRef.current();
   }, [text, textColor, width, height]);
 
   useEffect(() => {
@@ -348,19 +348,26 @@ export default function VelourBolster({
     if (!canvas || !wrapper) return;
 
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    stateRef.current.reducedMotion = mq.matches;
+    stateRef.current.reducedMotion = Boolean(mq.matches);
     const handleMq = (e: MediaQueryListEvent) => {
-      stateRef.current.reducedMotion = e.matches;
+      stateRef.current.reducedMotion = Boolean(e.matches);
       stateRef.current.needsRender = true;
+      wake();
     };
     mq.addEventListener("change", handleMq);
 
-    const gl = canvas.getContext("webgl2", {
-      alpha: true,
-      antialias: true,
-      premultipliedAlpha: true,
-      powerPreference: "high-performance",
-    });
+    let gl: WebGL2RenderingContext | null = null;
+    try {
+      gl = canvas.getContext("webgl2", {
+        alpha: true,
+        antialias: true,
+        premultipliedAlpha: true,
+        powerPreference: "high-performance",
+      });
+    } catch (err) {
+      console.warn("VelourBolster WebGL2 init error:", err);
+      gl = null;
+    }
 
     if (!gl) {
       setWebglReady(false);
@@ -368,36 +375,15 @@ export default function VelourBolster({
       return;
     }
 
-    const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-    if (!vs || !fs) {
-      setWebglReady(false);
-      mq.removeEventListener("change", handleMq);
-      return;
-    }
-
-    const program = gl.createProgram();
-    if (!program) {
-      setWebglReady(false);
-      mq.removeEventListener("change", handleMq);
-      return;
-    }
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      setWebglReady(false);
-      mq.removeEventListener("change", handleMq);
-      return;
-    }
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
-    );
+    const glCtx = gl;
+    let running = true;
+    let rafId = 0;
+    let program: WebGLProgram | null = null;
+    let vs: WebGLShader | null = null;
+    let fs: WebGLShader | null = null;
+    let buf: WebGLBuffer | null = null;
+    let clothTexture: WebGLTexture | null = null;
+    let textTexture: WebGLTexture | null = null;
 
     let cols = 64;
     let rows = 32;
@@ -413,6 +399,28 @@ export default function VelourBolster({
     let vzArr = new Float32Array(cols * rows);
     let edgeArr = new Float32Array(cols * rows);
     let halfPack = new Uint16Array(cols * rows * 4);
+
+    let locPos = -1;
+    let uCanvasHalf: WebGLUniformLocation | null = null;
+    let uBtnPx: WebGLUniformLocation | null = null;
+    let uHalfLoc: WebGLUniformLocation | null = null;
+    let uRadLoc: WebGLUniformLocation | null = null;
+    let uGridOriginLoc: WebGLUniformLocation | null = null;
+    let uGridSpanLoc: WebGLUniformLocation | null = null;
+    let uFabricLoc: WebGLUniformLocation | null = null;
+    let uTextColorLoc: WebGLUniformLocation | null = null;
+    let uInflateLoc: WebGLUniformLocation | null = null;
+    let uHoverLoc: WebGLUniformLocation | null = null;
+    let uPressLoc: WebGLUniformLocation | null = null;
+    let uPointerLoc: WebGLUniformLocation | null = null;
+    let uLookLoc: WebGLUniformLocation | null = null;
+    let uFuzzLoc: WebGLUniformLocation | null = null;
+    let uHemLoc: WebGLUniformLocation | null = null;
+    let uTimeLoc: WebGLUniformLocation | null = null;
+    let uClothLoc: WebGLUniformLocation | null = null;
+    let uTextLoc: WebGLUniformLocation | null = null;
+
+    const textCanvas = document.createElement("canvas");
 
     const rebuildLattice = (btnW: number, btnH: number) => {
       const halfX = btnW / Math.max(btnH, 1);
@@ -445,18 +453,8 @@ export default function VelourBolster({
       }
     };
 
-    const clothTexture = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, clothTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    const textTexture = gl.createTexture();
-    const textCanvas = document.createElement("canvas");
-
     const drawTextTexture = () => {
+      if (!running || stateRef.current.lost || !textTexture) return;
       const btnW = Math.max(160, stateRef.current.btnW);
       const btnH = Math.max(48, stateRef.current.btnH);
       const scale = 2;
@@ -481,50 +479,90 @@ export default function VelourBolster({
       }
       ctx.fillText(label, textCanvas.width * 0.5, textCanvas.height * 0.5 + 1);
 
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, textTexture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
+      glCtx.activeTexture(glCtx.TEXTURE1);
+      glCtx.bindTexture(glCtx.TEXTURE_2D, textTexture);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MIN_FILTER, glCtx.LINEAR);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MAG_FILTER, glCtx.LINEAR);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_S, glCtx.CLAMP_TO_EDGE);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_T, glCtx.CLAMP_TO_EDGE);
+      glCtx.pixelStorei(glCtx.UNPACK_FLIP_Y_WEBGL, true);
+      glCtx.pixelStorei(glCtx.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      glCtx.texImage2D(
+        glCtx.TEXTURE_2D,
         0,
-        gl.RGBA,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
+        glCtx.RGBA,
+        glCtx.RGBA,
+        glCtx.UNSIGNED_BYTE,
         textCanvas
       );
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      glCtx.pixelStorei(glCtx.UNPACK_FLIP_Y_WEBGL, false);
     };
 
-    textTexRef.current = { gl, tex: textTexture, draw: drawTextTexture };
+    const initResources = (): boolean => {
+      vs = compileShader(glCtx, glCtx.VERTEX_SHADER, VERTEX_SHADER);
+      fs = compileShader(glCtx, glCtx.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      if (!vs || !fs) return false;
 
-    const locPos = gl.getAttribLocation(program, "a_pos");
-    const uCanvasHalf = gl.getUniformLocation(program, "u_canvasHalf");
-    const uBtnPx = gl.getUniformLocation(program, "u_btnPx");
-    const uHalfLoc = gl.getUniformLocation(program, "uHalf");
-    const uRadLoc = gl.getUniformLocation(program, "uRad");
-    const uGridOriginLoc = gl.getUniformLocation(program, "u_gridOrigin");
-    const uGridSpanLoc = gl.getUniformLocation(program, "u_gridSpan");
-    const uFabricLoc = gl.getUniformLocation(program, "uFabric");
-    const uTextColorLoc = gl.getUniformLocation(program, "uTextColor");
-    const uInflateLoc = gl.getUniformLocation(program, "uInflate");
-    const uHoverLoc = gl.getUniformLocation(program, "uHover");
-    const uPressLoc = gl.getUniformLocation(program, "uPress");
-    const uPointerLoc = gl.getUniformLocation(program, "uPointer");
-    const uLookLoc = gl.getUniformLocation(program, "uLook");
-    const uFuzzLoc = gl.getUniformLocation(program, "uFuzz");
-    const uHemLoc = gl.getUniformLocation(program, "uHem");
-    const uTimeLoc = gl.getUniformLocation(program, "uTime");
-    const uClothLoc = gl.getUniformLocation(program, "uCloth");
-    const uTextLoc = gl.getUniformLocation(program, "uText");
+      program = glCtx.createProgram();
+      if (!program) return false;
+      glCtx.attachShader(program, vs);
+      glCtx.attachShader(program, fs);
+      glCtx.linkProgram(program);
+      if (!glCtx.getProgramParameter(program, glCtx.LINK_STATUS)) {
+        console.warn("VelourBolster link error:", glCtx.getProgramInfoLog(program));
+        return false;
+      }
 
-    let destroyed = false;
+      buf = glCtx.createBuffer();
+      glCtx.bindBuffer(glCtx.ARRAY_BUFFER, buf);
+      glCtx.bufferData(
+        glCtx.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        glCtx.STATIC_DRAW
+      );
+
+      clothTexture = glCtx.createTexture();
+      glCtx.activeTexture(glCtx.TEXTURE0);
+      glCtx.bindTexture(glCtx.TEXTURE_2D, clothTexture);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MIN_FILTER, glCtx.LINEAR);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MAG_FILTER, glCtx.LINEAR);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_S, glCtx.CLAMP_TO_EDGE);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_T, glCtx.CLAMP_TO_EDGE);
+
+      textTexture = glCtx.createTexture();
+
+      locPos = glCtx.getAttribLocation(program, "a_pos");
+      uCanvasHalf = glCtx.getUniformLocation(program, "u_canvasHalf");
+      uBtnPx = glCtx.getUniformLocation(program, "u_btnPx");
+      uHalfLoc = glCtx.getUniformLocation(program, "uHalf");
+      uRadLoc = glCtx.getUniformLocation(program, "uRad");
+      uGridOriginLoc = glCtx.getUniformLocation(program, "u_gridOrigin");
+      uGridSpanLoc = glCtx.getUniformLocation(program, "u_gridSpan");
+      uFabricLoc = glCtx.getUniformLocation(program, "uFabric");
+      uTextColorLoc = glCtx.getUniformLocation(program, "uTextColor");
+      uInflateLoc = glCtx.getUniformLocation(program, "uInflate");
+      uHoverLoc = glCtx.getUniformLocation(program, "uHover");
+      uPressLoc = glCtx.getUniformLocation(program, "uPress");
+      uPointerLoc = glCtx.getUniformLocation(program, "uPointer");
+      uLookLoc = glCtx.getUniformLocation(program, "uLook");
+      uFuzzLoc = glCtx.getUniformLocation(program, "uFuzz");
+      uHemLoc = glCtx.getUniformLocation(program, "uHem");
+      uTimeLoc = glCtx.getUniformLocation(program, "uTime");
+      uClothLoc = glCtx.getUniformLocation(program, "uCloth");
+      uTextLoc = glCtx.getUniformLocation(program, "uText");
+      return true;
+    };
+
+    if (!initResources()) {
+      setWebglReady(false);
+      mq.removeEventListener("change", handleMq);
+      return;
+    }
+
+    textTexRef.current = { draw: drawTextTexture };
 
     const syncSize = () => {
+      if (!running || stateRef.current.lost) return;
       const rect = wrapper.getBoundingClientRect();
       const btnW = Math.max(180, Math.round(rect.width || width));
       const btnH = height;
@@ -543,24 +581,12 @@ export default function VelourBolster({
       canvas.style.left = `${-marginPx}px`;
       canvas.style.top = `${-marginPx}px`;
 
-      gl.viewport(0, 0, canvas.width, canvas.height);
+      glCtx.viewport(0, 0, canvas.width, canvas.height);
       rebuildLattice(btnW, btnH);
       drawTextTexture();
       stateRef.current.needsRender = true;
+      wake();
     };
-
-    syncSize();
-    const ro = new ResizeObserver(syncSize);
-    ro.observe(wrapper);
-
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        if (!destroyed) {
-          drawTextTexture();
-          stateRef.current.needsRender = true;
-        }
-      });
-    }
 
     const clothPoint = (clientX: number, clientY: number) => {
       const rect = wrapper.getBoundingClientRect();
@@ -594,34 +620,14 @@ export default function VelourBolster({
         uRad + grow * 0.55
       );
       return {
-        inside: d <= 0.035,
+        inside: d <= 0.04,
         normX: Math.max(-1.25, Math.min(1.25, qx / Math.max(halfX, 1.0))),
         normY: Math.max(-1.25, Math.min(1.25, qy)),
       };
     };
 
-    const handleWindowPointerMove = (e: PointerEvent) => {
-      const st = stateRef.current;
-      const hit = clothPoint(e.clientX, e.clientY);
-      const prevX = st.ptrTargetX;
-      const prevY = st.ptrTargetY;
-
-      st.ptrTargetX = hit.normX;
-      st.ptrTargetY = hit.normY;
-      st.ptrVelX = Math.max(-0.8, Math.min(0.8, (hit.normX - prevX) * 6.0));
-      st.ptrVelY = Math.max(-0.8, Math.min(0.8, (hit.normY - prevY) * 6.0));
-
-      if (!st.loading) {
-        st.hoverTarget = hit.inside ? 1 : 0;
-      } else {
-        st.hoverTarget = 0;
-      }
-      st.needsRender = true;
-    };
-
-    window.addEventListener("pointermove", handleWindowPointerMove, { passive: true });
-
     const stepCloth = (tSec: number, dt: number) => {
+      if (!running || stateRef.current.lost || !clothTexture) return;
       const st = stateRef.current;
       const halfX = st.btnW / Math.max(st.btnH, 1);
       const ptrX = st.ptrCurrX * halfX;
@@ -664,19 +670,19 @@ export default function VelourBolster({
           const targetDx =
             ambientFoldX +
             pin *
-              (dxP * radialFalloff * SWELL_XY * 0.24 * st.hoverCurr +
-                st.ptrVelX * radialFalloff * 0.08 * st.hoverCurr);
+              (dxP * radialFalloff * SWELL_XY * 0.26 * st.hoverCurr +
+                st.ptrVelX * radialFalloff * 0.10 * st.hoverCurr);
           const targetDy =
             ambientFoldY +
             pin *
-              (dyP * radialFalloff * SWELL_XY * 0.30 * st.hoverCurr +
-                st.ptrVelY * radialFalloff * 0.09 * st.hoverCurr);
+              (dyP * radialFalloff * SWELL_XY * 0.34 * st.hoverCurr +
+                st.ptrVelY * radialFalloff * 0.12 * st.hoverCurr);
 
           const targetDz =
             pin *
             (REST_PUFF * 0.26 +
-              SWELL_Z * 0.40 * st.hoverCurr * (1.0 - 0.35 * radialFalloff) -
-              PRESS_Z * (0.30 * st.hoverCurr + 0.65 * st.pressCurr) * radialFalloff);
+              SWELL_Z * 0.48 * st.hoverCurr * (1.0 - 0.32 * radialFalloff) -
+              PRESS_Z * (0.34 * st.hoverCurr + 0.72 * st.pressCurr) * radialFalloff);
 
           const left = i > 0 ? dxArr[idx - 1] : 0;
           const right = i < cols - 1 ? dxArr[idx + 1] : 0;
@@ -733,22 +739,23 @@ export default function VelourBolster({
         }
       }
 
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, clothTexture);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
+      glCtx.activeTexture(glCtx.TEXTURE0);
+      glCtx.bindTexture(glCtx.TEXTURE_2D, clothTexture);
+      glCtx.texImage2D(
+        glCtx.TEXTURE_2D,
         0,
-        gl.RGBA16F,
+        glCtx.RGBA16F,
         cols,
         rows,
         0,
-        gl.RGBA,
-        gl.HALF_FLOAT,
+        glCtx.RGBA,
+        glCtx.HALF_FLOAT,
         halfPack
       );
     };
 
     const drawScene = (tSec: number) => {
+      if (!running || stateRef.current.lost || !program) return;
       const st = stateRef.current;
       const halfX = st.btnW / Math.max(st.btnH, 1);
       const halfY = 1.0;
@@ -756,43 +763,46 @@ export default function VelourBolster({
       const cHalfX = halfX + MARGIN;
       const cHalfY = halfY + MARGIN;
 
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(program);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.enableVertexAttribArray(locPos);
-      gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+      glCtx.clearColor(0, 0, 0, 0);
+      glCtx.clear(glCtx.COLOR_BUFFER_BIT);
+      glCtx.useProgram(program);
+      glCtx.bindBuffer(glCtx.ARRAY_BUFFER, buf);
+      glCtx.enableVertexAttribArray(locPos);
+      glCtx.vertexAttribPointer(locPos, 2, glCtx.FLOAT, false, 0, 0);
 
-      gl.uniform2f(uCanvasHalf, cHalfX, cHalfY);
-      gl.uniform2f(uBtnPx, st.btnW, st.btnH);
-      gl.uniform2f(uHalfLoc, halfX, halfY);
-      gl.uniform1f(uRadLoc, uRad);
-      gl.uniform2f(uGridOriginLoc, gridOriginX, gridOriginY);
-      gl.uniform2f(uGridSpanLoc, gridSpanX, gridSpanY);
-      gl.uniform3f(uFabricLoc, fabricRgb[0], fabricRgb[1], fabricRgb[2]);
-      gl.uniform3f(uTextColorLoc, textRgb[0], textRgb[1], textRgb[2]);
-      gl.uniform1f(uInflateLoc, st.inflateCurr);
-      gl.uniform1f(uHoverLoc, st.hoverCurr);
-      gl.uniform1f(uPressLoc, st.pressCurr);
-      gl.uniform2f(uPointerLoc, st.ptrCurrX, st.ptrCurrY);
-      gl.uniform4f(uLookLoc, 0.65, 0.8, 0.55, 0.95); // nap, pile, wrinkles, sheen
-      gl.uniform1f(uFuzzLoc, 0.45);
-      gl.uniform1f(uHemLoc, 6.0);
-      gl.uniform1f(uTimeLoc, tSec);
-      gl.uniform1i(uClothLoc, 0);
-      gl.uniform1i(uTextLoc, 1);
+      glCtx.uniform2f(uCanvasHalf, cHalfX, cHalfY);
+      glCtx.uniform2f(uBtnPx, st.btnW, st.btnH);
+      glCtx.uniform2f(uHalfLoc, halfX, halfY);
+      glCtx.uniform1f(uRadLoc, uRad);
+      glCtx.uniform2f(uGridOriginLoc, gridOriginX, gridOriginY);
+      glCtx.uniform2f(uGridSpanLoc, gridSpanX, gridSpanY);
+      glCtx.uniform3f(uFabricLoc, fabricRgb[0], fabricRgb[1], fabricRgb[2]);
+      glCtx.uniform3f(uTextColorLoc, textRgb[0], textRgb[1], textRgb[2]);
+      glCtx.uniform1f(uInflateLoc, st.inflateCurr);
+      glCtx.uniform1f(uHoverLoc, st.hoverCurr);
+      glCtx.uniform1f(uPressLoc, st.pressCurr);
+      glCtx.uniform2f(uPointerLoc, st.ptrCurrX, st.ptrCurrY);
+      glCtx.uniform4f(uLookLoc, 0.65, 0.8, 0.55, 0.95);
+      glCtx.uniform1f(uFuzzLoc, 0.45);
+      glCtx.uniform1f(uHemLoc, 6.0);
+      glCtx.uniform1f(uTimeLoc, tSec);
+      glCtx.uniform1i(uClothLoc, 0);
+      glCtx.uniform1i(uTextLoc, 1);
 
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      glCtx.drawArrays(glCtx.TRIANGLES, 0, 6);
     };
 
     let lastTime = performance.now();
 
     const tick = (now: number) => {
-      if (destroyed) return;
+      if (!running) {
+        rafId = 0;
+        return;
+      }
       const st = stateRef.current;
 
-      if (!st.visible) {
-        st.rafId = 0;
+      if (!st.visible || st.lost) {
+        rafId = 0;
         return;
       }
 
@@ -817,15 +827,15 @@ export default function VelourBolster({
           drawScene(0);
           st.needsRender = false;
         }
-        st.rafId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
         return;
       }
 
-      const lerp = 0.16;
+      const lerp = 0.18;
       st.hoverCurr += (st.hoverTarget - st.hoverCurr) * lerp;
       st.pressCurr += (st.pressTarget - st.pressCurr) * 0.28;
-      st.ptrCurrX += (st.ptrTargetX - st.ptrCurrX) * 0.2;
-      st.ptrCurrY += (st.ptrTargetY - st.ptrCurrY) * 0.2;
+      st.ptrCurrX += (st.ptrTargetX - st.ptrCurrX) * 0.22;
+      st.ptrCurrY += (st.ptrTargetY - st.ptrCurrY) * 0.22;
       st.inflateCurr = REST_PUFF + (1.0 - REST_PUFF) * st.hoverCurr;
 
       const shouldStep = activeInteraction || st.needsRender || st.frameTick % IDLE_DIVISOR === 0;
@@ -836,93 +846,190 @@ export default function VelourBolster({
         drawScene(tSec);
       }
 
-      st.rafId = requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(tick);
     };
 
-    const startLoop = () => {
-      if (!stateRef.current.rafId && stateRef.current.visible && !destroyed) {
+    const wake = () => {
+      if (!running || stateRef.current.lost || !stateRef.current.visible) return;
+      stateRef.current.needsRender = true;
+      if (!rafId) {
         lastTime = performance.now();
-        stateRef.current.rafId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
       }
     };
+
+    wakeRef.current = wake;
+
+    const handleWindowPointerMove = (e: PointerEvent) => {
+      const st = stateRef.current;
+      const hit = clothPoint(e.clientX, e.clientY);
+      const prevX = st.ptrTargetX;
+      const prevY = st.ptrTargetY;
+
+      st.ptrTargetX = hit.normX;
+      st.ptrTargetY = hit.normY;
+      st.ptrVelX = Math.max(-0.8, Math.min(0.8, (hit.normX - prevX) * 6.0));
+      st.ptrVelY = Math.max(-0.8, Math.min(0.8, (hit.normY - prevY) * 6.0));
+
+      if (!st.loading) {
+        st.hoverTarget = hit.inside ? 1 : 0;
+      } else {
+        st.hoverTarget = 0;
+      }
+      wake();
+    };
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      stateRef.current.lost = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const handleContextRestored = () => {
+      stateRef.current.lost = false;
+      if (initResources()) {
+        syncSize();
+        wake();
+      } else {
+        setWebglReady(false);
+      }
+    };
+
+    window.addEventListener("pointermove", handleWindowPointerMove, { passive: true });
+    canvas.addEventListener("webglcontextlost", handleContextLost);
+    canvas.addEventListener("webglcontextrestored", handleContextRestored);
+
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(wrapper);
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (running && !stateRef.current.lost) {
+          drawTextTexture();
+          wake();
+        }
+      });
+    }
 
     const io = new IntersectionObserver(
       (entries) => {
         const isVis = entries[0]?.isIntersecting ?? true;
         stateRef.current.visible = isVis;
         if (isVis) {
-          stateRef.current.needsRender = true;
-          startLoop();
+          wake();
         }
       },
       { threshold: 0.01 }
     );
     io.observe(wrapper);
 
+    stateRef.current.visible = true;
+    stateRef.current.lost = false;
+    syncSize();
     stepCloth(0, 0.016);
     drawScene(0);
-    startLoop();
+    wake();
 
     return () => {
-      destroyed = true;
-      cancelAnimationFrame(stateRef.current.rafId);
+      running = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      wakeRef.current = () => {};
       io.disconnect();
       ro.disconnect();
       mq.removeEventListener("change", handleMq);
       window.removeEventListener("pointermove", handleWindowPointerMove);
-      gl.deleteBuffer(buf);
-      gl.deleteTexture(clothTexture);
-      gl.deleteTexture(textTexture);
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
+      canvas.removeEventListener("webglcontextlost", handleContextLost);
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
+      if (buf) glCtx.deleteBuffer(buf);
+      if (clothTexture) glCtx.deleteTexture(clothTexture);
+      if (textTexture) glCtx.deleteTexture(textTexture);
+      if (program) glCtx.deleteProgram(program);
+      if (vs) glCtx.deleteShader(vs);
+      if (fs) glCtx.deleteShader(fs);
     };
   }, [fabricRgb, textRgb, height, radius, width]);
+
+  const setHovered = (hovering: boolean) => {
+    if (stateRef.current.loading) return;
+    stateRef.current.hoverTarget = hovering ? 1 : 0;
+    wakeRef.current();
+  };
 
   const setPressed = (down: boolean) => {
     setIsPressed(down);
     stateRef.current.pressTarget = down ? 1 : 0;
-    stateRef.current.needsRender = true;
+    wakeRef.current();
   };
+
+  const isBusy = Boolean(loading || disabled);
 
   return (
     <div
       ref={wrapperRef}
       style={{
+        width,
+        maxWidth: "100%",
         height,
-        maxWidth: width,
         background: "transparent",
         border: "none",
         boxShadow: "none",
         overflow: "visible",
       }}
-      className={`relative w-full select-none ${
-        disabled || loading ? "opacity-75" : ""
+      className={`relative shrink-0 select-none ${
+        isBusy ? "opacity-80" : ""
       } ${className}`}
     >
       {webglReady ? (
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none absolute z-0"
+          style={{ zIndex: 1, pointerEvents: "none" }}
+          className="pointer-events-none absolute"
         />
       ) : null}
 
       <button
         type={type}
-        disabled={disabled || loading}
-        onClick={onClick}
+        disabled={isBusy}
+        onClick={(e) => {
+          if (isBusy) return;
+          onClick?.(e);
+        }}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => {
+          setHovered(false);
+          setPressed(false);
+        }}
         onPointerDown={() => {
-          if (!disabled && !loading) setPressed(true);
+          if (!isBusy) setPressed(true);
         }}
         onPointerUp={() => setPressed(false)}
         onPointerCancel={() => setPressed(false)}
-        onMouseLeave={() => setPressed(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => {
+          setHovered(false);
+          setPressed(false);
+        }}
+        onKeyDown={(e) => {
+          if (!isBusy && (e.key === "Enter" || e.key === " ")) {
+            setPressed(true);
+          }
+        }}
+        onKeyUp={() => setPressed(false)}
         aria-label={text}
         style={{
           height,
           borderRadius: radius,
           color: textColor,
+          zIndex: 10,
+          pointerEvents: "auto",
+          cursor: isBusy ? "wait" : "pointer",
           background: webglReady
             ? "transparent"
             : `linear-gradient(180deg, #359D73 0%, ${fabric} 58%, #20674A 100%)`,
@@ -930,8 +1037,12 @@ export default function VelourBolster({
             ? "none"
             : "0 10px 22px -6px rgba(32, 103, 74, 0.42), inset 0 2px 3px rgba(255,255,255,0.28), inset 0 -4px 8px rgba(15, 55, 38, 0.35)",
         }}
-        className={`relative z-10 flex w-full items-center justify-center gap-2.5 font-display text-base font-extrabold uppercase tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 disabled:cursor-not-allowed ${
-          isPressed ? "translate-y-[1px]" : ""
+        className={`relative z-10 flex w-full items-center justify-center gap-2.5 font-display text-base font-extrabold uppercase tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 ${
+          !webglReady
+            ? "transition-transform duration-150 hover:scale-[1.02] active:scale-[0.97]"
+            : isPressed
+            ? "translate-y-[1px]"
+            : ""
         }`}
       >
         {webglReady ? (

@@ -81,7 +81,7 @@ const HOW_IT_WORKS_STEPS = [
 ];
 
 const cardClass =
-  "rounded-2xl border border-[#36415A]/[0.14] bg-white p-6 lg:p-7 shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]";
+  "rounded-2xl border border-[#36415A]/20 bg-white p-6 lg:p-7 shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]";
 
 export default function CitizenPortal({
   categories,
@@ -158,6 +158,7 @@ export default function CitizenPortal({
     customLang = null,
     simHours = null
   ) => {
+    if (extracting) return;
     const textToUse = customText ?? complaintText;
     const langToUse = customLang ?? language;
     if (!textToUse.trim()) {
@@ -181,7 +182,10 @@ export default function CitizenPortal({
       setConfirmedUrgency(data.draft.urgency);
       setConfirmedSummary(data.draft.ai_summary);
     } catch (err) {
-      setError(err.message);
+      setError(
+        err?.message ||
+          "Unable to analyze your complaint right now. Please check the backend connection and try again."
+      );
     } finally {
       setExtracting(false);
     }
@@ -208,7 +212,10 @@ export default function CitizenPortal({
       setTrackedGrievance(data.grievance);
       onSubmitted?.();
     } catch (err) {
-      setError(err.message);
+      setError(
+        err?.message ||
+          "Unable to analyze your complaint right now. Please check the backend connection and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -316,7 +323,7 @@ export default function CitizenPortal({
                   aria-label="Complaint Language"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="appearance-none rounded-lg border border-[#36415A]/[0.16] bg-[#F7FAFB] py-1.5 pl-3 pr-8 text-xs font-semibold text-[#36415A] hover:border-[#36415A]/35 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/75"
+                  className="appearance-none rounded-lg border-[1.5px] border-[#36415A]/40 bg-[#FCFEFE] py-1.5 pl-3 pr-8 text-xs font-semibold text-[#36415A] hover:border-[#36415A]/70 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
                 >
                   <option value="auto">Auto Detect (MR / HI / EN)</option>
                   <option value="mr">मराठी (Marathi)</option>
@@ -414,7 +421,7 @@ export default function CitizenPortal({
                     if (!e.target.value.trim()) setActiveDemoPreset(null);
                   }}
                   placeholder="Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')..."
-                  className="min-h-[220px] w-full rounded-xl border border-[#36415A]/[0.16] bg-[#F7FAFB] p-4 pr-14 text-sm leading-relaxed text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/75"
+                  className="min-h-[220px] w-full rounded-xl border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] p-4 pr-14 text-sm leading-relaxed text-[#36415A] placeholder:text-[#36415A]/50 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
                 />
                 <motion.button
                   whileTap={{ scale: 0.94 }}
@@ -824,7 +831,7 @@ export default function CitizenPortal({
                 value={trackId}
                 onChange={(e) => setTrackId(e.target.value)}
                 placeholder="GRV-2026-XXXXXX"
-                className="flex-1 rounded-lg border border-[#36415A]/[0.16] bg-[#F7FAFB] px-3.5 py-2.5 font-mono text-xs tabular-nums text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/75"
+                className="flex-1 rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-3.5 py-2.5 font-mono text-xs tabular-nums text-[#36415A] placeholder:text-[#36415A]/50 hover:border-[#36415A]/70 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
               />
               <DisplacementButton type="submit" variant="primary" className="px-4">
                 Track
@@ -917,7 +924,7 @@ export default function CitizenPortal({
                 </div>
               </motion.div>
             ) : (
-              <div className="mt-4 rounded-xl border border-dashed border-[#36415A]/25 bg-[#F7FAFB] p-5 text-center text-xs leading-relaxed text-[#36415A]/75">
+              <div className="mt-4 rounded-xl border-[1.5px] border-dashed border-[#36415A]/45 bg-[#F2F7F9] p-5 text-center text-xs leading-relaxed text-[#36415A]/80">
                 Enter your{" "}
                 <span className="font-mono font-semibold text-[#36415A]">
                   GRV-2026-…
