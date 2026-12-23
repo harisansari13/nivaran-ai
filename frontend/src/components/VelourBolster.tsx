@@ -30,7 +30,7 @@ const PRESS_Z = 0.38;
 const FOLD_DRIFT = 0.48;
 const DRIFT_RATE = 5.0;
 const IDLE_DIVISOR = 2;
-const TEXT_SIZE = 0.28;
+const TEXT_SIZE = 0.48;
 
 const VERTEX_SHADER = `#version 300 es
 in vec2 a_pos;
@@ -280,9 +280,9 @@ export default function VelourBolster({
   text,
   fabric = "#2A835F",
   textColor = "#FFFFFF",
-  width = 310,
-  height = 98,
-  radius = 48,
+  width = 260,
+  height = 64,
+  radius = 32,
   loading = false,
   disabled = false,
   onClick,
@@ -1038,7 +1038,7 @@ export default function VelourBolster({
             ? "none"
             : "0 10px 22px -6px rgba(32, 103, 74, 0.42), inset 0 2px 3px rgba(255,255,255,0.28), inset 0 -4px 8px rgba(15, 55, 38, 0.35)",
         }}
-        className={`relative z-10 flex w-full items-center justify-center gap-2.5 font-display text-base font-extrabold uppercase tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 ${
+        className={`relative z-10 flex w-full items-center justify-center gap-2.5 font-display text-[15px] font-extrabold uppercase tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 ${
           !webglReady
             ? "transition-transform duration-150 hover:scale-[1.02] active:scale-[0.97]"
             : isPressed

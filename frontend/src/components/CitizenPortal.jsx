@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUpRight,
+  Check,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Clock,
   FileSearch,
   Lock,
   Mic,
   MicOff,
+  RotateCcw,
   Send,
   ShieldAlert,
 } from "lucide-react";
@@ -80,6 +81,30 @@ const HOW_IT_WORKS_STEPS = [
   },
 ];
 
+const MAX_COMPLAINT_LENGTH = 4000;
+
+const LANGUAGE_OPTIONS = [
+  { id: "auto", label: "Auto" },
+  { id: "mr", label: "मराठी" },
+  { id: "hi", label: "हिन्दी" },
+  { id: "en", label: "EN" },
+];
+
+const LANGUAGE_PLACEHOLDERS = {
+  auto: "Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')...",
+  mr: "तुमची तक्रार मराठीत लिहा किंवा बोला (उदा. 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')...",
+  hi: "अपनी शिकायत हिंदी में लिखें या बोलें (उदा. 'शिवाजी नगर, नांदेड में 3 दिनों से पानी की सप्लाई बंद है')...",
+  en: "Describe your issue in English (e.g., 'Streetlight not working near Cidco, Nanded since 4 days')...",
+};
+
+function redactPersonalInfo(text) {
+  if (!text) return "";
+  return text
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[EMAIL_REDACTED]")
+    .replace(/(\+91[-\s]?)?\b[6-9]\d{9}\b/g, "[PHONE_REDACTED]")
+    .replace(/\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/g, "[ID_REDACTED]");
+}
+
 const cardClass =
   "rounded-2xl border border-[#36415A]/20 bg-white p-6 lg:p-7 shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]";
 
@@ -92,7 +117,9 @@ export default function CitizenPortal({
   const [complaintText, setComplaintText] = useState("");
   const [simulatedHoursAgo, setSimulatedHoursAgo] = useState(0);
   const [showDemoControls, setShowDemoControls] = useState(false);
+  const [hideIdentity, setHideIdentity] = useState(false);
   const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
 
   const [extracting, setExtracting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -115,6 +142,11 @@ export default function CitizenPortal({
   const [disputeReason, setDisputeReason] = useState("");
   const [trackMsg, setTrackMsg] = useState("");
   const [activeDemoPreset, setActiveDemoPreset] = useState(null);
+  const [presetBaseText, setPresetBaseText] = useState("");
+
+  const speechSupported =
+    typeof window !== "undefined" &&
+    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   useEffect(() => {
     if (!pollingTicketId) return undefined;
@@ -171,28 +203,63 @@ export default function CitizenPortal({
     };
   }, [pollingTicketId, onSubmitted]);
 
-  const activeHowItWorksStep = submittedResult || trackedGrievance
-    ? 3
-    : submitting
-    ? 2
-    : draftResult
-    ? 1
-    : 0;
+  const isRoutingInProgress = Boolean(
+    submitting || pollingTicketId || (submittedResult && !submittedResult.is_terminal)
+  );
+  const trackedStatusUpper = (trackedGrievance?.status || "").toUpperCase();
+  const isTrackedTerminal = Boolean(
+    trackedGrievance &&
+      !["QUEUED", "RECEIVED", "PROCESSING", "FAILED_RETRYING"].includes(trackedStatusUpper)
+  );
+  const isRoutedDone = Boolean(
+    (submittedResult && submittedResult.is_terminal) || isTrackedTerminal
+  );
+
+  const howItWorksStates = [
+    complaintText.trim().length > 0 || Boolean(draftResult || submittedResult || trackedGrievance)
+      ? "done"
+      : "active",
+    submitting || submittedResult || trackedGrievance
+      ? "done"
+      : extracting || draftResult
+      ? "active"
+      : "pending",
+    isRoutedDone ? "done" : isRoutingInProgress ? "active" : "pending",
+    ["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper)
+      ? "done"
+      : submittedResult?.grievance?.grievance_id || trackedGrievance?.grievance_id
+      ? "active"
+      : "pending",
+  ];
+
+  const resolveVoiceLang = () => {
+    if (language === "mr") return "mr-IN";
+    if (language === "hi") return "hi-IN";
+    if (language === "en") return "en-IN";
+    const browserLang = (typeof navigator !== "undefined" ? navigator.language : "") || "";
+    if (browserLang.toLowerCase().startsWith("hi")) return "hi-IN";
+    if (browserLang.toLowerCase().startsWith("en")) return "en-IN";
+    return "mr-IN";
+  };
 
   const toggleVoiceInput = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setError(
-        "Web Speech API is not supported in this browser. Please type your complaint."
+        "Voice input requires Chrome or Edge (Web Speech API unsupported here). Please type your complaint."
       );
       return;
     }
-    if (listening) return;
 
     const recognition = new SpeechRecognition();
-    recognition.lang =
-      language === "mr" ? "mr-IN" : language === "hi" ? "hi-IN" : "en-IN";
+    recognitionRef.current = recognition;
+    recognition.lang = resolveVoiceLang();
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
@@ -200,7 +267,9 @@ export default function CitizenPortal({
     setError("");
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
-      setComplaintText((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      setComplaintText((prev) =>
+        (prev ? `${prev} ${transcript}` : transcript).slice(0, MAX_COMPLAINT_LENGTH)
+      );
       setListening(false);
     };
     recognition.onerror = () => {
@@ -209,6 +278,19 @@ export default function CitizenPortal({
     };
     recognition.onend = () => setListening(false);
     recognition.start();
+  };
+
+  const handleClearComplaint = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+    }
+    setComplaintText("");
+    setActiveDemoPreset(null);
+    setPresetBaseText("");
+    setDraftResult(null);
+    setSubmittedResult(null);
+    setError("");
   };
 
   const handleExtract = async (
@@ -234,6 +316,9 @@ export default function CitizenPortal({
         original_language: langToUse,
       });
       setDraftResult(data);
+      if (data?.policy_preview?.sensitive || data?.policy_preview?.identity_hiding) {
+        setHideIdentity(true);
+      }
       const newKey =
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
@@ -261,15 +346,17 @@ export default function CitizenPortal({
     setError("");
     setPollingTimedOut(false);
     try {
+      const finalText = hideIdentity ? redactPersonalInfo(complaintText) : complaintText;
+      const finalSummary = hideIdentity ? redactPersonalInfo(confirmedSummary) : confirmedSummary;
       const data = await api.submitGrievance(
         {
-          complaint_text: complaintText,
+          complaint_text: finalText,
           original_language: language,
           confirmed_category_id: confirmedCatId,
           confirmed_taluka: confirmedTaluka,
           confirmed_locality: confirmedLocality,
           confirmed_urgency: confirmedUrgency,
-          confirmed_summary: confirmedSummary,
+          confirmed_summary: finalSummary,
           simulated_hours_ago: Number(simulatedHoursAgo) || 0,
         },
         draftIdempotencyKey
@@ -322,21 +409,27 @@ export default function CitizenPortal({
       const txt =
         "Streetlight not working in Cidco, Nanded since 4 days; pedestrians face darkness at night.";
       setLanguage("en");
+      setHideIdentity(false);
       setComplaintText(txt);
+      setPresetBaseText(txt);
       setSimulatedHoursAgo(0);
       handleExtract(txt, "en", 0);
     } else if (preset === "sensitive") {
       const txt =
         "Confidential: Facing repeated domestic violence and threats near Vazirabad, Nanded. My phone is 9823009911, please hide my identity and assign a protection officer.";
       setLanguage("en");
+      setHideIdentity(true);
       setComplaintText(txt);
+      setPresetBaseText(txt);
       setSimulatedHoursAgo(0);
       handleExtract(txt, "en", 0);
     } else if (preset === "sla_dup") {
       const txt =
         "Degloor Bus Stand पासून मुख्य रस्त्यावर मोठे खड्डे पडले आहेत, शाळेच्या बसेस अडकतात आणि अपघात होत आहेत.";
       setLanguage("mr");
+      setHideIdentity(false);
       setComplaintText(txt);
+      setPresetBaseText(txt);
       setSimulatedHoursAgo(192);
       handleExtract(txt, "mr", 192);
     }
@@ -375,13 +468,14 @@ export default function CitizenPortal({
   };
 
   const isSensitiveDraft = Boolean(
-    draftResult?.policy_preview?.sensitive ||
+    hideIdentity ||
+      draftResult?.policy_preview?.sensitive ||
       draftResult?.policy_preview?.identity_hiding
   );
 
   return (
     <div className="space-y-6">
-      {/* Clean Page Heading directly on #F6F8F5 canvas */}
+      {/* Clean Page Heading + Interactive Segmented Language Switcher */}
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -397,9 +491,30 @@ export default function CitizenPortal({
           </p>
         </div>
 
-        <span className="self-start rounded-full border border-[#78BAC6] bg-[#9ED3DC]/45 px-3.5 py-1.5 text-xs font-semibold text-[#36415A] shadow-2xs sm:self-auto">
-          मराठी · हिन्दी · EN
-        </span>
+        <div
+          role="group"
+          aria-label="Complaint Language"
+          className="inline-flex items-center gap-1 self-start rounded-full border border-[#78BAC6] bg-[#9ED3DC]/30 p-1 shadow-2xs sm:self-auto"
+        >
+          {LANGUAGE_OPTIONS.map((opt) => {
+            const active = language === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLanguage(opt.id)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors duration-150 ${
+                  active
+                    ? "bg-[#36415A] text-white shadow-2xs"
+                    : "text-[#36415A] hover:bg-[#9ED3DC]/45"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </motion.div>
 
       {/* Balanced 12-Col Grid */}
@@ -411,21 +526,12 @@ export default function CitizenPortal({
               <h3 className="font-display text-base font-semibold tracking-normal text-[#36415A]">
                 Complaint Details
               </h3>
-
-              <div className="relative">
-                <select
-                  aria-label="Complaint Language"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="appearance-none rounded-lg border-[1.5px] border-[#36415A]/40 bg-[#FCFEFE] py-1.5 pl-3 pr-8 text-xs font-semibold text-[#36415A] hover:border-[#36415A]/70 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
-                >
-                  <option value="auto">Auto Detect (MR / HI / EN)</option>
-                  <option value="mr">मराठी (Marathi)</option>
-                  <option value="hi">हिन्दी (Hindi)</option>
-                  <option value="en">English</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/70" />
-              </div>
+              <span className="text-[11px] font-medium text-[#36415A]/65">
+                Language:{" "}
+                <strong className="font-semibold text-[#36415A]">
+                  {LANGUAGE_OPTIONS.find((o) => o.id === language)?.label || "Auto"}
+                </strong>
+              </span>
             </div>
 
             {/* Sample Complaints */}
@@ -446,18 +552,21 @@ export default function CitizenPortal({
                   transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("routine")}
-                  className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
+                  className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
                     activeDemoPreset === "routine"
-                      ? "border-[#15803D] bg-[#15803D] text-white shadow-sm"
+                      ? "border-[#2A835F] bg-[#2A835F] text-white shadow-sm ring-2 ring-[#2A835F]/35 ring-offset-1"
                       : "border-emerald-400 bg-emerald-50/90 text-emerald-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-emerald-500 hover:bg-emerald-100"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "routine" ? "bg-emerald-200" : "bg-[#15803D]"
+                      activeDemoPreset === "routine" ? "bg-emerald-200" : "bg-[#2A835F]"
                     }`}
                   />
                   <span>1. Routine Case</span>
+                  {activeDemoPreset === "routine" && (
+                    <Check className="ml-auto h-3.5 w-3.5 shrink-0" />
+                  )}
                 </motion.button>
 
                 <motion.button
@@ -467,9 +576,9 @@ export default function CitizenPortal({
                   transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("sensitive")}
-                  className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
+                  className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
                     activeDemoPreset === "sensitive"
-                      ? "border-[#BE123C] bg-[#BE123C] text-white shadow-sm"
+                      ? "border-[#BE123C] bg-[#BE123C] text-white shadow-sm ring-2 ring-[#BE123C]/35 ring-offset-1"
                       : "border-rose-400 bg-rose-50/90 text-rose-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-rose-500 hover:bg-rose-100"
                   }`}
                 >
@@ -479,6 +588,9 @@ export default function CitizenPortal({
                     }`}
                   />
                   <span>2. Sensitive &amp; Masked</span>
+                  {activeDemoPreset === "sensitive" && (
+                    <Check className="ml-auto h-3.5 w-3.5 shrink-0" />
+                  )}
                 </motion.button>
 
                 <motion.button
@@ -488,9 +600,9 @@ export default function CitizenPortal({
                   transition={{ duration: 0.15, ease: EASE_SMOOTH }}
                   type="button"
                   onClick={() => applyDemoPreset("sla_dup")}
-                  className={`flex items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
+                  className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
                     activeDemoPreset === "sla_dup"
-                      ? "border-[#B45309] bg-[#B45309] text-white shadow-sm"
+                      ? "border-[#B45309] bg-[#B45309] text-white shadow-sm ring-2 ring-[#B45309]/35 ring-offset-1"
                       : "border-amber-400 bg-amber-50/90 text-amber-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-amber-500 hover:bg-amber-100"
                   }`}
                 >
@@ -500,41 +612,124 @@ export default function CitizenPortal({
                     }`}
                   />
                   <span>3. Marathi SLA Alert</span>
+                  {activeDemoPreset === "sla_dup" && (
+                    <Check className="ml-auto h-3.5 w-3.5 shrink-0" />
+                  )}
                 </motion.button>
               </motion.div>
             </div>
 
-            <div className="mt-4 space-y-4">
-              {/* Airy Textarea + Floating Mic */}
-              <div className="relative">
+            <div className="mt-4 space-y-3.5">
+              {/* Airy Textarea + Toolbar (Counter, Clear, Labeled Voice Button) */}
+              <div>
                 <textarea
                   rows={7}
+                  maxLength={MAX_COMPLAINT_LENGTH}
                   value={complaintText}
                   onChange={(e) => {
-                    setComplaintText(e.target.value);
-                    if (!e.target.value.trim()) setActiveDemoPreset(null);
+                    const val = e.target.value;
+                    setComplaintText(val);
+                    if (
+                      !val.trim() ||
+                      (activeDemoPreset &&
+                        Math.abs(val.length - presetBaseText.length) > 15)
+                    ) {
+                      setActiveDemoPreset(null);
+                    }
                   }}
-                  placeholder="Describe your issue in Marathi, Hindi, or English (e.g., 'वजिराबाद, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे')..."
-                  className="min-h-[220px] w-full rounded-xl border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] p-4 pr-14 text-sm leading-relaxed text-[#36415A] placeholder:text-[#36415A]/50 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                  placeholder={LANGUAGE_PLACEHOLDERS[language] || LANGUAGE_PLACEHOLDERS.auto}
+                  className="min-h-[210px] w-full rounded-xl border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] p-4 text-sm leading-relaxed text-[#36415A] placeholder:text-[#36415A]/50 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
                 />
-                <motion.button
-                  whileTap={{ scale: 0.94 }}
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`font-mono text-[11px] font-medium tabular-nums ${
+                      complaintText.length >= MAX_COMPLAINT_LENGTH - 150
+                        ? "font-semibold text-[#B45309]"
+                        : "text-[#36415A]/65"
+                    }`}
+                  >
+                    {complaintText.length} / {MAX_COMPLAINT_LENGTH}
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <motion.button
+                      whileTap={speechSupported ? { scale: 0.97 } : undefined}
+                      type="button"
+                      disabled={!speechSupported}
+                      onClick={toggleVoiceInput}
+                      title={
+                        speechSupported
+                          ? "Voice Intake (Web Speech API)"
+                          : "Voice input requires Chrome or Edge"
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                        !speechSupported
+                          ? "cursor-not-allowed border-[#36415A]/20 bg-[#F7FAFB] text-[#36415A]/45"
+                          : listening
+                          ? "animate-pulse border-[#BE123C] bg-[#BE123C] text-white shadow-sm"
+                          : "border-[#36415A]/30 bg-white text-[#36415A] hover:border-[#36415A]/65 hover:bg-[#9ED3DC]/25"
+                      }`}
+                    >
+                      {listening ? (
+                        <>
+                          <MicOff className="h-3.5 w-3.5" />
+                          <span>Listening... Stop</span>
+                        </>
+                      ) : (
+                        <>
+                          <Mic className="h-3.5 w-3.5 text-[#2A835F]" />
+                          <span>
+                            {speechSupported ? "Speak (MR / HI / EN)" : "Voice Unsupported"}
+                          </span>
+                        </>
+                      )}
+                    </motion.button>
+
+                    {complaintText.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearComplaint}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#36415A]/25 bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A]/80 transition-colors duration-150 hover:border-[#36415A]/50 hover:bg-white hover:text-[#36415A]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Clear</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Hide My Identity — DPDP Privacy Mode Toggle */}
+              <div className="flex flex-col gap-2 rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#36415A]">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#2A835F]" />
+                    <span>Hide My Identity — Privacy Mode</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#36415A]/70">
+                    Protects name and contact info in public views (DPDP aligned).
+                  </p>
+                </div>
+
+                <button
                   type="button"
-                  onClick={toggleVoiceInput}
-                  title="Voice Input (Web Speech API)"
-                  aria-label="Toggle Voice Input"
-                  className={`absolute bottom-3.5 right-3.5 rounded-xl border p-2.5 shadow-sm transition-colors duration-150 ${
-                    listening
-                      ? "animate-pulse border-[#BE123C] bg-[#BE123C] text-white"
-                      : "border-[#36415A]/[0.16] bg-white text-[#36415A] hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/25"
+                  role="switch"
+                  aria-checked={hideIdentity}
+                  aria-label="Hide My Identity — Privacy Mode"
+                  onClick={() => setHideIdentity((v) => !v)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-1 ${
+                    hideIdentity
+                      ? "border-[#2A835F] bg-[#2A835F]"
+                      : "border-[#36415A]/30 bg-slate-200"
                   }`}
                 >
-                  {listening ? (
-                    <MicOff className="h-4 w-4" />
-                  ) : (
-                    <Mic className="h-4 w-4" />
-                  )}
-                </motion.button>
+                  <span
+                    className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                      hideIdentity ? "translate-x-5" : "translate-x-1"
+                    }`}
+                  />
+                </button>
               </div>
 
               {error && (
@@ -543,27 +738,32 @@ export default function CitizenPortal({
                 </div>
               )}
 
-              {/* Balanced Bottom Action Bar: Plump 310x98 Forest Emerald VelourBolster + Collapsed Demo Controls */}
-              <div className="pt-1">
-                <div className="flex flex-col gap-4 pt-2 pb-1 sm:flex-row sm:items-center sm:justify-between">
-                  <div
-                    className="flex justify-center overflow-visible sm:justify-start"
-                    style={{ background: "transparent", border: "none", boxShadow: "none" }}
-                  >
-                    <VelourBolster
-                      text={extracting ? "ANALYZING..." : "REVIEW & SUBMIT"}
-                      fabric="#2A835F"
-                      textColor="#FFFFFF"
-                      width={310}
-                      height={98}
-                      radius={48}
-                      loading={extracting}
-                      disabled={extracting}
-                      onClick={() => handleExtract()}
-                    />
+              {/* Tight Proportional Bottom Action Bar: 260x64 VelourBolster + Collapsed Demo Controls */}
+              <div className="overflow-visible pt-1">
+                <div className="flex flex-col gap-4 overflow-visible pt-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col items-center gap-1.5 overflow-visible sm:items-start">
+                    <div
+                      className="w-full max-w-[260px] overflow-visible"
+                      style={{ background: "transparent", border: "none", boxShadow: "none" }}
+                    >
+                      <VelourBolster
+                        text={extracting ? "ANALYZING..." : "REVIEW & SUBMIT"}
+                        fabric="#2A835F"
+                        textColor="#FFFFFF"
+                        width={260}
+                        height={64}
+                        radius={32}
+                        loading={extracting}
+                        disabled={extracting}
+                        onClick={() => handleExtract()}
+                      />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#36415A]/65">
+                      Reviewed before final filing
+                    </span>
                   </div>
 
-                  <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                  <div className="flex flex-col items-start sm:items-end">
                     <button
                       type="button"
                       onClick={() => setShowDemoControls((v) => !v)}
@@ -582,9 +782,6 @@ export default function CitizenPortal({
                         </span>
                       )}
                     </button>
-                    <span className="text-xs font-medium text-[#36415A]/60">
-                      Reviewed before final filing
-                    </span>
                   </div>
                 </div>
 
@@ -1093,14 +1290,17 @@ export default function CitizenPortal({
 
             <ol className="mt-4 space-y-2.5">
               {HOW_IT_WORKS_STEPS.map((item, idx) => {
-                const isActive = idx === activeHowItWorksStep;
-                const isDone = idx < activeHowItWorksStep;
+                const state = howItWorksStates[idx];
+                const isActive = state === "active";
+                const isDone = state === "done";
                 return (
                   <li
                     key={item.step}
                     className={`flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors duration-150 ${
                       isActive
                         ? "border-[#78BAC6] bg-[#9ED3DC]/35"
+                        : isDone
+                        ? "border-[#2A835F]/35 bg-emerald-50/70"
                         : "border-[#36415A]/[0.12] bg-[#F7FAFB]"
                     }`}
                   >
@@ -1113,7 +1313,7 @@ export default function CitizenPortal({
                           : "border border-[#36415A]/[0.18] bg-white text-[#36415A]"
                       }`}
                     >
-                      {item.step}
+                      {isDone ? <Check className="h-3.5 w-3.5" /> : item.step}
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-[#36415A]">

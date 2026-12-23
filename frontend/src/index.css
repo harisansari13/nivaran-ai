@@ -11,7 +11,7 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
-    background-color: #ffefd2;
+    background-color: #faf3e3;
     color: #36415a;
     font-family: "Inter", system-ui, sans-serif;
     letter-spacing: 0;
@@ -31,11 +31,11 @@
 }
 
 .civic-canvas-bg {
-  background-color: #ffefd2;
+  background-color: #faf3e3;
   background-image:
-    radial-gradient(ellipse 68% 42% at 14% 0%, rgba(158, 211, 220, 0.22), transparent 60%),
-    radial-gradient(ellipse 62% 38% at 86% 6%, rgba(42, 131, 95, 0.06), transparent 55%),
-    radial-gradient(rgba(54, 65, 90, 0.045) 1px, transparent 1px);
+    radial-gradient(ellipse 68% 42% at 14% 0%, rgba(158, 211, 220, 0.20), transparent 60%),
+    radial-gradient(ellipse 62% 38% at 86% 6%, rgba(42, 131, 95, 0.05), transparent 55%),
+    radial-gradient(rgba(54, 65, 90, 0.04) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 26px 26px;
 }
 

@@ -168,7 +168,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-[#36415A]">
-        <header className="sticky top-0 z-30 w-full border-b border-[#36415A]/[0.14] bg-white/92 backdrop-blur-md">
+        <header className="sticky top-0 z-30 w-full border-b border-[#36415A]/15 bg-white">
           <div className="flex h-16 w-full items-center justify-between px-6 lg:px-10">
             {/* Left: Brand */}
             <div className="flex shrink-0 items-center gap-2.5">
