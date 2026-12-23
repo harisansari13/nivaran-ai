@@ -4,14 +4,18 @@ import { motion } from "framer-motion";
 import {
   ChevronDown,
   Database,
+  Download,
   FileSpreadsheet,
   History,
   Lock,
   LogOut,
   MapPin,
   RotateCcw,
+  Search,
+  ShieldCheck,
   UploadCloud,
   Wrench,
+  X,
 } from "lucide-react";
 import { api } from "../api";
 import AuthCard from "./AuthCard";
@@ -21,9 +25,31 @@ import {
 } from "../lib/motion";
 import {
   DisplacementButton,
+  KineticLoader,
   PageHeaderBanner,
   StatusBadge,
 } from "./ui/Primitives";
+
+const MAX_CSV_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB (matches backend MAX_CSV_UPLOAD_BYTES)
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function escapeCsvCell(value) {
+  let str = String(value ?? "");
+  // Neutralize spreadsheet formula-injection prefixes
+  if (/^[\s]*[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
 
 const GOOGLE_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
 
@@ -273,20 +299,65 @@ export default function GisOperationsView({
 
   const [subTab, setSubTab] = useState("gis");
   const [selectedTaluka, setSelectedTaluka] = useState(null);
+  const [gisCategoryFilter, setGisCategoryFilter] = useState("ALL");
+  const [gisSlaFilter, setGisSlaFilter] = useState("ALL");
   const [mapProviderFailed, setMapProviderFailed] = useState(false);
   const [actorFilter, setActorFilter] = useState("");
+  const [auditSearch, setAuditSearch] = useState("");
   const [uploadType, setUploadType] = useState("history");
   const [uploadFile, setUploadFile] = useState(null);
+  const [uploadingCsv, setUploadingCsv] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("");
+  const [uploadError, setUploadError] = useState("");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyResults, setHistoryResults] = useState([]);
+  const [hasSearchedHistory, setHasSearchedHistory] = useState(false);
   const [searchGeneration, setSearchGeneration] = useState(0);
 
   const markers = analytics?.gis_markers || [];
 
+  const categoryNameById = useMemo(() => {
+    const map = {};
+    (categories || []).forEach((c) => {
+      if (c?.category_id) {
+        map[c.category_id] = c.category || c.category_id;
+      }
+    });
+    return map;
+  }, [categories]);
+
+  const gisCategoryOptions = useMemo(() => {
+    const ids = new Set();
+    markers.forEach((m) => {
+      if (m.category_id) ids.add(m.category_id);
+    });
+    return Array.from(ids).map((id) => ({
+      id,
+      label: categoryNameById[id] || id,
+    }));
+  }, [markers, categoryNameById]);
+
+  const filteredMarkers = useMemo(() => {
+    return markers.filter((m) => {
+      if (gisCategoryFilter !== "ALL" && m.category_id !== gisCategoryFilter) {
+        return false;
+      }
+      if (gisSlaFilter === "SENSITIVE" && !m.sensitive) {
+        return false;
+      }
+      if (gisSlaFilter === "SLA_RISK" && (!m.sla_breach_risk || m.sensitive)) {
+        return false;
+      }
+      if (gisSlaFilter === "ON_TRACK" && (m.sla_breach_risk || m.sensitive)) {
+        return false;
+      }
+      return true;
+    });
+  }, [markers, gisCategoryFilter, gisSlaFilter]);
+
   const talukaGroups = useMemo(() => {
     const map = {};
-    markers.forEach((m) => {
+    filteredMarkers.forEach((m) => {
       const name = (m.taluka || "Nanded").trim() || "Nanded";
       if (!map[name]) {
         const centroid = resolveTalukaCentroid(name, m.lat, m.lng);
@@ -306,11 +377,11 @@ export default function GisOperationsView({
       map[name].tickets.push(m);
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [markers]);
+  }, [filteredMarkers]);
 
   const totalSensitiveMasked = useMemo(
-    () => markers.filter((m) => m.sensitive).length,
-    [markers]
+    () => filteredMarkers.filter((m) => m.sensitive).length,
+    [filteredMarkers]
   );
 
   const focusTalukaOnMap = useCallback((group) => {
@@ -570,24 +641,57 @@ export default function GisOperationsView({
     };
   }, []);
 
+  const handleSelectCsvFile = (file) => {
+    setUploadStatus("");
+    setUploadError("");
+    if (!file) {
+      setUploadFile(null);
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setUploadFile(null);
+      setUploadError("Only .csv dataset files are accepted.");
+      return;
+    }
+    if (file.size === 0) {
+      setUploadFile(null);
+      setUploadError("Selected CSV file is empty.");
+      return;
+    }
+    if (file.size > MAX_CSV_UPLOAD_BYTES) {
+      setUploadFile(null);
+      setUploadError(
+        `File exceeds 5 MB limit (${formatFileSize(file.size)} selected).`
+      );
+      return;
+    }
+    setUploadFile(file);
+  };
+
   const handleUploadCsv = async (e) => {
     e.preventDefault();
-    if (!uploadFile) return;
-    setUploadStatus("Validating & ingesting CSV...");
+    if (!uploadFile || uploadingCsv) return;
+    setUploadingCsv(true);
+    setUploadError("");
+    setUploadStatus("Validating schema & ingesting CSV...");
     try {
       const res = await api.uploadDataset(uploadType, uploadFile);
       setUploadStatus(
-        `Successfully ingested ${res.rows_ingested} rows into ${res.dataset_type}.`
+        `Successfully ingested ${res.rows_ingested} rows into ${res.dataset_type} (${res.filename || uploadFile.name}).`
       );
       setUploadFile(null);
       onRefresh();
     } catch (err) {
-      setUploadStatus(`Validation Error: ${err.message}`);
+      setUploadStatus("");
+      setUploadError(`Validation Error: ${err.message}`);
+    } finally {
+      setUploadingCsv(false);
     }
   };
 
   const handleHistorySearch = async (e) => {
     e.preventDefault();
+    setHasSearchedHistory(true);
     try {
       const res = await api.searchHistory(historyQuery);
       setHistoryResults(res.history || []);
@@ -598,9 +702,62 @@ export default function GisOperationsView({
     }
   };
 
-  const filteredLogs = actorFilter
-    ? auditLogs.filter((l) => l.actor === actorFilter)
-    : auditLogs;
+  const filteredLogs = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    return (auditLogs || []).filter((l) => {
+      if (actorFilter && l.actor !== actorFilter) return false;
+      if (q) {
+        const haystack = [
+          l.grievance_id,
+          l.actor,
+          l.model_or_agent,
+          l.tool_or_action,
+          l.policy_rule_applied,
+          l.reasoning,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [auditLogs, actorFilter, auditSearch]);
+
+  const handleExportAuditCsv = () => {
+    const headers = [
+      "Timestamp",
+      "Actor",
+      "Agent_or_Model",
+      "Tool_or_Action",
+      "Grievance_ID",
+      "Policy_Rule",
+      "Reasoning",
+    ];
+    const rows = filteredLogs.map((l) => [
+      new Date(l.created_at).toISOString(),
+      l.actor || "",
+      l.model_or_agent || "",
+      l.tool_or_action || "",
+      l.grievance_id || "",
+      l.policy_rule_applied || "",
+      l.reasoning || "",
+    ]);
+    const csvContent = [
+      headers.map(escapeCsvCell).join(","),
+      ...rows.map((r) => r.map(escapeCsvCell).join(",")),
+    ].join("\r\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nivaran-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const subTabs = [
     { id: "gis", label: "GIS Map", icon: MapPin },
@@ -667,15 +824,19 @@ export default function GisOperationsView({
       {subTab === "gis" && (
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
           <section className={`p-5 lg:col-span-8 ${cardClass}`}>
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h3 className="font-display text-base font-semibold tracking-normal text-[#36415A]">
                   Nanded District Grievance Map
                 </h3>
-                {selectedTaluka && (
+                {(selectedTaluka || gisCategoryFilter !== "ALL" || gisSlaFilter !== "ALL") && (
                   <button
                     type="button"
-                    onClick={resetMapView}
+                    onClick={() => {
+                      setGisCategoryFilter("ALL");
+                      setGisSlaFilter("ALL");
+                      resetMapView();
+                    }}
                     className="inline-flex items-center gap-1 rounded-md border border-[#36415A]/20 bg-[#F7FAFB] px-2 py-0.5 text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/30"
                   >
                     <RotateCcw className="h-3 w-3" />
@@ -699,10 +860,75 @@ export default function GisOperationsView({
               </div>
             </div>
 
+            {/* Compact GIS Filter Pills (SLA Status + Category) */}
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] px-3 py-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  ["ALL", "All Status"],
+                  ["ON_TRACK", "On Track"],
+                  ["SLA_RISK", "SLA Risk"],
+                  ["SENSITIVE", "Sensitive"],
+                ].map(([key, label]) => {
+                  const active = gisSlaFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setGisSlaFilter(key)}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
+                        active
+                          ? "border-[#36415A] bg-[#36415A] text-white"
+                          : "border-[#36415A]/15 bg-white text-[#36415A] hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/25"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {gisCategoryOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGisCategoryFilter("ALL")}
+                    className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors duration-150 ${
+                      gisCategoryFilter === "ALL"
+                        ? "border-[#2A835F] bg-[#2A835F] text-white"
+                        : "border-[#36415A]/15 bg-white text-[#36415A] hover:border-[#9ED3DC]"
+                    }`}
+                  >
+                    All Categories
+                  </button>
+                  {gisCategoryOptions.slice(0, 5).map((cat) => {
+                    const active = gisCategoryFilter === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setGisCategoryFilter(cat.id)}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors duration-150 ${
+                          active
+                            ? "border-[#2A835F] bg-[#2A835F] text-white"
+                            : "border-[#36415A]/15 bg-white text-[#36415A] hover:border-[#9ED3DC]"
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div
               ref={mapContainerRef}
-              className="h-[420px] w-full overflow-hidden rounded-xl border border-[#36415A]/20 bg-[#F7FAFB] sm:h-[540px]"
+              className="h-[400px] w-full overflow-hidden rounded-xl border border-[#36415A]/20 bg-[#F7FAFB] sm:h-[500px]"
             />
+            <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-[#36415A]/75">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#2A835F]" />
+              Public map displays broad taluka centroids only (DPDP privacy safe).
+            </p>
           </section>
 
           {/* Taluka Breakdown + Privacy Guardrail */}
@@ -769,7 +995,9 @@ export default function GisOperationsView({
                   })
                 ) : (
                   <div className="rounded-xl border border-dashed border-[#36415A]/30 bg-[#F7FAFB] p-6 text-center text-xs text-[#36415A]/75">
-                    No active grievances plotted yet.
+                    {markers.length === 0
+                      ? "No active grievances plotted yet."
+                      : "No taluka centroids match your selected GIS filters."}
                   </div>
                 )}
               </div>
@@ -805,10 +1033,13 @@ export default function GisOperationsView({
           </div>
         ) : (
         <section className={`p-5 ${cardClass}`}>
-          <div className="mb-4 border-b border-[#36415A]/15 pb-3.5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#36415A]/15 pb-3.5">
             <h3 className="font-display text-base font-semibold tracking-normal text-[#36415A]">
               Mock Work-Orders
             </h3>
+            <span className="rounded-full border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#36415A]">
+              {workOrders.length} Dispatched (Demo Webhook Sim)
+            </span>
           </div>
           <div className="overflow-x-auto rounded-xl border border-[#36415A]/20">
             <table className="w-full text-left text-xs">
@@ -877,29 +1108,70 @@ export default function GisOperationsView({
           <div className="py-4">
             <AuthCard
               title="Sign In to View Audit Logs"
-              subtitle="The immutable AI_SYSTEM, HUMAN_OFFICER, and CITIZEN audit trail requires Officer or Admin authentication."
+              subtitle="The immutable AI_SYSTEM, HUMAN_OFFICER, ADMIN, and CITIZEN audit trail requires Officer or Admin authentication."
               onAuthenticated={onAuthenticated}
             />
           </div>
         ) : (
         <section className={`p-5 ${cardClass}`}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/15 pb-3.5">
-            <h3 className="font-display text-base font-semibold tracking-normal text-[#36415A]">
-              Audit Logs
-            </h3>
-            <div className="relative">
-              <select
-                aria-label="Filter Audit Actor"
-                value={actorFilter}
-                onChange={(e) => setActorFilter(e.target.value)}
-                className="appearance-none rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] py-1.5 pl-3 pr-8 text-xs font-semibold text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+          <div className="mb-4 flex flex-col gap-3 border-b border-[#36415A]/15 pb-3.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="font-display text-base font-semibold tracking-normal text-[#36415A]">
+                Audit Logs
+              </h3>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2.5 py-0.5 text-[11px] font-semibold text-[#36415A]">
+                <Lock className="h-3 w-3 text-[#2A835F]" />
+                Append-Only Trail (Read-Only)
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/55" />
+                <input
+                  type="text"
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  placeholder="Search ID, rule, or action..."
+                  className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] py-1.5 pl-8 pr-8 text-xs text-[#36415A] placeholder:text-[#36415A]/45 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                />
+                {auditSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setAuditSearch("")}
+                    aria-label="Clear audit search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#36415A]/60 hover:bg-[#9ED3DC]/30"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="relative">
+                <select
+                  aria-label="Filter Audit Actor"
+                  value={actorFilter}
+                  onChange={(e) => setActorFilter(e.target.value)}
+                  className="appearance-none rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] py-1.5 pl-3 pr-8 text-xs font-semibold text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                >
+                  <option value="">All Actors</option>
+                  <option value="CITIZEN">CITIZEN</option>
+                  <option value="AI_SYSTEM">AI_SYSTEM</option>
+                  <option value="HUMAN_OFFICER">HUMAN_OFFICER</option>
+                  <option value="ADMIN">ADMIN</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/75" />
+              </div>
+
+              <DisplacementButton
+                type="button"
+                variant="secondary"
+                disabled={filteredLogs.length === 0}
+                onClick={handleExportAuditCsv}
               >
-                <option value="">All Actors</option>
-                <option value="AI_SYSTEM">AI_SYSTEM</option>
-                <option value="HUMAN_OFFICER">HUMAN_OFFICER</option>
-                <option value="CITIZEN">CITIZEN</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/75" />
+                <Download className="h-3.5 w-3.5 text-[#2A835F]" />
+                Export CSV
+              </DisplacementButton>
             </div>
           </div>
           <div className="overflow-x-auto rounded-xl border border-[#36415A]/20">
@@ -916,41 +1188,51 @@ export default function GisOperationsView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#36415A]/12 bg-white">
-                {filteredLogs.map((l) => (
-                  <tr key={l.log_id} className="transition-colors duration-150 hover:bg-[#F7FAFB]">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-[#36415A]/75">
-                      {new Date(l.created_at).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
-                          l.actor === "AI_SYSTEM"
-                            ? "border-[#78BAC6] bg-[#9ED3DC]/35 text-[#36415A]"
-                            : l.actor === "HUMAN_OFFICER"
-                            ? "border-[#2A835F]/35 bg-[#2A835F]/10 text-[#2A835F]"
-                            : "border-amber-300 bg-amber-50 text-[#B45309]"
-                        }`}
-                      >
-                        {l.actor}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#36415A]/80">
-                      {l.model_or_agent}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[#36415A]">
-                      {l.tool_or_action}
-                    </td>
-                    <td className="px-4 py-3 font-mono font-semibold tabular-nums text-[#2A835F]">
-                      {l.grievance_id || "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#36415A]/75">
-                      {l.policy_rule_applied}
-                    </td>
-                    <td className="max-w-md px-4 py-3 leading-relaxed text-[#36415A]/85">
-                      {l.reasoning}
+                {filteredLogs.length > 0 ? (
+                  filteredLogs.map((l) => (
+                    <tr key={l.log_id} className="transition-colors duration-150 hover:bg-[#F7FAFB]">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-[#36415A]/75">
+                        {new Date(l.created_at).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            l.actor === "AI_SYSTEM"
+                              ? "border-[#78BAC6] bg-[#9ED3DC]/35 text-[#36415A]"
+                              : l.actor === "HUMAN_OFFICER" || l.actor === "ADMIN"
+                              ? "border-[#2A835F]/35 bg-[#2A835F]/10 text-[#2A835F]"
+                              : "border-amber-300 bg-amber-50 text-[#B45309]"
+                          }`}
+                        >
+                          {l.actor}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#36415A]/80">
+                        {l.model_or_agent}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] font-semibold text-[#36415A]">
+                        {l.tool_or_action}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-semibold tabular-nums text-[#2A835F]">
+                        {l.grievance_id || "—"}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[#36415A]/75">
+                        {l.policy_rule_applied}
+                      </td>
+                      <td className="max-w-md px-4 py-3 leading-relaxed text-[#36415A]/85">
+                        {l.reasoning}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-[#36415A]/75">
+                      {auditLogs.length === 0
+                        ? "No audit entries recorded yet."
+                        : "No audit logs match the selected actor or search query."}
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
@@ -1009,19 +1291,56 @@ export default function GisOperationsView({
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/75" />
               </div>
-              <input
-                type="file"
-                accept=".csv"
-                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                className="w-full rounded-lg border-[1.5px] border-dashed border-[#36415A]/45 bg-[#FCFEFE] p-3 text-xs text-[#36415A] file:mr-3 file:rounded-md file:border file:border-[#36415A]/25 file:bg-white file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
-              />
+
+              <label className="block cursor-pointer rounded-xl border-[1.5px] border-dashed border-[#36415A]/45 bg-[#FCFEFE] p-4 text-center transition-colors duration-150 hover:border-[#2A835F] hover:bg-white">
+                <UploadCloud className="mx-auto h-6 w-6 text-[#2A835F]" />
+                <div className="mt-2 text-xs font-semibold text-[#36415A]">
+                  Click to choose a CSV dataset file
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#36415A]/65">
+                  Accepted format: <span className="font-mono font-semibold">.csv</span> · Max size:{" "}
+                  <span className="font-mono font-semibold">5 MB</span>
+                </div>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  disabled={uploadingCsv}
+                  onChange={(e) => handleSelectCsvFile(e.target.files?.[0] || null)}
+                  className="sr-only"
+                />
+              </label>
+
+              {uploadFile && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#9ED3DC] bg-[#9ED3DC]/25 px-3 py-2 text-xs text-[#36415A]">
+                  <div className="min-w-0 truncate">
+                    <span className="font-mono font-bold">{uploadFile.name}</span>{" "}
+                    <span className="font-mono text-[11px] text-[#36415A]/75">
+                      ({formatFileSize(uploadFile.size)})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={uploadingCsv}
+                    onClick={() => setUploadFile(null)}
+                    className="rounded p-0.5 text-[#36415A]/70 hover:bg-white hover:text-[#36415A]"
+                    aria-label="Clear selected CSV file"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               <DisplacementButton
                 type="submit"
                 variant="emerald"
-                disabled={!uploadFile || authUser.role !== "ADMIN"}
+                disabled={!uploadFile || uploadingCsv || authUser.role !== "ADMIN"}
                 className="w-full py-2.5"
               >
-                Validate &amp; Ingest CSV
+                {uploadingCsv ? (
+                  <KineticLoader label="Validating & Ingesting CSV" />
+                ) : (
+                  "Validate & Ingest CSV"
+                )}
               </DisplacementButton>
               {authUser.role !== "ADMIN" && (
                 <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-[#B45309]">
@@ -1029,14 +1348,16 @@ export default function GisOperationsView({
                   <span className="font-mono font-semibold">{authUser.role}</span>).
                 </div>
               )}
-              {uploadStatus && (
+              {uploadError && (
                 <div
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-                    uploadStatus.startsWith("Validation Error")
-                      ? "border-rose-300 bg-rose-50 text-[#BE123C]"
-                      : "border-[#2A835F]/35 bg-[#ECFDF5] text-[#2A835F]"
-                  }`}
+                  role="alert"
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-[#BE123C]"
                 >
+                  {uploadError}
+                </div>
+              )}
+              {uploadStatus && (
+                <div className="rounded-lg border border-[#2A835F]/35 bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#2A835F]">
                   {uploadStatus}
                 </div>
               )}
@@ -1119,7 +1440,9 @@ export default function GisOperationsView({
                 </motion.div>
               ) : (
                 <div className="rounded-xl border border-dashed border-[#36415A]/25 bg-[#F7FAFB] py-10 text-center text-xs text-[#36415A]/75">
-                  Run a semantic search above to inspect top-k historical RAG precedents.
+                  {hasSearchedHistory
+                    ? "No matching historical RAG precedents found for that query."
+                    : "Run a semantic search above to inspect top-k historical RAG precedents."}
                 </div>
               )}
             </div>

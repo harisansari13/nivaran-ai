@@ -1,16 +1,41 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
+  Copy,
   ExternalLink,
   ShieldAlert,
   X,
 } from "lucide-react";
 import { EASE_SMOOTH, SPRING_SNAPPY } from "../lib/motion";
+
+const AGENT_STAGE_META = [
+  { match: "intake", stage: "Intake" },
+  { match: "rag", stage: "RAG" },
+  { match: "policy", stage: "Policy Gate" },
+  { match: "sla", stage: "SLA" },
+  { match: "action", stage: "Action" },
+];
+
+function getStageLabel(agentName, idx) {
+  const lower = String(agentName || "").toLowerCase();
+  const found = AGENT_STAGE_META.find((m) => lower.includes(m.match));
+  if (found) return found.stage;
+  return AGENT_STAGE_META[idx]?.stage || agentName || `Step ${idx + 1}`;
+}
+
+function isValidHttpUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  if (/undefined|null|placeholder|example\.com/i.test(trimmed)) return false;
+  return true;
+}
 
 function CollapsiblePayload({ title, data }) {
   const [open, setOpen] = useState(false);
@@ -49,8 +74,30 @@ function CollapsiblePayload({ title, data }) {
 }
 
 export default function TraceModal({ trace, onClose }) {
+  const [copiedKey, setCopiedKey] = useState("");
+  const copyTimerRef = useRef(null);
   const traceUrl = trace?.langfuse_trace_url || trace?.langfuse_url;
-  const isExternalLangfuse = traceUrl && traceUrl.startsWith("http");
+  const hasRealLangfuseUrl = isValidHttpUrl(traceUrl);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopy = async (key, value) => {
+    if (!value) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(String(value));
+      }
+    } catch {
+      // Ignore clipboard permission errors
+    }
+    setCopiedKey(key);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedKey(""), 1600);
+  };
 
   return (
     <AnimatePresence>
@@ -74,25 +121,52 @@ export default function TraceModal({ trace, onClose }) {
             className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#36415A]/20 bg-white shadow-2xl"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/20 bg-[#36415A] px-6 py-4 text-white">
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#9ED3DC]">
                   <Activity className="h-3.5 w-3.5" />
                   5-Agent LangGraph Execution Trace
                 </div>
-                <h3 className="mt-1 font-mono text-sm font-bold tabular-nums tracking-normal text-white">
-                  {trace.grievance_id} · {trace.trace_id}
-                </h3>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopy("gid", trace.grievance_id)}
+                    title="Copy Grievance ID"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white transition-colors duration-150 hover:bg-white/20"
+                  >
+                    <span>{trace.grievance_id}</span>
+                    {copiedKey === "gid" ? (
+                      <Check className="h-3 w-3 text-[#9ED3DC]" />
+                    ) : (
+                      <Copy className="h-3 w-3 text-white/80" />
+                    )}
+                  </button>
+                  {trace.trace_id && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("tid", trace.trace_id)}
+                      title="Copy Trace ID"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#9ED3DC] transition-colors duration-150 hover:bg-white/20"
+                    >
+                      <span>trace: {trace.trace_id}</span>
+                      {copiedKey === "tid" ? (
+                        <Check className="h-3 w-3 text-[#9ED3DC]" />
+                      ) : (
+                        <Copy className="h-3 w-3 text-[#9ED3DC]/80" />
+                      )}
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center gap-2.5">
-                {isExternalLangfuse && (
+                {hasRealLangfuseUrl && (
                   <a
                     href={traceUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/25"
                   >
-                    Open Langfuse <ExternalLink className="h-3.5 w-3.5" />
+                    Open in Langfuse <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
                 <button
@@ -107,6 +181,15 @@ export default function TraceModal({ trace, onClose }) {
             </div>
 
             <div className="max-h-[72vh] overflow-y-auto bg-[#FCFEFE] p-6">
+              {(trace.spans || []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#36415A]/25 bg-white p-8 text-center text-xs text-[#36415A]/75">
+                  No agent spans recorded yet for{" "}
+                  <span className="font-mono font-bold text-[#36415A]">
+                    {trace.grievance_id}
+                  </span>
+                  . If this ticket was just queued, refresh shortly.
+                </div>
+              ) : (
               <div className="relative space-y-4 pl-8">
                 <div
                   aria-hidden="true"
@@ -114,10 +197,16 @@ export default function TraceModal({ trace, onClose }) {
                 />
 
                 {(trace.spans || []).map((span, idx) => {
+                  const stageLabel = getStageLabel(span.agent, idx);
+                  const precedents =
+                    span.output_summary?.retrieved_case_ids ||
+                    span.output_summary?.matched_case_ids ||
+                    [];
                   const isAlert =
                     span.status === "HUMAN_REVIEW" ||
                     span.status === "SLA_BREACH_RISK" ||
-                    span.status === "DUPLICATE_CLUSTER_LINKED";
+                    span.status === "DUPLICATE_CLUSTER_LINKED" ||
+                    span.status === "BLOCKED";
 
                   return (
                     <motion.div
@@ -143,7 +232,10 @@ export default function TraceModal({ trace, onClose }) {
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-[#36415A]">
+                          <span className="rounded-md bg-[#36415A] px-2 py-0.5 text-[11px] font-bold text-white">
+                            {stageLabel}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-[#36415A]">
                             {span.agent}
                           </span>
                           <span className="rounded border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[11px] font-medium text-[#36415A]">
@@ -179,11 +271,26 @@ export default function TraceModal({ trace, onClose }) {
                         </div>
                       </div>
 
-                      <div className="mt-2 text-[11px] text-[#36415A]/75">
-                        Policy:{" "}
-                        <span className="font-mono font-semibold text-[#36415A]">
-                          {span.policy_rule}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#36415A]/75">
+                        <span>
+                          Policy:{" "}
+                          <span className="font-mono font-semibold text-[#36415A]">
+                            {span.policy_rule}
+                          </span>
                         </span>
+                        {Array.isArray(precedents) && precedents.length > 0 && (
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            · Precedents:
+                            {precedents.map((pid) => (
+                              <span
+                                key={pid}
+                                className="rounded border border-[#9ED3DC] bg-[#9ED3DC]/25 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#36415A]"
+                              >
+                                {pid}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-3 grid gap-2.5 md:grid-cols-2">
@@ -200,6 +307,7 @@ export default function TraceModal({ trace, onClose }) {
                   );
                 })}
               </div>
+              )}
             </div>
           </motion.div>
         </motion.div>

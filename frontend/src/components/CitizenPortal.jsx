@@ -192,6 +192,7 @@ export default function CitizenPortal({
   const [confirmedTaluka, setConfirmedTaluka] = useState("Nanded");
   const [confirmedLocality, setConfirmedLocality] = useState("");
   const [confirmedUrgency, setConfirmedUrgency] = useState("Medium");
+  const [confirmedLang, setConfirmedLang] = useState("auto");
   const [confirmedSummary, setConfirmedSummary] = useState("");
 
   const [submittedResult, setSubmittedResult] = useState(null);
@@ -202,6 +203,9 @@ export default function CitizenPortal({
   const [trackId, setTrackId] = useState("");
   const [trackedGrievance, setTrackedGrievance] = useState(null);
   const [disputeReason, setDisputeReason] = useState("");
+  const [showDisputeBox, setShowDisputeBox] = useState(false);
+  const [disputeError, setDisputeError] = useState("");
+  const [disputing, setDisputing] = useState(false);
   const [trackMsg, setTrackMsg] = useState("");
   const [recentTickets, setRecentTickets] = useState(() => loadRecentTickets());
   const [copiedId, setCopiedId] = useState("");
@@ -478,6 +482,7 @@ export default function CitizenPortal({
       setConfirmedTaluka(data.draft.broad_location_taluka);
       setConfirmedLocality(data.draft.broad_location_locality);
       setConfirmedUrgency(data.draft.urgency);
+      setConfirmedLang(data.draft.original_language || langToUse || "auto");
       setConfirmedSummary(data.draft.ai_summary);
     } catch (err) {
       setError(
@@ -501,7 +506,7 @@ export default function CitizenPortal({
       const data = await api.submitGrievance(
         {
           complaint_text: finalText,
-          original_language: language,
+          original_language: confirmedLang || language,
           confirmed_category_id: confirmedCatId,
           confirmed_taluka: confirmedTaluka,
           confirmed_locality: confirmedLocality,
@@ -598,6 +603,8 @@ export default function CitizenPortal({
     if (!cleanId) return;
     setTrackId(cleanId);
     setTrackMsg("");
+    setDisputeError("");
+    setShowDisputeBox(false);
     try {
       const data = await api.getGrievance(cleanId);
       setTrackedGrievance(data.grievance);
@@ -624,30 +631,54 @@ export default function CitizenPortal({
     trackSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
-  const handleRaiseDispute = async () => {
-    if (!trackedGrievance || !disputeReason.trim()) return;
+  const handleRaiseDispute = async (e) => {
+    if (e) e.preventDefault();
+    if (!trackedGrievance || disputing) return;
+    const trimmedReason = disputeReason.trim();
+    if (trimmedReason.length < 5) {
+      setDisputeError("Please enter at least 5 characters explaining why you want to reopen.");
+      return;
+    }
+    setDisputeError("");
     setTrackMsg("");
+    setDisputing(true);
     try {
       const data = await api.disputeGrievance(trackedGrievance.grievance_id, {
-        reason: disputeReason,
+        reason: trimmedReason,
         citizen_label: "Citizen",
       });
       setTrackedGrievance(data.grievance);
+      if (data.grievance) {
+        syncRecentTicketStatus(
+          data.grievance.grievance_id,
+          data.grievance.category,
+          data.grievance.status
+        );
+      }
       setDisputeReason("");
+      setShowDisputeBox(false);
       setTrackMsg(
         `Dispute logged (DISPUTED_REOPENED). Escalation work-order ${data.escalation_work_order.work_order_id} dispatched.`
       );
       onSubmitted?.();
     } catch (err) {
-      setTrackMsg(err.message);
+      setDisputeError(err.message || "Unable to submit dispute right now.");
+    } finally {
+      setDisputing(false);
     }
   };
 
-  const isSensitiveDraft = Boolean(
-    hideIdentity ||
+  const selectedCategoryMeta =
+    categories.find((c) => c.category_id === confirmedCatId) || null;
+
+  const isCategorySensitive = Boolean(
+    selectedCategoryMeta?.sensitive ||
+      selectedCategoryMeta?.identity_hiding ||
       draftResult?.policy_preview?.sensitive ||
       draftResult?.policy_preview?.identity_hiding
   );
+
+  const isSensitiveDraft = Boolean(hideIdentity || isCategorySensitive);
 
   return (
     <div className="space-y-6">
@@ -1039,55 +1070,56 @@ export default function CitizenPortal({
                 >
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-                      Review Before Submitting
+                      Human-in-the-Loop Confirmation Gate
                     </span>
                     <h3 className="mt-1 font-display text-sm font-semibold leading-snug text-white">
                       {draftResult.draft.confirmation_prompt}
                     </h3>
                   </div>
-                  <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
                     <span className="rounded border border-white/25 bg-white/15 px-2 py-0.5 font-semibold uppercase text-white">
-                      {draftResult.draft.original_language}
+                      {confirmedLang || draftResult.draft.original_language}
                     </span>
-                    <span className="rounded border border-white/25 bg-white/15 px-2 py-0.5 font-bold text-white">
-                      {(draftResult.draft.confidence * 100).toFixed(0)}% conf
+                    <span
+                      title="AI extraction confidence — please review and adjust fields below before filing"
+                      className="rounded border border-white/25 bg-white/15 px-2.5 py-0.5 font-bold text-white"
+                    >
+                      {(draftResult.draft.confidence * 100).toFixed(0)}% AI conf
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-4 p-6">
                   {isSensitiveDraft && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-[#BE123C]">
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-                      <div>
-                        <span className="font-bold">
-                          Privacy Protection Active:
-                        </span>{" "}
-                        Personal identifiers and locality are masked from public records, and a human review officer will handle this case.
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-[#BE123C]">
+                      <div className="flex items-start gap-2.5">
+                        <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div>
+                          <span className="font-bold">
+                            Sensitive — PII masked in public views:
+                          </span>{" "}
+                          Personal identifiers and exact locality are masked, and a human review officer will handle this case.
+                        </div>
                       </div>
+                      <StatusBadge status="IDENTITY HIDDEN" icon={Lock} />
                     </div>
                   )}
 
                   <div className="grid gap-3.5 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
-                        Summary (Editable)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={confirmedSummary}
-                        onChange={(e) => setConfirmedSummary(e.target.value)}
-                        className={civicInputClass}
-                      />
-                    </div>
-
                     <div>
                       <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
                         Category
                       </label>
                       <select
                         value={confirmedCatId}
-                        onChange={(e) => setConfirmedCatId(e.target.value)}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          setConfirmedCatId(nextId);
+                          const nextCat = categories.find((c) => c.category_id === nextId);
+                          if (nextCat && (nextCat.sensitive || nextCat.identity_hiding)) {
+                            setHideIdentity(true);
+                          }
+                        }}
                         className={civicInputClass}
                       >
                         {categories.map((c) => (
@@ -1101,23 +1133,23 @@ export default function CitizenPortal({
 
                     <div>
                       <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
-                        Urgency
+                        Subcategory / Department
                       </label>
-                      <select
-                        value={confirmedUrgency}
-                        onChange={(e) => setConfirmedUrgency(e.target.value)}
-                        className={civicInputClass}
-                      >
-                        <option value="Low">Low</option>
-                        <option value="Medium">Medium</option>
-                        <option value="High">High</option>
-                        <option value="Critical">Critical</option>
-                      </select>
+                      <div className="flex min-h-[34px] flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#36415A]/20 bg-[#F7FAFB] px-3 py-1.5 text-xs text-[#36415A]">
+                        <span className="font-medium">
+                          {selectedCategoryMeta
+                            ? `${selectedCategoryMeta.subcategory} · ${selectedCategoryMeta.responsible_department_name}`
+                            : "Auto-matched department"}
+                        </span>
+                        <span className="rounded bg-[#9ED3DC]/40 px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-[#36415A]">
+                          SLA {selectedCategoryMeta?.sla_days ?? draftResult.policy_preview?.sla_days ?? 7}d
+                        </span>
+                      </div>
                     </div>
 
                     <div>
                       <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
-                        Taluka (Nanded District)
+                        Taluka (Broad Location)
                       </label>
                       <select
                         value={confirmedTaluka}
@@ -1143,6 +1175,102 @@ export default function CitizenPortal({
                         className={civicInputClass}
                       />
                     </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
+                        Urgency / Priority
+                      </label>
+                      <select
+                        value={confirmedUrgency}
+                        onChange={(e) => setConfirmedUrgency(e.target.value)}
+                        className={civicInputClass}
+                      >
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
+                        Language
+                      </label>
+                      <select
+                        value={confirmedLang}
+                        onChange={(e) => setConfirmedLang(e.target.value)}
+                        className={civicInputClass}
+                      >
+                        <option value="auto">Auto Detect (MR / HI / EN)</option>
+                        <option value="mr">Marathi (मराठी)</option>
+                        <option value="hi">Hindi (हिन्दी)</option>
+                        <option value="en">English (EN)</option>
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-[11px] font-semibold text-[#36415A]">
+                          Extracted Summary (Editable)
+                        </label>
+                        <span className="text-[11px] text-[#36415A]/65">
+                          AI confidence:{" "}
+                          <strong className="font-mono tabular-nums text-[#36415A]">
+                            {(draftResult.draft.confidence * 100).toFixed(0)}%
+                          </strong>{" "}
+                          — verify before filing
+                        </span>
+                      </div>
+                      <textarea
+                        rows={2}
+                        maxLength={1000}
+                        value={confirmedSummary}
+                        onChange={(e) => setConfirmedSummary(e.target.value)}
+                        className={civicInputClass}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Prominent Hide My Identity Switch synced inside Confirmation Gate */}
+                  <div className="flex flex-col gap-2 rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#36415A]">
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-[#2A835F]" />
+                        <span>Hide My Identity</span>
+                        {isSensitiveDraft && (
+                          <span className="rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-[#BE123C]">
+                            Sensitive — PII masked in public views
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-[#36415A]/70">
+                        {isCategorySensitive
+                          ? "Enforced automatically for sensitive categories under DPDP guardrails."
+                          : "Masks contact numbers, emails, and IDs before public logging."}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={hideIdentity || isCategorySensitive}
+                      disabled={isCategorySensitive}
+                      aria-label="Hide My Identity"
+                      onClick={() => setHideIdentity((v) => !v)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-80 ${
+                        hideIdentity || isCategorySensitive
+                          ? "border-[#2A835F] bg-[#2A835F]"
+                          : "border-[#36415A]/30 bg-slate-200"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                          hideIdentity || isCategorySensitive
+                            ? "translate-x-5"
+                            : "translate-x-1"
+                        }`}
+                      />
+                    </button>
                   </div>
 
                   {draftResult.draft.missing_details?.length > 0 && (
@@ -1158,9 +1286,10 @@ export default function CitizenPortal({
                     <DisplacementButton
                       type="button"
                       variant="secondary"
+                      disabled={submitting}
                       onClick={() => setDraftResult(null)}
                     >
-                      Edit Input
+                      Edit Text
                     </DisplacementButton>
                     <DisplacementButton
                       type="submit"
@@ -1168,11 +1297,11 @@ export default function CitizenPortal({
                       disabled={submitting}
                     >
                       {submitting ? (
-                        <KineticLoader label="Submitting Complaint" />
+                        <KineticLoader label="Filing Grievance" />
                       ) : (
                         <>
                           <Send className="h-3.5 w-3.5" />
-                          Confirm &amp; Submit Grievance
+                          Confirm &amp; File Grievance
                         </>
                       )}
                     </DisplacementButton>
@@ -1549,25 +1678,94 @@ export default function CitizenPortal({
                 )}
 
                 <div className="border-t border-[#36415A]/[0.12] pt-3">
-                  <label className="mb-1.5 block font-semibold text-[#36415A]">
-                    Not satisfied? Reopen this issue
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={disputeReason}
-                      onChange={(e) => setDisputeReason(e.target.value)}
-                      placeholder="Explain why you want to reopen..."
-                      className="flex-1 rounded-lg border-[1.5px] border-[#36415A]/45 bg-white px-2.5 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#BE123C] focus:outline-none focus:ring-2 focus:ring-rose-200"
-                    />
-                    <DisplacementButton
-                      type="button"
-                      variant="danger"
-                      onClick={handleRaiseDispute}
-                    >
-                      Reopen
-                    </DisplacementButton>
-                  </div>
+                  {trackedStatusUpper === "DISPUTED_REOPENED" ? (
+                    <div className="flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-[#BE123C]">
+                      <ShieldAlert className="h-4 w-4 shrink-0" />
+                      <span>
+                        Dispute reopened — escalated for mandatory human officer review.
+                      </span>
+                    </div>
+                  ) : !showDisputeBox ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <span className="font-medium text-[#36415A]/80">
+                        {["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper)
+                          ? "Issue still unresolved after closure?"
+                          : "Need to escalate or contest this status?"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDisputeBox(true);
+                          setDisputeError("");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-[#36415A] bg-white px-3 py-1.5 text-xs font-semibold text-[#36415A] transition-colors duration-150 hover:bg-[#36415A] hover:text-white"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Dispute / Reopen
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleRaiseDispute} className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="dispute-reason-textarea"
+                          className="font-semibold text-[#36415A]"
+                        >
+                          Reason to Dispute / Reopen
+                        </label>
+                        <span className="font-mono text-[10px] tabular-nums text-[#36415A]/65">
+                          {disputeReason.length} / 1500
+                        </span>
+                      </div>
+                      <textarea
+                        id="dispute-reason-textarea"
+                        rows={3}
+                        maxLength={1500}
+                        value={disputeReason}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setDisputeReason(v);
+                          if (disputeError && v.trim().length >= 5) {
+                            setDisputeError("");
+                          }
+                        }}
+                        placeholder="Describe what remains unresolved (minimum 5 characters)..."
+                        className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-white px-3 py-2 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                      />
+                      {disputeError && (
+                        <div
+                          role="alert"
+                          className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-[#BE123C]"
+                        >
+                          {disputeError}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <DisplacementButton
+                          type="button"
+                          variant="secondary"
+                          disabled={disputing}
+                          onClick={() => {
+                            setShowDisputeBox(false);
+                            setDisputeError("");
+                          }}
+                        >
+                          Cancel
+                        </DisplacementButton>
+                        <DisplacementButton
+                          type="submit"
+                          variant="danger"
+                          disabled={disputing}
+                        >
+                          {disputing ? (
+                            <KineticLoader label="Reopening" />
+                          ) : (
+                            "Submit Reopen Request"
+                          )}
+                        </DisplacementButton>
+                      </div>
+                    </form>
+                  )}
                 </div>
               </motion.div>
             ) : (

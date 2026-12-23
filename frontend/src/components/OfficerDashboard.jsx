@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
@@ -6,10 +6,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardList,
+  Clock,
   GitMerge,
   Lock,
   LogOut,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   UserCheck,
@@ -34,6 +36,30 @@ import {
 const cardClass =
   "rounded-2xl border border-[#36415A]/20 bg-white shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]";
 
+const PENDING_STATUSES = new Set([
+  "OPEN",
+  "HUMAN_REVIEW",
+  "DISPUTED_REOPENED",
+  "IN_PROGRESS",
+  "QUEUED",
+  "RECEIVED",
+  "PROCESSING",
+  "FAILED_RETRYING",
+]);
+
+function formatSlaAge(submissionDate) {
+  if (!submissionDate) return "Just now";
+  const parsed = new Date(submissionDate);
+  if (Number.isNaN(parsed.getTime())) return "Live";
+  const diffMs = Math.max(0, Date.now() - parsed.getTime());
+  const totalMins = Math.floor(diffMs / 60000);
+  if (totalMins < 60) return `${Math.max(1, totalMins)}m ago`;
+  const totalHours = Math.floor(totalMins / 60);
+  if (totalHours < 72) return `${totalHours}h ago`;
+  const days = Math.floor(totalHours / 24);
+  return `${days}d (${totalHours}h)`;
+}
+
 export default function OfficerDashboard({
   authUser,
   health,
@@ -48,23 +74,106 @@ export default function OfficerDashboard({
   onOpenTrace,
 }) {
   const [filterPolicy, setFilterPolicy] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [actionBanner, setActionBanner] = useState(null);
+  const [guardrailAlert, setGuardrailAlert] = useState(null);
   const [assignDrafts, setAssignDrafts] = useState({});
 
   const kpis = analytics?.kpis || {};
   const slaAlerts = analytics?.sla_alerts || [];
-  const multiClusters = (incidents || []).filter(
-    (c) => (c.linked_grievances || []).length > 0
+
+  const incidentById = useMemo(() => {
+    const map = {};
+    (incidents || []).forEach((inc) => {
+      if (inc?.incident_id) {
+        map[inc.incident_id] = inc;
+      }
+    });
+    return map;
+  }, [incidents]);
+
+  const multiClusters = useMemo(
+    () =>
+      (incidents || []).filter(
+        (c) => (c.linked_grievances || []).length > 0 || (c.ticket_count || 0) > 1
+      ),
+    [incidents]
   );
 
-  const filtered = grievances.filter((g) => {
-    if (filterPolicy === "HUMAN_REVIEW")
-      return g.status === "HUMAN_REVIEW" || g.status === "DISPUTED_REOPENED";
-    if (filterPolicy === "SENSITIVE") return g.sensitive;
-    if (filterPolicy === "SLA_ALERT") return g.sla_breach_risk;
-    if (filterPolicy === "AUTO_RESOLVED") return g.status === "AUTO_RESOLVED";
-    return true;
-  });
+  const duplicateClusterCount = useMemo(
+    () =>
+      (incidents || []).filter(
+        (c) => (c.ticket_count || 0) > 1 || (c.linked_grievances || []).length > 1
+      ).length,
+    [incidents]
+  );
+
+  const pendingReviewCount = useMemo(() => {
+    if ((grievances || []).length > 0) {
+      return grievances.filter((g) =>
+        PENDING_STATUSES.has((g.status || "").toUpperCase())
+      ).length;
+    }
+    return kpis.human_review_queue ?? 0;
+  }, [grievances, kpis.human_review_queue]);
+
+  const slaRiskCount = useMemo(() => {
+    if ((grievances || []).length > 0) {
+      return grievances.filter((g) => Boolean(g.sla_breach_risk)).length;
+    }
+    return kpis.sla_alerts_count ?? 0;
+  }, [grievances, kpis.sla_alerts_count]);
+
+  const sensitiveCount = useMemo(() => {
+    if ((grievances || []).length > 0) {
+      return grievances.filter((g) => Boolean(g.sensitive)).length;
+    }
+    return kpis.sensitive_cases ?? 0;
+  }, [grievances, kpis.sensitive_cases]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return (grievances || []).filter((g) => {
+      const statusUpper = (g.status || "").toUpperCase();
+      if (filterPolicy === "PENDING" && !PENDING_STATUSES.has(statusUpper)) {
+        return false;
+      }
+      if (filterPolicy === "SLA_ALERT" && !g.sla_breach_risk) {
+        return false;
+      }
+      if (filterPolicy === "SENSITIVE" && !g.sensitive) {
+        return false;
+      }
+      if (filterPolicy === "CLUSTERS") {
+        const linkedCount =
+          (g.incident_id &&
+            (incidentById[g.incident_id]?.ticket_count ||
+              incidentById[g.incident_id]?.linked_grievances?.length ||
+              0)) ||
+          0;
+        if (!g.incident_id || linkedCount < 2) {
+          return false;
+        }
+      }
+      if (q) {
+        const haystack = [
+          g.grievance_id,
+          g.category,
+          g.subcategory,
+          g.category_id,
+          g.department_id,
+          g.department_name,
+          g.broad_location_locality,
+          g.broad_location_taluka,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [grievances, filterPolicy, searchQuery, incidentById]);
 
   const showBanner = (type, text) => {
     setActionBanner({ id: Date.now(), type, text });
@@ -88,9 +197,19 @@ export default function OfficerDashboard({
       onRefresh();
     } catch (err) {
       if (err.status === 403 || aiAutoClosed) {
+        setGuardrailAlert({
+          id: Date.now(),
+          grievanceId,
+          detail:
+            err.message ||
+            "Safety Guardrail: Sensitive grievances can NEVER be auto-closed.",
+          rule: "HARD_GUARDRAIL_NEVER_AUTO_CLOSE_SENSITIVE",
+        });
         showBanner(
           "blocked",
-          "Policy Guardrail Blocked (403): Sensitive case cannot be auto-closed"
+          `Policy Guardrail Blocked (403) on ${grievanceId}: ${
+            err.message || "Sensitive case cannot be auto-closed"
+          }`
         );
       } else {
         showBanner("blocked", `Action Failed: ${err.message}`);
@@ -160,53 +279,49 @@ export default function OfficerDashboard({
 
   const kpiCards = [
     {
-      label: "Active Review",
-      val: kpis.human_review_queue ?? 0,
+      label: "Pending Review",
+      val: pendingReviewCount,
+      sub: `${grievances.length} total live tickets`,
       icon: ClipboardList,
       iconClass: "bg-[#9ED3DC]/40 text-[#36415A]",
       valColor: "text-[#36415A]",
       topBar: "bg-[#36415A]",
     },
     {
-      label: "Auto Resolved",
-      val: kpis.auto_resolved_count ?? 0,
-      icon: CheckCircle2,
-      iconClass: "bg-emerald-50 text-[#2A835F]",
-      valColor: "text-[#2A835F]",
-      topBar: "bg-[#2A835F]",
-    },
-    {
-      label: "Sensitive",
-      val: kpis.sensitive_cases ?? 0,
-      icon: Lock,
-      iconClass: "bg-rose-50 text-[#BE123C]",
-      valColor: "text-[#BE123C]",
-      topBar: "bg-[#BE123C]",
-    },
-    {
-      label: "SLA Risk",
-      val: kpis.sla_alerts_count ?? 0,
+      label: "SLA At Risk / Breached",
+      val: slaRiskCount,
+      sub: "Priority escalation monitor",
       icon: AlertTriangle,
       iconClass: "bg-amber-50 text-[#B45309]",
       valColor: "text-[#B45309]",
       topBar: "bg-[#B45309]",
     },
     {
-      label: "Clusters",
-      val: kpis.incident_clusters_count ?? 0,
+      label: "Sensitive (Protected)",
+      val: sensitiveCount,
+      sub: "Auto-close blocked · PII masked",
+      icon: Lock,
+      iconClass: "bg-rose-50 text-[#BE123C]",
+      valColor: "text-[#BE123C]",
+      topBar: "bg-[#BE123C]",
+    },
+    {
+      label: "Duplicate Clusters",
+      val: duplicateClusterCount,
+      sub: `${kpis.incident_clusters_count ?? incidents.length} total cluster groups`,
       icon: GitMerge,
-      iconClass: "bg-[#9ED3DC]/40 text-[#36415A]",
-      valColor: "text-[#36415A]",
-      topBar: "bg-[#9ED3DC]",
+      iconClass: "bg-[#2A835F]/12 text-[#2A835F]",
+      valColor: "text-[#2A835F]",
+      topBar: "bg-[#2A835F]",
     },
   ];
 
   const filterOptions = [
-    ["ALL", "All Grievances"],
-    ["HUMAN_REVIEW", "Human Review / Disputed"],
-    ["SENSITIVE", "Sensitive / Identity Hidden"],
-    ["SLA_ALERT", "SLA Breach Risk"],
-    ["AUTO_RESOLVED", "Auto Resolved"],
+    ["ALL", "All"],
+    ["PENDING", "Pending"],
+    ["SLA_ALERT", "SLA Risk"],
+    ["SENSITIVE", "Sensitive"],
+    ["CLUSTERS", "Clusters"],
   ];
 
   return (
@@ -301,12 +416,12 @@ export default function OfficerDashboard({
         </div>
       ) : (
         <>
-          {/* KPI Bento Row */}
+          {/* 4-Card KPI Summary Strip */}
           <motion.div
             variants={STAGGER_CONTAINER}
             initial="hidden"
             animate="visible"
-            className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-5"
+            className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
             {kpiCards.map((tile) => {
               const Icon = tile.icon;
@@ -323,7 +438,7 @@ export default function OfficerDashboard({
                     className={`absolute inset-x-0 top-0 h-1 ${tile.topBar}`}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#36415A]/75">
+                    <span className="text-xs font-semibold text-[#36415A]/80">
                       {tile.label}
                     </span>
                     <span
@@ -337,10 +452,58 @@ export default function OfficerDashboard({
                   >
                     {tile.val}
                   </div>
+                  <div className="mt-1.5 text-[11px] font-medium text-[#36415A]/65">
+                    {tile.sub}
+                  </div>
                 </motion.div>
               );
             })}
           </motion.div>
+
+          {/* Persistent Inline Policy Guardrail Blocked (403) Banner */}
+          <AnimatePresence>
+            {guardrailAlert && (
+              <motion.div
+                key={guardrailAlert.id}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                role="alert"
+                className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-rose-400 bg-rose-50/95 p-4 text-xs text-[#BE123C] shadow-sm sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#BE123C] text-white">
+                    <ShieldAlert className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold">
+                        Policy Guardrail Blocked (403)
+                      </span>
+                      <span className="rounded border border-rose-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#BE123C]">
+                        {guardrailAlert.grievanceId}
+                      </span>
+                      <span className="rounded border border-rose-300 bg-rose-100/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#BE123C]">
+                        {guardrailAlert.rule}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-medium text-rose-950">
+                      {guardrailAlert.detail}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGuardrailAlert(null)}
+                  className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#BE123C] transition-colors duration-150 hover:bg-rose-100 sm:self-center"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Dismiss
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* SLA Breach Alerts & Incident Clusters */}
           {(slaAlerts.length > 0 || multiClusters.length > 0) && (
@@ -432,8 +595,8 @@ export default function OfficerDashboard({
             </div>
           )}
 
-          {/* Sliding Pill Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#36415A]/20 bg-white px-4 py-2.5 shadow-2xs">
+          {/* Search & Sliding Pill Filter Bar */}
+          <div className="flex flex-col gap-3 rounded-xl border border-[#36415A]/20 bg-white px-4 py-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-1.5">
               {filterOptions.map(([key, label]) => {
                 const active = filterPolicy === key;
@@ -458,15 +621,55 @@ export default function OfficerDashboard({
                 );
               })}
             </div>
-            <span className="ml-auto font-mono text-[11px] font-semibold text-[#36415A]/70 tabular-nums">
-              Showing {filtered.length} of {grievances.length}
-            </span>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative min-w-[240px] flex-1 sm:w-72 sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/55" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search GRV-2026-..., category, dept, locality..."
+                  className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] py-1.5 pl-8 pr-8 text-xs text-[#36415A] placeholder:text-[#36415A]/45 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear queue search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#36415A]/60 hover:bg-[#9ED3DC]/30 hover:text-[#36415A]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <span className="font-mono text-[11px] font-semibold text-[#36415A]/70 tabular-nums">
+                Showing {filtered.length} of {grievances.length}
+              </span>
+            </div>
           </div>
 
           {/* Grievance Review Cards */}
           {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#36415A]/30 bg-white p-12 text-center text-sm text-[#36415A]/75">
-              No grievances match this filter yet.
+            <div className="rounded-2xl border border-dashed border-[#36415A]/30 bg-white p-10 text-center">
+              <p className="text-sm font-semibold text-[#36415A]">
+                {grievances.length === 0
+                  ? "No grievances filed in the queue yet."
+                  : "No grievances match the current filter or search query."}
+              </p>
+              {(filterPolicy !== "ALL" || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterPolicy("ALL");
+                    setSearchQuery("");
+                  }}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#36415A]/25 bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A] hover:bg-[#9ED3DC]/30"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -479,6 +682,15 @@ export default function OfficerDashboard({
                 const confRatio = Math.max(0.02, Math.min(1, conf));
                 const isResolved =
                   g.status === "RESOLVED" || g.status === "AUTO_RESOLVED";
+                const linkedIncident = g.incident_id
+                  ? incidentById[g.incident_id]
+                  : null;
+                const duplicateCount =
+                  linkedIncident?.ticket_count ||
+                  linkedIncident?.linked_grievances?.length ||
+                  0;
+                const isGuardrailHighlighted =
+                  guardrailAlert?.grievanceId === g.grievance_id;
                 const railClass =
                   g.sensitive || g.status === "DISPUTED_REOPENED"
                     ? "bg-[#BE123C]"
@@ -491,7 +703,11 @@ export default function OfficerDashboard({
                 return (
                   <article
                     key={g.grievance_id}
-                    className={`relative overflow-hidden p-5 pl-6 ${cardClass}`}
+                    className={`relative overflow-hidden p-5 pl-6 ${cardClass} ${
+                      isGuardrailHighlighted
+                        ? "ring-2 ring-rose-400 ring-offset-2"
+                        : ""
+                    }`}
                   >
                     <div
                       aria-hidden="true"
@@ -506,8 +722,24 @@ export default function OfficerDashboard({
                           </span>
                           <StatusBadge status={g.status} />
                           <span className="rounded-md border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#36415A]">
-                            P {g.priority_score}
+                            Priority {g.priority_score}
                           </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                              g.sla_breach_risk
+                                ? "border-amber-300 bg-amber-50 text-[#B45309]"
+                                : "border-[#2A835F]/30 bg-[#2A835F]/10 text-[#2A835F]"
+                            }`}
+                          >
+                            <Clock className="h-3 w-3" />
+                            {formatSlaAge(g.submission_date)} · SLA {g.sla_days}d
+                          </span>
+                          {duplicateCount > 1 && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#78BAC6] bg-[#9ED3DC]/35 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#36415A]">
+                              <GitMerge className="h-3 w-3 text-[#2A835F]" />
+                              {duplicateCount} in cluster
+                            </span>
+                          )}
                           {g.sensitive && (
                             <StatusBadge status="SENSITIVE" icon={ShieldAlert} />
                           )}
@@ -520,16 +752,8 @@ export default function OfficerDashboard({
                           <span className="font-semibold text-[#36415A]">
                             {g.category} — {g.subcategory}
                           </span>{" "}
-                          · {g.broad_location_locality}, {g.broad_location_taluka} ·{" "}
-                          <span
-                            className={
-                              g.sla_breach_risk
-                                ? "font-semibold text-[#B45309]"
-                                : "font-semibold text-[#2A835F]"
-                            }
-                          >
-                            {g.sla_breach_risk ? "SLA Risk" : "On Track"} ({g.sla_days}d)
-                          </span>
+                          · {g.department_name || g.department_id} ·{" "}
+                          {g.broad_location_locality}, {g.broad_location_taluka}
                         </div>
                       </div>
 
@@ -537,7 +761,7 @@ export default function OfficerDashboard({
                         whileTap={{ scale: 0.985 }}
                         type="button"
                         onClick={() => onOpenTrace(g.grievance_id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#36415A]/20 bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/30"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#36415A]/25 bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/30"
                       >
                         <Activity className="h-3.5 w-3.5 text-[#2A835F]" />
                         Inspect Trace
