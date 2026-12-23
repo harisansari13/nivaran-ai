@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Copy,
   FileSearch,
   Lock,
   Mic,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { api } from "../api";
 import {
@@ -49,7 +51,67 @@ const TALUKAS = [
 ];
 
 const civicInputClass =
-  "w-full rounded-lg border border-[#36415A]/[0.16] bg-[#F7FAFB] px-3 py-2 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/75";
+  "w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-3 py-2 text-xs text-[#36415A] placeholder:text-[#36415A]/45 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70";
+
+const RECENT_TICKETS_STORAGE_KEY = "nivaran_recent_tickets_v1";
+
+function loadRecentTickets() {
+  try {
+    const raw = localStorage.getItem(RECENT_TICKETS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((t) => t && typeof t.grievance_id === "string" && t.grievance_id.trim())
+      .slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentTickets(items) {
+  try {
+    localStorage.setItem(RECENT_TICKETS_STORAGE_KEY, JSON.stringify(items.slice(0, 3)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function getAsyncLifecyclePill(lifecycleState) {
+  const lc = (lifecycleState || "QUEUED").toUpperCase();
+  if (lc === "QUEUED" || lc === "RECEIVED") {
+    return {
+      label: "Queued",
+      isProcessing: true,
+      style: "border-[#78BAC6] bg-[#9ED3DC]/40 text-[#36415A]",
+    };
+  }
+  if (lc === "PROCESSING" || lc === "FAILED_RETRYING") {
+    return {
+      label: "Analyzing",
+      isProcessing: true,
+      style: "border-[#78BAC6] bg-[#9ED3DC]/40 text-[#36415A]",
+    };
+  }
+  if (lc === "AUTO_RESOLVED") {
+    return {
+      label: "Auto Resolved",
+      isProcessing: false,
+      style: "border-[#2A835F]/40 bg-[#2A835F]/10 text-[#2A835F]",
+    };
+  }
+  if (lc === "DEAD_LETTER") {
+    return {
+      label: "Manual Escalation",
+      isProcessing: false,
+      style: "border-rose-300 bg-rose-50 text-[#BE123C]",
+    };
+  }
+  return {
+    label: "Assigned / Under Review",
+    isProcessing: false,
+    style: "border-[#2A835F]/40 bg-[#2A835F]/10 text-[#2A835F]",
+  };
+}
 
 const TIME_WARP_CHIPS = [
   { label: "Live 0h", hours: 0 },
@@ -141,8 +203,85 @@ export default function CitizenPortal({
   const [trackedGrievance, setTrackedGrievance] = useState(null);
   const [disputeReason, setDisputeReason] = useState("");
   const [trackMsg, setTrackMsg] = useState("");
+  const [recentTickets, setRecentTickets] = useState(() => loadRecentTickets());
+  const [copiedId, setCopiedId] = useState("");
+  const copyTimerRef = useRef(null);
+  const trackSectionRef = useRef(null);
   const [activeDemoPreset, setActiveDemoPreset] = useState(null);
   const [presetBaseText, setPresetBaseText] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const recordRecentTicket = (grievanceId, categoryLabel, statusLabel) => {
+    if (!grievanceId) return;
+    setRecentTickets((prev) => {
+      const nextEntry = {
+        grievance_id: grievanceId,
+        category: categoryLabel || "Civic Grievance",
+        status: statusLabel || "QUEUED",
+        saved_at: new Date().toISOString(),
+      };
+      const updated = [
+        nextEntry,
+        ...prev.filter((item) => item.grievance_id !== grievanceId),
+      ].slice(0, 3);
+      saveRecentTickets(updated);
+      return updated;
+    });
+  };
+
+  const syncRecentTicketStatus = (grievanceId, categoryLabel, statusLabel) => {
+    if (!grievanceId) return;
+    setRecentTickets((prev) => {
+      const exists = prev.some((item) => item.grievance_id === grievanceId);
+      if (!exists) return prev;
+      const updated = prev.map((item) =>
+        item.grievance_id === grievanceId
+          ? {
+              ...item,
+              category: categoryLabel || item.category,
+              status: statusLabel || item.status,
+            }
+          : item
+      );
+      saveRecentTickets(updated);
+      return updated;
+    });
+  };
+
+  const handleCopyTicketId = async (ticketId) => {
+    if (!ticketId) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(ticketId);
+      } else {
+        const tmp = document.createElement("textarea");
+        tmp.value = ticketId;
+        tmp.setAttribute("readonly", "");
+        tmp.style.position = "absolute";
+        tmp.style.left = "-9999px";
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
+    } catch {
+      // Ignore clipboard failures and still show confirmation if copied or fallback
+    }
+    setCopiedId(ticketId);
+    if (copyTimerRef.current) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedId("");
+    }, 1800);
+  };
 
   const speechSupported =
     typeof window !== "undefined" &&
@@ -175,6 +314,17 @@ export default function CitizenPortal({
 
         if (statusData.grievance) {
           setTrackedGrievance(statusData.grievance);
+          syncRecentTicketStatus(
+            statusData.grievance.grievance_id || statusData.ticket_id,
+            statusData.grievance.category,
+            statusData.grievance.status || statusData.lifecycle_state
+          );
+        } else if (statusData.ticket_id && statusData.lifecycle_state) {
+          syncRecentTicketStatus(
+            statusData.ticket_id,
+            undefined,
+            statusData.lifecycle_state
+          );
         }
 
         if (statusData.is_terminal) {
@@ -386,6 +536,14 @@ export default function CitizenPortal({
       setDraftIdempotencyKey("");
       setTrackId(ticketId);
       setTrackedGrievance(initialGrievance);
+      const selectedCategoryObj = categories.find(
+        (c) => c.category_id === confirmedCatId
+      );
+      recordRecentTicket(
+        ticketId,
+        selectedCategoryObj?.category || initialGrievance.category || "Civic Grievance",
+        initialGrievance.status || data.status || "QUEUED"
+      );
 
       if (data.poll_url && ticketId) {
         setPollingTicketId(ticketId);
@@ -435,17 +593,35 @@ export default function CitizenPortal({
     }
   };
 
-  const handleTrackLookup = async (e) => {
-    e.preventDefault();
-    if (!trackId.trim()) return;
+  const lookupTicketById = async (targetId) => {
+    const cleanId = (targetId || "").trim();
+    if (!cleanId) return;
+    setTrackId(cleanId);
     setTrackMsg("");
     try {
-      const data = await api.getGrievance(trackId.trim());
+      const data = await api.getGrievance(cleanId);
       setTrackedGrievance(data.grievance);
+      if (data.grievance) {
+        syncRecentTicketStatus(
+          data.grievance.grievance_id,
+          data.grievance.category,
+          data.grievance.status
+        );
+      }
     } catch (err) {
       setTrackedGrievance(null);
       setTrackMsg(err.message);
     }
+  };
+
+  const handleTrackLookup = async (e) => {
+    e.preventDefault();
+    await lookupTicketById(trackId);
+  };
+
+  const handleTrackFromRecent = async (ticketId) => {
+    await lookupTicketById(ticketId);
+    trackSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   const handleRaiseDispute = async () => {
@@ -894,7 +1070,7 @@ export default function CitizenPortal({
 
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
                         Summary (Editable)
                       </label>
                       <textarea
@@ -906,7 +1082,7 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
                         Category
                       </label>
                       <select
@@ -924,7 +1100,7 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
                         Urgency
                       </label>
                       <select
@@ -940,7 +1116,7 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
                         Taluka (Nanded District)
                       </label>
                       <select
@@ -957,7 +1133,7 @@ export default function CitizenPortal({
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-[11px] font-semibold text-slate-700">
+                      <label className="mb-1.5 block text-[11px] font-semibold text-[#36415A]">
                         Locality / Ward
                       </label>
                       <input
@@ -1018,42 +1194,42 @@ export default function CitizenPortal({
                 className="rounded-2xl border border-[#2A835F]/40 bg-white p-6 shadow-[0_2px_12px_rgba(42,131,95,0.10)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/[0.12] pb-3.5">
-                  <div className="flex flex-wrap items-center gap-2.5 text-[#2A835F]">
+                  <div className="flex flex-wrap items-center gap-2 text-[#2A835F]">
                     <CheckCircle2 className="h-5 w-5" />
                     <span className="font-mono text-sm font-bold tabular-nums">
                       {submittedResult.grievance.grievance_id}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyTicketId(submittedResult.grievance.grievance_id)
+                      }
+                      className="inline-flex items-center gap-1 rounded-md border border-[#36415A]/20 bg-[#F7FAFB] px-2 py-0.5 text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/25"
+                    >
+                      {copiedId === submittedResult.grievance.grievance_id ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#2A835F]" />
+                          <span className="text-[#2A835F]">Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy ID</span>
+                        </>
+                      )}
+                    </button>
                     {(() => {
-                      const lc = (
-                        submittedResult.lifecycle_state ||
-                        submittedResult.grievance?.status ||
-                        "QUEUED"
-                      ).toUpperCase();
-                      const pillLabel =
-                        lc === "QUEUED" || lc === "RECEIVED"
-                          ? "Queued"
-                          : lc === "PROCESSING" || lc === "FAILED_RETRYING"
-                          ? "Analyzing"
-                          : lc === "AUTO_RESOLVED"
-                          ? "Auto Resolved"
-                          : lc === "DEAD_LETTER"
-                          ? "Manual Escalation"
-                          : "Assigned / Under Review";
-                      const isSettled = Boolean(submittedResult.is_terminal);
-                      const pillStyle =
-                        lc === "DEAD_LETTER"
-                          ? "border-rose-300 bg-rose-50 text-[#BE123C]"
-                          : isSettled
-                          ? "border-[#2A835F]/40 bg-emerald-50 text-[#2A835F]"
-                          : "border-[#78BAC6] bg-[#9ED3DC]/40 text-[#36415A]";
+                      const pill = getAsyncLifecyclePill(
+                        submittedResult.lifecycle_state || submittedResult.grievance?.status
+                      );
                       return (
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pillStyle}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pill.style}`}
                         >
-                          {!isSettled && (
+                          {pill.isProcessing && (
                             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#36415A]" />
                           )}
-                          {pillLabel}
+                          {pill.label}
                         </span>
                       );
                     })()}
@@ -1152,11 +1328,90 @@ export default function CitizenPortal({
               </motion.section>
             )}
           </AnimatePresence>
+
+          {/* Compact Recent Filed Tickets + Civic Assurance Card (Balances Left & Right Columns) */}
+          <section className="rounded-2xl border border-[#36415A]/20 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_24px_-14px_rgba(54,65,90,0.14)]">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-display text-sm font-semibold tracking-normal text-[#36415A]">
+                Recent Filed Tickets
+              </h4>
+              <span className="text-[11px] font-medium text-[#36415A]/65">
+                This browser
+              </span>
+            </div>
+
+            {recentTickets.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                {recentTickets.map((item) => (
+                  <div
+                    key={item.grievance_id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#36415A]/15 bg-[#FCFEFE] px-3 py-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="font-mono font-bold tabular-nums text-[#36415A]">
+                        {item.grievance_id}
+                      </span>
+                      <span className="truncate text-[11px] font-medium text-[#36415A]/75">
+                        {item.category}
+                      </span>
+                      <StatusBadge status={item.status} />
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyTicketId(item.grievance_id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#36415A]/20 bg-white px-2 py-1 text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/25"
+                      >
+                        {copiedId === item.grievance_id ? (
+                          <>
+                            <Check className="h-3 w-3 text-[#2A835F]" />
+                            <span className="text-[#2A835F]">Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleTrackFromRecent(item.grievance_id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#36415A] bg-[#36415A] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors duration-150 hover:bg-[#2A3348]"
+                      >
+                        <span>Track Now</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2.5 text-xs text-[#36415A]/70">
+                Your recently filed ticket IDs will appear here for quick tracking.
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#36415A]/10 pt-3.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED3DC] bg-[#9ED3DC]/30 px-3 py-1 text-[11px] font-semibold text-[#36415A]">
+                <CheckCircle2 className="h-3 w-3 text-[#2A835F]" />
+                MR / HI / EN Support
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED3DC] bg-[#9ED3DC]/30 px-3 py-1 text-[11px] font-semibold text-[#36415A]">
+                <ShieldCheck className="h-3 w-3 text-[#2A835F]" />
+                DPDP Privacy Masking
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED3DC] bg-[#9ED3DC]/30 px-3 py-1 text-[11px] font-semibold text-[#36415A]">
+                <Clock className="h-3 w-3 text-[#36415A]" />
+                Nanded District SLA
+              </span>
+            </div>
+          </section>
         </div>
 
         {/* Right Sticky Column: Track Grievance + Friendly 4-Step How It Works */}
         <div className="flex flex-col gap-6 lg:sticky lg:top-24 lg:col-span-5">
-          <section className={cardClass}>
+          <section ref={trackSectionRef} className={cardClass}>
             <div className="flex items-center gap-2.5 border-b border-[#36415A]/[0.12] pb-4">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#9ED3DC]/45 text-[#36415A]">
                 <FileSearch className="h-4 w-4" />
@@ -1176,8 +1431,14 @@ export default function CitizenPortal({
                 type="text"
                 value={trackId}
                 onChange={(e) => setTrackId(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    lookupTicketById(trackId);
+                  }
+                }}
                 placeholder="GRV-2026-XXXXXX"
-                className="flex-1 rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-3.5 py-2.5 font-mono text-xs tabular-nums text-[#36415A] placeholder:text-[#36415A]/50 hover:border-[#36415A]/70 focus:border-[#36415A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                className="flex-1 rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-3.5 py-2.5 font-mono text-xs tabular-nums text-[#36415A] placeholder:text-[#36415A]/50 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
               />
               <DisplacementButton type="submit" variant="primary" className="px-4">
                 Track
@@ -1195,14 +1456,54 @@ export default function CitizenPortal({
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-                className="mt-4 space-y-3 rounded-xl border border-[#36415A]/[0.14] bg-[#F7FAFB] p-4 text-xs"
+                className="mt-4 space-y-3 rounded-xl border border-[#36415A]/20 bg-[#F7FAFB] p-4 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#36415A]/[0.12] pb-2.5">
-                  <span className="font-mono text-sm font-bold tabular-nums text-[#36415A]">
-                    {trackedGrievance.grievance_id}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-bold tabular-nums text-[#36415A]">
+                      {trackedGrievance.grievance_id}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyTicketId(trackedGrievance.grievance_id)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#36415A]/20 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/25"
+                    >
+                      {copiedId === trackedGrievance.grievance_id ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#2A835F]" />
+                          <span className="text-[#2A835F]">Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy ID</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <StatusBadge status={trackedGrievance.status} />
                 </div>
+
+                {["RECEIVED", "QUEUED", "PROCESSING", "FAILED_RETRYING"].includes(
+                  trackedStatusUpper
+                ) && (() => {
+                  const livePill = getAsyncLifecyclePill(trackedStatusUpper);
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#78BAC6] bg-[#9ED3DC]/30 px-3 py-2 text-[11px] text-[#36415A]">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold ${livePill.style}`}
+                      >
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#36415A]" />
+                        {livePill.label}
+                      </span>
+                      <span className="font-medium text-[#36415A]/80">
+                        {pollingTicketId === trackedGrievance.grievance_id
+                          ? "Live 2s polling active…"
+                          : "Background triage in progress"}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 <div className="space-y-1.5 text-[#36415A]/80">
                   <div>
@@ -1257,7 +1558,7 @@ export default function CitizenPortal({
                       value={disputeReason}
                       onChange={(e) => setDisputeReason(e.target.value)}
                       placeholder="Explain why you want to reopen..."
-                      className="flex-1 rounded-lg border border-[#36415A]/[0.16] bg-white px-2.5 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#BE123C] focus:outline-none"
+                      className="flex-1 rounded-lg border-[1.5px] border-[#36415A]/45 bg-white px-2.5 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#BE123C] focus:outline-none focus:ring-2 focus:ring-rose-200"
                     />
                     <DisplacementButton
                       type="button"

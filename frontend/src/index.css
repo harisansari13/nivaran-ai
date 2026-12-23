@@ -11,6 +11,7 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
+    overflow-x: clip;
     background-color: #faf3e3;
     color: #36415a;
     font-family: "Inter", system-ui, sans-serif;
@@ -46,14 +47,14 @@
 .leaflet-container {
   font-family: "Inter", system-ui, sans-serif;
   z-index: 1;
-  background-color: #f4f8fa;
+  background-color: #f7fafb;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background-color: #ffffff !important;
   color: #36415a !important;
-  border: 1px solid rgba(54, 65, 90, 0.14);
+  border: 1px solid rgba(54, 65, 90, 0.2);
   box-shadow: 0 8px 24px -10px rgba(54, 65, 90, 0.16) !important;
 }
 

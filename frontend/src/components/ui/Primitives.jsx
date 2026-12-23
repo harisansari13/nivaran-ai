@@ -11,7 +11,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
   return (
     <nav
       aria-label="Primary Workspace Navigation"
-      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#36415A]/[0.14] bg-[#F7FAFB] p-1"
+      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#36415A]/20 bg-[#F7FAFB] p-1"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -45,17 +45,26 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
               <Icon className={`h-3.5 w-3.5 ${iconClass}`} />
             )}
             <span>{tab.label}</span>
-            {tab.badge !== undefined && tab.badge !== null && (
+            {tab.badge !== undefined && tab.badge !== null ? (
               <span
+                title={tab.badgeTitle || "Pending items"}
                 className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                   isActive
                     ? "border-white/25 bg-white/20 text-white"
-                    : "border-[#36415A]/[0.14] bg-white text-[#36415A]"
+                    : "border-[#36415A]/20 bg-white text-[#36415A]"
                 }`}
               >
                 {tab.badge}
               </span>
-            )}
+            ) : tab.badgeDot ? (
+              <span
+                title={tab.badgeTitle || "Sign in to view pending reviews"}
+                aria-label={tab.badgeTitle || "Officer sign-in required"}
+                className={`h-2 w-2 rounded-full ${
+                  isActive ? "bg-[#9ED3DC]" : "bg-[#9ED3DC] ring-1 ring-[#36415A]/30"
+                }`}
+              />
+            ) : null}
           </button>
         );
       })}
@@ -98,21 +107,27 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
           />
         </span>
         <span className="inline-flex items-center gap-1 tracking-normal">
-          <span>Live · Review:</span>
-          <span className="relative inline-flex h-4 min-w-[1ch] items-center justify-center overflow-hidden">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.strong
-                key={activeReviewCount}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-                className="font-mono font-bold tabular-nums"
-              >
-                {activeReviewCount}
-              </motion.strong>
-            </AnimatePresence>
-          </span>
+          {activeReviewCount !== null && activeReviewCount !== undefined ? (
+            <>
+              <span>Live · Review:</span>
+              <span className="relative inline-flex h-4 min-w-[1ch] items-center justify-center overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.strong
+                    key={activeReviewCount}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: EASE_SMOOTH }}
+                    className="font-mono font-bold tabular-nums"
+                  >
+                    {activeReviewCount}
+                  </motion.strong>
+                </AnimatePresence>
+              </span>
+            </>
+          ) : (
+            <span>Live · Protected</span>
+          )}
         </span>
       </button>
 
@@ -123,7 +138,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
-            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#36415A]/[0.14] bg-white px-3 py-1.5 text-[11px] font-medium text-[#36415A] shadow-md"
+            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#36415A]/20 bg-white px-3 py-1.5 text-[11px] font-medium text-[#36415A] shadow-md"
           >
             {modelLabel} · {dbLabel}
             {health?.langfuse_enabled ? " · Langfuse" : ""}
@@ -215,15 +230,18 @@ export function KineticLoader({ label = "Processing" }) {
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
   const styles = {
-    AUTO_RESOLVED: "bg-emerald-50 text-[#2A835F] border-emerald-300",
-    RESOLVED: "bg-emerald-50 text-[#2A835F] border-emerald-300",
-    DISPATCHED: "bg-emerald-50 text-[#2A835F] border-emerald-300",
+    AUTO_RESOLVED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
+    RESOLVED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
+    DISPATCHED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
     HUMAN_REVIEW: "bg-amber-50 text-[#B45309] border-amber-300",
     DISPUTED_REOPENED: "bg-rose-50 text-[#BE123C] border-rose-300",
     SENSITIVE: "bg-rose-50 text-[#BE123C] border-rose-300",
     "IDENTITY HIDDEN": "bg-rose-50 text-[#BE123C] border-rose-300",
     IN_PROGRESS: "bg-[#9ED3DC]/35 text-[#36415A] border-[#78BAC6]",
-    OPEN: "bg-slate-100 text-[#36415A] border-[#36415A]/20",
+    QUEUED: "bg-[#9ED3DC]/35 text-[#36415A] border-[#78BAC6]",
+    RECEIVED: "bg-[#9ED3DC]/35 text-[#36415A] border-[#78BAC6]",
+    PROCESSING: "bg-[#9ED3DC]/35 text-[#36415A] border-[#78BAC6]",
+    OPEN: "bg-[#36415A]/8 text-[#36415A] border-[#36415A]/20",
   };
   const dotColors = {
     AUTO_RESOLVED: "bg-[#2A835F]",
@@ -234,19 +252,22 @@ export function StatusBadge({ status, icon: Icon }) {
     SENSITIVE: "bg-[#BE123C]",
     "IDENTITY HIDDEN": "bg-[#BE123C]",
     IN_PROGRESS: "bg-[#36415A]",
+    QUEUED: "bg-[#36415A]",
+    RECEIVED: "bg-[#36415A]",
+    PROCESSING: "bg-[#36415A]",
     OPEN: "bg-[#36415A]/60",
   };
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide tabular-nums ${
-        styles[s] || "border-slate-300 bg-slate-100 text-slate-700"
+        styles[s] || "border-[#36415A]/20 bg-[#F7FAFB] text-[#36415A]"
       }`}
     >
       {Icon ? (
         <Icon className="h-3 w-3 shrink-0" />
       ) : (
-        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-slate-600"}`} />
+        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-[#36415A]/60"}`} />
       )}
       {status}
     </span>
@@ -268,7 +289,7 @@ export function PageHeaderBanner({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-      className="relative overflow-hidden rounded-2xl border border-[#36415A]/[0.14] bg-gradient-to-r from-white via-[#F9FCFD] to-[#9ED3DC]/25 px-6 py-5 shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]"
+      className="relative overflow-hidden rounded-2xl border border-[#36415A]/20 bg-gradient-to-r from-white via-[#F9FCFD] to-[#9ED3DC]/30 px-6 py-5 shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]"
     >
       <div
         aria-hidden="true"

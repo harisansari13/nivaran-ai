@@ -16,11 +16,11 @@ function CollapsiblePayload({ title, data }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-lg border border-[#DCE2E8] bg-[#F8FAFC]">
+    <div className="rounded-lg border border-[#36415A]/20 bg-[#F7FAFB]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-slate-700 transition-colors duration-150 hover:text-slate-950"
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:bg-[#9ED3DC]/20"
       >
         <span>{title}</span>
         {open ? (
@@ -36,9 +36,9 @@ function CollapsiblePayload({ title, data }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
-            className="border-t border-[#DCE2E8]"
+            className="border-t border-[#36415A]/15"
           >
-            <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-slate-800">
+            <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-[#36415A]">
               {JSON.stringify(data, null, 2)}
             </pre>
           </motion.div>
@@ -62,7 +62,7 @@ export default function TraceModal({ trace, onClose }) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18, ease: EASE_SMOOTH }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#36415A]/45 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="trace-dialog"
@@ -71,9 +71,9 @@ export default function TraceModal({ trace, onClose }) {
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={SPRING_SNAPPY}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#36415A]/[0.14] bg-white shadow-2xl"
+            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#36415A]/20 bg-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/[0.14] bg-[#36415A] px-6 py-4 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/20 bg-[#36415A] px-6 py-4 text-white">
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#9ED3DC]">
                   <Activity className="h-3.5 w-3.5" />
@@ -106,11 +106,11 @@ export default function TraceModal({ trace, onClose }) {
               </div>
             </div>
 
-            <div className="max-h-[72vh] overflow-y-auto bg-white p-6">
+            <div className="max-h-[72vh] overflow-y-auto bg-[#FCFEFE] p-6">
               <div className="relative space-y-4 pl-8">
                 <div
                   aria-hidden="true"
-                  className="absolute bottom-5 left-3 top-5 w-0.5 bg-[#DCE2E8]"
+                  className="absolute bottom-5 left-3 top-5 w-0.5 bg-[#36415A]/20"
                 />
 
                 {(trace.spans || []).map((span, idx) => {
@@ -129,7 +129,7 @@ export default function TraceModal({ trace, onClose }) {
                         duration: 0.22,
                         ease: EASE_SMOOTH,
                       }}
-                      className="relative rounded-xl border border-[#DCE2E8] bg-white p-4 shadow-2xs"
+                      className="relative rounded-xl border border-[#36415A]/20 bg-white p-4 shadow-2xs"
                     >
                       <span
                         className={`absolute -left-8 top-4 flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-bold tabular-nums ${
@@ -143,10 +143,10 @@ export default function TraceModal({ trace, onClose }) {
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-slate-900">
+                          <span className="font-mono text-sm font-bold text-[#36415A]">
                             {span.agent}
                           </span>
-                          <span className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                          <span className="rounded border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[11px] font-medium text-[#36415A]">
                             {span.tool_action}
                           </span>
                         </div>
@@ -156,7 +156,7 @@ export default function TraceModal({ trace, onClose }) {
                             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                               isAlert
                                 ? "border-amber-300 bg-amber-50 text-[#B45309]"
-                                : "border-emerald-300 bg-emerald-50 text-[#15803D]"
+                                : "border-[#2A835F]/35 bg-[#2A835F]/10 text-[#2A835F]"
                             }`}
                           >
                             {isAlert ? (
@@ -168,20 +168,20 @@ export default function TraceModal({ trace, onClose }) {
                           </span>
 
                           {span.confidence !== null && span.confidence !== undefined && (
-                            <span className="rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-800">
+                            <span className="rounded border border-[#36415A]/20 bg-[#F7FAFB] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#36415A]">
                               conf {Number(span.confidence).toFixed(2)}
                             </span>
                           )}
 
-                          <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-slate-600">
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[#36415A]/70">
                             <Clock className="h-3 w-3" /> {span.duration_ms}ms
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-2 text-[11px] text-slate-600">
+                      <div className="mt-2 text-[11px] text-[#36415A]/75">
                         Policy:{" "}
-                        <span className="font-mono font-semibold text-slate-900">
+                        <span className="font-mono font-semibold text-[#36415A]">
                           {span.policy_rule}
                         </span>
                       </div>

@@ -137,7 +137,7 @@ export default function App() {
     ? grievances.filter(
         (g) => !["RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes((g.status || "").toUpperCase())
       ).length
-    : analytics?.kpis?.human_review_queue ?? 0;
+    : null;
 
   const navTabs = [
     {
@@ -152,6 +152,10 @@ export default function App() {
       id: "officer",
       label: "Officer Panel",
       badge: activeOfficerQueueCount,
+      badgeDot: !authUser,
+      badgeTitle: authUser
+        ? "Pending officer reviews"
+        : "Pending officer reviews (sign in required)",
       icon: LayoutDashboard,
     },
     { id: "operations", label: "Map & Logs", icon: Map },
@@ -245,17 +249,23 @@ export default function App() {
                           )}
                           {tab.label}
                         </span>
-                        {tab.badge !== undefined && tab.badge !== null && (
+                        {tab.badge !== undefined && tab.badge !== null ? (
                           <span
+                            title={tab.badgeTitle || "Pending items"}
                             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                               isActive
                                 ? "border-white/25 bg-white/20 text-white"
-                                : "border-[#36415A]/[0.14] bg-white text-[#36415A]"
+                                : "border-[#36415A]/20 bg-white text-[#36415A]"
                             }`}
                           >
                             {tab.badge}
                           </span>
-                        )}
+                        ) : tab.badgeDot ? (
+                          <span
+                            title={tab.badgeTitle || "Pending officer reviews"}
+                            className="h-2 w-2 rounded-full bg-[#9ED3DC] ring-1 ring-[#36415A]/30"
+                          />
+                        ) : null}
                       </button>
                     );
                   })}
@@ -344,7 +354,7 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-[#36415A]/[0.14] bg-white/92 backdrop-blur-md">
+        <footer className="w-full border-t border-[#36415A]/15 bg-white">
           <div className="flex w-full items-center justify-between px-6 py-4 text-xs font-medium text-[#36415A]/80 lg:px-10">
             <div className="flex items-center gap-2">
               <img
