@@ -626,8 +626,9 @@ export default function VelourBolster({
       };
     };
 
-    const stepCloth = (tSec: number, dt: number) => {
+    const stepCloth = (tSec: number, dtRaw: number) => {
       if (!running || stateRef.current.lost || !clothTexture) return;
+      const dt = Math.min(0.025, Math.max(0.008, dtRaw));
       const st = stateRef.current;
       const halfX = st.btnW / Math.max(st.btnH, 1);
       const ptrX = st.ptrCurrX * halfX;
@@ -681,8 +682,8 @@ export default function VelourBolster({
           const targetDz =
             pin *
             (REST_PUFF * 0.26 +
-              SWELL_Z * 0.48 * st.hoverCurr * (1.0 - 0.32 * radialFalloff) -
-              PRESS_Z * (0.34 * st.hoverCurr + 0.72 * st.pressCurr) * radialFalloff);
+              SWELL_Z * 0.52 * st.hoverCurr * (1.0 - 0.20 * radialFalloff) -
+              PRESS_Z * (0.22 * st.hoverCurr + 0.85 * st.pressCurr) * radialFalloff);
 
           const left = i > 0 ? dxArr[idx - 1] : 0;
           const right = i < cols - 1 ? dxArr[idx + 1] : 0;
