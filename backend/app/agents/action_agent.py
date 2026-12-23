@@ -124,16 +124,21 @@ def action_node(
         "submission_date": sub_val,
     }
 
-    created_grievance = store.insert_grievance(grievance_record)
+    already_persisted = bool(state.get("already_persisted"))
+    if not already_persisted:
+        # Ensure parent grievance row exists for work_orders FK, keeping status non-terminal until traces/logs finish
+        pre_record = dict(grievance_record)
+        pre_record["status"] = "PROCESSING"
+        store.upsert_grievance(pre_record)
 
     # Dispatch primary mock work-order
     primary_action = "AUTO_DISPATCH" if state["status"] == "AUTO_RESOLVED" else "HUMAN_REVIEW_DISPATCH"
-    primary_wo = dispatch_work_order(store, created_grievance, dept, action_type=primary_action)
+    primary_wo = dispatch_work_order(store, grievance_record, dept, action_type=primary_action)
     created_work_orders = [primary_wo]
 
     # Plus an ESCALATION work-order when sla_breach_risk == True
     if state["sla_breach_risk"]:
-        esc_wo = dispatch_work_order(store, created_grievance, dept, action_type="ESCALATION")
+        esc_wo = dispatch_work_order(store, grievance_record, dept, action_type="ESCALATION")
         created_work_orders.append(esc_wo)
 
     # Audit log entry under AI_SYSTEM
@@ -183,6 +188,9 @@ def action_node(
         langfuse_trace_url=langfuse_trace_url,
         spans=spans,
     )
+
+    # Flip grievance to terminal status only AFTER work-orders, audit logs, and traces are persisted
+    created_grievance = store.upsert_grievance(grievance_record)
 
     return {
         **state,

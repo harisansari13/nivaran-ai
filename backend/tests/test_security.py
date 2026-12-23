@@ -1,6 +1,7 @@
 """Day 1 security hardening tests: health probes, JWT RBAC, guardrails, CORS, headers, rate limits, sanitization."""
 
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -162,8 +163,16 @@ def test_login_rbac_and_sensitive_403_guardrail(monkeypatch):
                 "confirmed_locality": "Vazirabad",
             },
         )
-        assert sens_resp.status_code == 200
-        gid = sens_resp.json()["grievance"]["grievance_id"]
+        assert sens_resp.status_code == 202
+        gid = sens_resp.json()["ticket_id"]
+
+        # Wait for async worker to finish triage
+        deadline = time.monotonic() + 25.0
+        while time.monotonic() < deadline:
+            st = client.get(f"/api/grievances/{gid}/status")
+            if st.status_code == 200 and st.json().get("is_terminal"):
+                break
+            time.sleep(0.1)
 
         # Public citizen tracking masks PII & locality
         tracked = client.get(f"/api/grievances/{gid}")

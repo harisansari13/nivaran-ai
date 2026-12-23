@@ -110,10 +110,11 @@ def deterministic_embed_text(text: str) -> List[float]:
 
 
 def embed_text(text: str) -> List[float]:
-    """Embed text using Gemini Embeddings (768-dim) or deterministic fallback."""
+    """Embed text using Gemini Embeddings (768-dim) or deterministic fallback (also used in benchmark mock mode)."""
     global _RESOLVED_EMBED_MODEL
-    dim = settings.embedding_dim
-    client = get_genai_client()
+    live_settings = get_settings()
+    dim = live_settings.embedding_dim
+    client = None if live_settings.is_benchmark_mock else get_genai_client()
     if client is not None and text.strip():
         from google.genai import types
 
@@ -173,7 +174,8 @@ class TraceRecorder:
         else:
             self.langfuse_trace_url = f"{host}/traces/{self.trace_id}"
 
-        if settings.langfuse_enabled:
+        live_settings = get_settings()
+        if live_settings.langfuse_enabled and not live_settings.is_benchmark_mock:
             try:
                 from langfuse import Langfuse
 
@@ -195,7 +197,8 @@ class TraceRecorder:
 
     def get_langchain_callbacks(self) -> List[Any]:
         """Return Langfuse LangChain CallbackHandler when Langfuse is active."""
-        if not settings.langfuse_enabled:
+        live_settings = get_settings()
+        if not live_settings.langfuse_enabled or live_settings.is_benchmark_mock:
             return []
         try:
             from langfuse.langchain import CallbackHandler

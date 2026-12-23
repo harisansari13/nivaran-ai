@@ -69,6 +69,7 @@ class GrievanceGraphState(TypedDict, total=False):
     sla_alert_reason: str
 
     # Node 5: action_node
+    already_persisted: bool
     grievance: Dict[str, Any]
     work_orders: List[Dict[str, Any]]
     work_order_id: Optional[str]
@@ -109,6 +110,7 @@ def run_grievance_pipeline(payload: Dict[str, Any], store: DataStore) -> Grievan
         "confirmed_urgency": payload.get("confirmed_urgency"),
         "confirmed_summary": payload.get("confirmed_summary"),
         "submission_date": payload.get("submission_date") or datetime.now(timezone.utc),
+        "already_persisted": bool(payload.get("already_persisted", False)),
     }
 
     callbacks = tracer.get_langchain_callbacks()

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -106,12 +106,70 @@ export default function CitizenPortal({
   const [confirmedSummary, setConfirmedSummary] = useState("");
 
   const [submittedResult, setSubmittedResult] = useState(null);
+  const [draftIdempotencyKey, setDraftIdempotencyKey] = useState("");
+  const [pollingTicketId, setPollingTicketId] = useState("");
+  const [pollingTimedOut, setPollingTimedOut] = useState(false);
 
   const [trackId, setTrackId] = useState("");
   const [trackedGrievance, setTrackedGrievance] = useState(null);
   const [disputeReason, setDisputeReason] = useState("");
   const [trackMsg, setTrackMsg] = useState("");
   const [activeDemoPreset, setActiveDemoPreset] = useState(null);
+
+  useEffect(() => {
+    if (!pollingTicketId) return undefined;
+    let cancelled = false;
+    let attempts = 0;
+    const MAX_POLLS = 30;
+
+    const pollOnce = async () => {
+      if (cancelled) return;
+      attempts += 1;
+      try {
+        const statusData = await api.getGrievanceStatus(pollingTicketId);
+        if (cancelled) return;
+
+        setSubmittedResult((prev) => ({
+          ...(prev || {}),
+          ticket_id: statusData.ticket_id,
+          status: statusData.status,
+          lifecycle_state: statusData.lifecycle_state,
+          is_terminal: Boolean(statusData.is_terminal),
+          langfuse_trace_url: statusData.langfuse_trace_url || prev?.langfuse_trace_url,
+          work_order_id: statusData.work_order_id || prev?.work_order_id,
+          work_orders: statusData.work_orders || prev?.work_orders || [],
+          grievance: statusData.grievance || prev?.grievance,
+        }));
+
+        if (statusData.grievance) {
+          setTrackedGrievance(statusData.grievance);
+        }
+
+        if (statusData.is_terminal) {
+          setPollingTicketId("");
+          setPollingTimedOut(false);
+          onSubmitted?.();
+          return;
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || "Failed to poll live grievance status.");
+        }
+      }
+
+      if (attempts >= MAX_POLLS && !cancelled) {
+        setPollingTicketId("");
+        setPollingTimedOut(true);
+      }
+    };
+
+    const timer = window.setInterval(pollOnce, 2000);
+    pollOnce();
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pollingTicketId, onSubmitted]);
 
   const activeHowItWorksStep = submittedResult || trackedGrievance
     ? 3
@@ -176,6 +234,11 @@ export default function CitizenPortal({
         original_language: langToUse,
       });
       setDraftResult(data);
+      const newKey =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      setDraftIdempotencyKey(newKey);
       setConfirmedCatId(data.draft.suggested_category_id);
       setConfirmedTaluka(data.draft.broad_location_taluka);
       setConfirmedLocality(data.draft.broad_location_locality);
@@ -193,28 +256,59 @@ export default function CitizenPortal({
 
   const handleConfirmSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError("");
+    setPollingTimedOut(false);
     try {
-      const data = await api.submitGrievance({
-        complaint_text: complaintText,
-        original_language: language,
-        confirmed_category_id: confirmedCatId,
-        confirmed_taluka: confirmedTaluka,
-        confirmed_locality: confirmedLocality,
-        confirmed_urgency: confirmedUrgency,
-        confirmed_summary: confirmedSummary,
-        simulated_hours_ago: Number(simulatedHoursAgo) || 0,
+      const data = await api.submitGrievance(
+        {
+          complaint_text: complaintText,
+          original_language: language,
+          confirmed_category_id: confirmedCatId,
+          confirmed_taluka: confirmedTaluka,
+          confirmed_locality: confirmedLocality,
+          confirmed_urgency: confirmedUrgency,
+          confirmed_summary: confirmedSummary,
+          simulated_hours_ago: Number(simulatedHoursAgo) || 0,
+        },
+        draftIdempotencyKey
+      );
+
+      // Handle both async HTTP 202 Accepted ({ ticket_id, status: "QUEUED", poll_url })
+      // and legacy sync 200 payload cleanly.
+      const ticketId = data.ticket_id || data.grievance_id || data.grievance?.grievance_id;
+      const initialGrievance = data.grievance || {
+        grievance_id: ticketId,
+        status: data.status || "QUEUED",
+        ai_summary: confirmedSummary || complaintText,
+        priority_score: 5.0,
+        department_name: "Queued for AI Routing",
+        sla_breach_risk: false,
+        sla_days: draftResult?.policy_preview?.sla_days || 7,
+      };
+
+      setSubmittedResult({
+        ...data,
+        ticket_id: ticketId,
+        lifecycle_state: data.lifecycle_state || data.status || "QUEUED",
+        is_terminal: Boolean(data.grievance && !data.poll_url),
+        grievance: initialGrievance,
       });
-      setSubmittedResult(data);
       setDraftResult(null);
-      setTrackId(data.grievance.grievance_id);
-      setTrackedGrievance(data.grievance);
-      onSubmitted?.();
+      setDraftIdempotencyKey("");
+      setTrackId(ticketId);
+      setTrackedGrievance(initialGrievance);
+
+      if (data.poll_url && ticketId) {
+        setPollingTicketId(ticketId);
+      } else {
+        onSubmitted?.();
+      }
     } catch (err) {
       setError(
         err?.message ||
-          "Unable to analyze your complaint right now. Please check the backend connection and try again."
+          "Unable to submit your complaint right now. Please check the backend connection and try again."
       );
     } finally {
       setSubmitting(false);
@@ -727,11 +821,45 @@ export default function CitizenPortal({
                 className="rounded-2xl border border-[#2A835F]/40 bg-white p-6 shadow-[0_2px_12px_rgba(42,131,95,0.10)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/[0.12] pb-3.5">
-                  <div className="flex items-center gap-2 text-[#2A835F]">
+                  <div className="flex flex-wrap items-center gap-2.5 text-[#2A835F]">
                     <CheckCircle2 className="h-5 w-5" />
                     <span className="font-mono text-sm font-bold tabular-nums">
                       {submittedResult.grievance.grievance_id}
                     </span>
+                    {(() => {
+                      const lc = (
+                        submittedResult.lifecycle_state ||
+                        submittedResult.grievance?.status ||
+                        "QUEUED"
+                      ).toUpperCase();
+                      const pillLabel =
+                        lc === "QUEUED" || lc === "RECEIVED"
+                          ? "Queued"
+                          : lc === "PROCESSING" || lc === "FAILED_RETRYING"
+                          ? "Analyzing"
+                          : lc === "AUTO_RESOLVED"
+                          ? "Auto Resolved"
+                          : lc === "DEAD_LETTER"
+                          ? "Manual Escalation"
+                          : "Assigned / Under Review";
+                      const isSettled = Boolean(submittedResult.is_terminal);
+                      const pillStyle =
+                        lc === "DEAD_LETTER"
+                          ? "border-rose-300 bg-rose-50 text-[#BE123C]"
+                          : isSettled
+                          ? "border-[#2A835F]/40 bg-emerald-50 text-[#2A835F]"
+                          : "border-[#78BAC6] bg-[#9ED3DC]/40 text-[#36415A]";
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pillStyle}`}
+                        >
+                          {!isSettled && (
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#36415A]" />
+                          )}
+                          {pillLabel}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-2">
                     {submittedResult.langfuse_trace_url && (
@@ -744,17 +872,38 @@ export default function CitizenPortal({
                         Trace Link <ArrowUpRight className="h-3.5 w-3.5 text-[#2A835F]" />
                       </a>
                     )}
-                    <DisplacementButton
-                      type="button"
-                      variant="primary"
-                      onClick={() =>
-                        onOpenTrace(submittedResult.grievance.grievance_id, submittedResult)
-                      }
-                    >
-                      Inspect Trace
-                    </DisplacementButton>
+                    {submittedResult.trace_spans?.length > 0 && (
+                      <DisplacementButton
+                        type="button"
+                        variant="primary"
+                        onClick={() =>
+                          onOpenTrace(submittedResult.grievance.grievance_id, submittedResult)
+                        }
+                      >
+                        Inspect Trace
+                      </DisplacementButton>
+                    )}
                   </div>
                 </div>
+
+                {pollingTicketId && !submittedResult.is_terminal && (
+                  <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#78BAC6] bg-[#9ED3DC]/25 px-3.5 py-2.5 text-xs font-medium text-[#36415A]">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#36415A]" />
+                    <span>
+                      Ticket registered! Checking live 5-agent triage &amp; department assignment every 2s…
+                    </span>
+                  </div>
+                )}
+
+                {pollingTimedOut && !submittedResult.is_terminal && (
+                  <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-[#B45309]">
+                    Your grievance is queued in background processing. Use Track Grievance on the right with{" "}
+                    <span className="font-mono font-bold">
+                      {submittedResult.grievance.grievance_id}
+                    </span>{" "}
+                    to check progress anytime.
+                  </div>
+                )}
 
                 <p className="mt-3 rounded-xl border border-[#36415A]/[0.14] bg-[#F7FAFB] p-3.5 text-xs leading-relaxed text-[#36415A]">
                   {submittedResult.grievance.ai_summary}

@@ -1,4 +1,4 @@
-const API_BASE = "";
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 const TOKEN_KEY = "nivaran_auth_token";
 const USER_KEY = "nivaran_auth_user";
 
@@ -50,7 +50,7 @@ export function clearAuthSession() {
 
 async function request(path, options = {}) {
   const token = getAuthToken();
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -91,11 +91,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  submitGrievance: (payload) =>
+  submitGrievance: (payload, idempotencyKey = "") =>
     request("/api/grievances", {
       method: "POST",
+      headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
       body: JSON.stringify(payload),
     }),
+  getGrievanceStatus: (id) =>
+    request(`/api/grievances/${encodeURIComponent(id)}/status`),
   listGrievances: (params = "") => request(`/api/grievances${params}`),
   getGrievance: (id) => request(`/api/grievances/${encodeURIComponent(id)}`),
   searchHistory: (q) =>

@@ -35,12 +35,25 @@ class Settings(BaseSettings):
     admin_demo_email: str = "admin@nivaran.local"
     admin_demo_password_hash: str = ""
 
-    # Rate Limiting (slowapi)
+    # Rate Limiting (slowapi) & Redis Cache/Queue
     redis_url: str = ""
     rate_limit_default: str = "120/minute"
     rate_limit_submit: str = "15/minute"
     rate_limit_login: str = "10/minute"
     rate_limit_upload: str = "5/minute"
+
+    # Day 2 Async Queue, Worker, Cache & DB Pool Settings
+    worker_concurrency: int = 10
+    worker_max_retries: int = 3
+    worker_retry_base_seconds: float = 0.5
+    queue_maxsize: int = 20000
+    llm_benchmark_mode: str = "false"
+    db_pool_size: int = 20
+    db_max_overflow: int = 20
+    db_pool_recycle: int = 300
+    redis_cache_ttl_metadata: int = 300
+    redis_cache_ttl_kpis: int = 15
+    redis_cache_ttl_gis: int = 30
 
     # Local fallback DB when Supabase credentials are absent
     database_url: str = f"sqlite:///{(BASE_DIR / 'nivaran_local.db').as_posix()}"
@@ -98,6 +111,14 @@ class Settings(BaseSettings):
         return bool(
             self.langfuse_public_key.strip() and self.langfuse_secret_key.strip()
         )
+
+    @property
+    def redis_enabled(self) -> bool:
+        return bool(self.redis_url and self.redis_url.strip())
+
+    @property
+    def is_benchmark_mock(self) -> bool:
+        return str(self.llm_benchmark_mode or "").strip().lower() in {"mock", "true", "1", "yes"}
 
 
 @lru_cache

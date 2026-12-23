@@ -7,6 +7,13 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from sqlalchemy.orm import Session
 
 from app.agents.action_agent import record_audit_entry
+from app.cache import (
+    CACHE_KEY_CATEGORIES,
+    CACHE_KEY_DEPARTMENTS,
+    cache_get_json,
+    cache_set_json,
+    invalidate_grievance_caches,
+)
 from app.database import get_db, get_store
 from app.security import AuthenticatedUser, limiter, require_roles, settings
 from scripts.ingest_csv import (
@@ -27,8 +34,12 @@ MAX_CSV_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 
 @router.get("/categories")
 @limiter.limit(settings.rate_limit_default)
-def list_categories(request: Request, db: Session = Depends(get_db)):
-    """List all grievance_category_master rows with department metadata."""
+async def list_categories(request: Request, db: Session = Depends(get_db)):
+    """List all grievance_category_master rows with department metadata (cached 300s)."""
+    cached = await cache_get_json(CACHE_KEY_CATEGORIES)
+    if cached is not None:
+        return cached
+
     store = get_store(db)
     cats = store.list_categories()
     depts = {d["department_id"]: d["department_name"] for d in store.list_departments()}
@@ -41,24 +52,32 @@ def list_categories(request: Request, db: Session = Depends(get_db)):
         }
         for c in cats
     ]
-    return {
+    payload = {
         "count": len(enriched),
         "note": "sla_days are demonstration SLA values for HackFusion 4.0.",
         "categories": enriched,
     }
+    await cache_set_json(CACHE_KEY_CATEGORIES, payload, ttl_seconds=settings.redis_cache_ttl_metadata)
+    return payload
 
 
 @router.get("/departments")
 @limiter.limit(settings.rate_limit_default)
-def list_departments(request: Request, db: Session = Depends(get_db)):
-    """List all department_directory rows."""
+async def list_departments(request: Request, db: Session = Depends(get_db)):
+    """List all department_directory rows (cached 300s)."""
+    cached = await cache_get_json(CACHE_KEY_DEPARTMENTS)
+    if cached is not None:
+        return cached
+
     store = get_store(db)
     depts = store.list_departments()
-    return {
+    payload = {
         "count": len(depts),
         "note": "Demo routing channels & mock_webhook_ids only.",
         "departments": depts,
     }
+    await cache_set_json(CACHE_KEY_DEPARTMENTS, payload, ttl_seconds=settings.redis_cache_ttl_metadata)
+    return payload
 
 
 @router.post("/datasets/upload")
@@ -139,6 +158,8 @@ async def upload_dataset_csv(
         policy_rule_applied="RBAC_ADMIN_DYNAMIC_DATASET_REFRESH",
         reasoning=f"Admin {current_user.email} validated and ingested {count} rows into {dataset_type} from {filename}.",
     )
+
+    await invalidate_grievance_caches(include_metadata=True)
 
     return {
         "status": "ok",

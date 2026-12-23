@@ -22,8 +22,27 @@ from app.config import get_settings
 
 settings = get_settings()
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=connect_args, pool_pre_ping=True)
+_db_url = (settings.database_url or "").strip()
+if _db_url.startswith("sqlite"):
+    engine = create_engine(
+        _db_url,
+        connect_args={"check_same_thread": False},
+        pool_pre_ping=True,
+    )
+else:
+    # Postgres / Supabase Transaction Pooler (PgBouncer port 6543):
+    # Disable prepared statements for psycopg3 when transaction pooling is used.
+    pg_connect_args: Dict[str, Any] = {}
+    if "+psycopg" in _db_url and ":6543" in _db_url:
+        pg_connect_args["prepare_threshold"] = None
+    engine = create_engine(
+        _db_url,
+        connect_args=pg_connect_args,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+        pool_pre_ping=True,
+        pool_recycle=settings.db_pool_recycle,
+    )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -196,6 +215,32 @@ class AgentTrace(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
 
+class IdempotencyRecord(Base):
+    """Idempotency ledger preventing duplicate ticket creation on accidental retries."""
+
+    __tablename__ = "idempotency_keys"
+
+    idempotency_key = Column(String(128), primary_key=True, index=True)
+    grievance_id = Column(String(64), nullable=False, index=True)
+    payload_hash = Column(String(128), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class DeadLetterJob(Base):
+    """Dead-letter records for background jobs that exhausted max retry attempts."""
+
+    __tablename__ = "dead_letter_jobs"
+
+    dlq_id = Column(String(64), primary_key=True, index=True)
+    grievance_id = Column(String(64), nullable=False, index=True)
+    payload = Column(JSON, nullable=False)
+    error_message = Column(Text, nullable=False)
+    attempts = Column(Integer, nullable=False, default=3)
+    status = Column(String(32), nullable=False, default="DEAD_LETTER")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    replayed_at = Column(DateTime(timezone=True), nullable=True)
+
+
 def _row_to_dict(obj: Any) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     for col in obj.__table__.columns:
@@ -333,6 +378,25 @@ class DataStore:
         self.db.commit()
         self.db.refresh(obj)
         return _row_to_dict(obj)
+
+    def upsert_grievance(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """Update pre-queued grievance if it exists, otherwise insert a new record."""
+        gid = record["grievance_id"]
+        if self.sb:
+            payload = dict(record)
+            payload["updated_at"] = utcnow().isoformat()
+            res = self.sb.table("grievances").upsert(payload, on_conflict="grievance_id").execute()
+            return res.data[0] if res.data else record
+        existing = self.db.query(Grievance).filter(Grievance.grievance_id == gid).first()
+        if existing:
+            for k, v in record.items():
+                if k != "grievance_id":
+                    setattr(existing, k, v)
+            existing.updated_at = utcnow()
+            self.db.commit()
+            self.db.refresh(existing)
+            return _row_to_dict(existing)
+        return self.insert_grievance(record)
 
     def update_grievance(self, grievance_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         if self.sb:
@@ -486,6 +550,131 @@ class DataStore:
             .first()
         )
         return _row_to_dict(row) if row else None
+
+    def get_idempotency_record(self, idempotency_key: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            try:
+                rows = (
+                    self.sb.table("idempotency_keys")
+                    .select("*")
+                    .eq("idempotency_key", idempotency_key)
+                    .limit(1)
+                    .execute()
+                    .data
+                )
+                if rows:
+                    return rows[0]
+            except Exception:
+                pass
+        if self.db is None:
+            return None
+        row = (
+            self.db.query(IdempotencyRecord)
+            .filter(IdempotencyRecord.idempotency_key == idempotency_key)
+            .first()
+        )
+        return _row_to_dict(row) if row else None
+
+    def save_idempotency_record(
+        self, idempotency_key: str, grievance_id: str, payload_hash: str
+    ) -> Dict[str, Any]:
+        rec = {
+            "idempotency_key": idempotency_key,
+            "grievance_id": grievance_id,
+            "payload_hash": payload_hash,
+        }
+        if self.sb:
+            try:
+                res = self.sb.table("idempotency_keys").insert(rec).execute()
+                return res.data[0] if res.data else rec
+            except Exception:
+                existing = self.get_idempotency_record(idempotency_key)
+                if existing:
+                    return existing
+        if self.db is None:
+            return rec
+        existing_row = (
+            self.db.query(IdempotencyRecord)
+            .filter(IdempotencyRecord.idempotency_key == idempotency_key)
+            .first()
+        )
+        if existing_row:
+            return _row_to_dict(existing_row)
+        obj = IdempotencyRecord(**rec)
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return _row_to_dict(obj)
+
+    def insert_dead_letter_job(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        if self.sb:
+            try:
+                res = self.sb.table("dead_letter_jobs").insert(record).execute()
+                return res.data[0] if res.data else record
+            except Exception:
+                pass
+        if self.db is None:
+            return record
+        obj = DeadLetterJob(**record)
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return _row_to_dict(obj)
+
+    def list_dead_letter_jobs(self, status: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+        if self.sb:
+            try:
+                q = self.sb.table("dead_letter_jobs").select("*").order("created_at", desc=True)
+                if status:
+                    q = q.eq("status", status)
+                return q.limit(limit).execute().data or []
+            except Exception:
+                pass
+        if self.db is None:
+            return []
+        q = self.db.query(DeadLetterJob).order_by(DeadLetterJob.created_at.desc())
+        if status:
+            q = q.filter(DeadLetterJob.status == status)
+        return [_row_to_dict(r) for r in q.limit(limit).all()]
+
+    def get_dead_letter_job(self, dlq_id: str) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            try:
+                rows = (
+                    self.sb.table("dead_letter_jobs")
+                    .select("*")
+                    .eq("dlq_id", dlq_id)
+                    .limit(1)
+                    .execute()
+                    .data
+                )
+                if rows:
+                    return rows[0]
+            except Exception:
+                pass
+        if self.db is None:
+            return None
+        row = self.db.query(DeadLetterJob).filter(DeadLetterJob.dlq_id == dlq_id).first()
+        return _row_to_dict(row) if row else None
+
+    def update_dead_letter_job(self, dlq_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if self.sb:
+            try:
+                res = self.sb.table("dead_letter_jobs").update(updates).eq("dlq_id", dlq_id).execute()
+                if res.data:
+                    return res.data[0]
+            except Exception:
+                pass
+        if self.db is None:
+            return None
+        row = self.db.query(DeadLetterJob).filter(DeadLetterJob.dlq_id == dlq_id).first()
+        if not row:
+            return None
+        for k, v in updates.items():
+            setattr(row, k, v)
+        self.db.commit()
+        self.db.refresh(row)
+        return _row_to_dict(row)
 
 
 def init_db() -> None:

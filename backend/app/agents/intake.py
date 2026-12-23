@@ -186,7 +186,7 @@ def extract_grievance_draft(
     cat_map = {c["category_id"]: c for c in categories}
     detected_lang = detect_language(complaint_text, language_hint)
 
-    genai_client = get_genai_client()
+    genai_client = None if get_settings().is_benchmark_mock else get_genai_client()
     if genai_client is not None:
         global _RESOLVED_GEN_MODEL
         from google.genai import types

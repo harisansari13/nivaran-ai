@@ -1,6 +1,7 @@
 """End-to-end tests for NivaranAI 5-agent LangGraph pipeline, guardrails, and REST APIs."""
 
 import sys
+import time
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -11,6 +12,24 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.main import app  # noqa: E402
 from app.security import create_access_token, limiter  # noqa: E402
+
+
+def _submit_and_wait(client: TestClient, payload: dict) -> dict:
+    resp = client.post("/api/grievances", json=payload)
+    assert resp.status_code == 202
+    accepted = resp.json()
+    ticket_id = accepted["ticket_id"]
+    assert accepted["status"] == "QUEUED"
+
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        st = client.get(accepted["poll_url"])
+        assert st.status_code == 200
+        body = st.json()
+        if body.get("is_terminal"):
+            return body
+        time.sleep(0.1)
+    raise AssertionError(f"Timed out waiting for async worker to settle ticket {ticket_id}")
 
 
 def test_full_hackfusion_backend():
@@ -55,10 +74,10 @@ def test_full_hackfusion_backend():
         assert draft_form.status_code == 200
         assert draft_form.json()["draft"]["original_language"] == "mr"
 
-        # 3. Scenario 1: Routine non-sensitive case -> AUTO_RESOLVED + work-order + 5 spans
-        routine_resp = client.post(
-            "/api/grievances",
-            json={
+        # 3. Scenario 1: Routine non-sensitive case -> 202 queued -> AUTO_RESOLVED/HUMAN_REVIEW + work-order + 5 spans
+        r_data = _submit_and_wait(
+            client,
+            {
                 "complaint_text": "Streetlight not working in Cidco, Nanded since 4 days; pedestrians face darkness.",
                 "original_language": "en",
                 "confirmed_category_id": "C009",
@@ -66,16 +85,18 @@ def test_full_hackfusion_backend():
                 "confirmed_locality": "Cidco",
             },
         )
-        assert routine_resp.status_code == 200
-        r_data = routine_resp.json()
         r_grv = r_data["grievance"]
         assert r_grv["status"] in {"AUTO_RESOLVED", "HUMAN_REVIEW"}
         if r_grv["status"] == "AUTO_RESOLVED":
             assert r_grv["resolution_text"]
         assert r_grv["priority_score"] >= 1.0
         assert r_data["langfuse_trace_url"]
-        assert len(r_data["trace_spans"]) == 5
-        assert [s["agent"] for s in r_data["trace_spans"]] == [
+
+        trace_resp = client.get(f"/api/traces/{r_grv['grievance_id']}", headers=officer_headers)
+        assert trace_resp.status_code == 200
+        trace_spans = trace_resp.json()["spans"]
+        assert len(trace_spans) == 5
+        assert [s["agent"] for s in trace_spans] == [
             "intake_node",
             "rag_cluster_node",
             "policy_gate_node",
@@ -84,9 +105,9 @@ def test_full_hackfusion_backend():
         ]
 
         # 4. Scenario 2: Sensitive + Identity-Hiding -> HUMAN_REVIEW + PII masked + block auto-close
-        sens_resp = client.post(
-            "/api/grievances",
-            json={
+        sens_data = _submit_and_wait(
+            client,
+            {
                 "complaint_text": "Confidential domestic violence and threats near Vazirabad, Nanded. Phone 9823009911.",
                 "original_language": "en",
                 "confirmed_category_id": "C017",
@@ -94,8 +115,7 @@ def test_full_hackfusion_backend():
                 "confirmed_locality": "Vazirabad",
             },
         )
-        assert sens_resp.status_code == 200
-        s_grv = sens_resp.json()["grievance"]
+        s_grv = sens_data["grievance"]
         assert s_grv["sensitive"] is True
         assert s_grv["identity_hiding"] is True
         assert s_grv["status"] == "HUMAN_REVIEW"
@@ -114,9 +134,9 @@ def test_full_hackfusion_backend():
         assert block_resp.status_code == 403
 
         # 5. Scenario 3: Duplicate Cluster + SLA Breach Risk + Escalation Work-Order
-        dup1 = client.post(
-            "/api/grievances",
-            json={
+        dup1 = _submit_and_wait(
+            client,
+            {
                 "complaint_text": "Main water pipeline burst near Degloor Bus Stand in Degloor wasting drinking water.",
                 "original_language": "en",
                 "confirmed_category_id": "C003",
@@ -125,15 +145,14 @@ def test_full_hackfusion_backend():
                 "simulated_hours_ago": 96,
             },
         )
-        assert dup1.status_code == 200
-        d1_grv = dup1.json()["grievance"]
+        d1_grv = dup1["grievance"]
         assert d1_grv["sla_breach_risk"] is True
         assert d1_grv["status"] == "HUMAN_REVIEW"
-        assert any(w["action_type"] == "ESCALATION" for w in dup1.json()["work_orders"])
+        assert any(w["action_type"] == "ESCALATION" for w in dup1["work_orders"])
 
-        dup2 = client.post(
-            "/api/grievances",
-            json={
+        dup2 = _submit_and_wait(
+            client,
+            {
                 "complaint_text": "Main water pipeline burst near Degloor Bus Stand in Degloor wasting drinking water.",
                 "original_language": "en",
                 "confirmed_category_id": "C003",
@@ -141,8 +160,7 @@ def test_full_hackfusion_backend():
                 "confirmed_locality": "Degloor Bus Stand",
             },
         )
-        assert dup2.status_code == 200
-        d2_grv = dup2.json()["grievance"]
+        d2_grv = dup2["grievance"]
         assert d2_grv["grievance_id"] != d1_grv["grievance_id"]
         assert d2_grv["incident_id"] == d1_grv["incident_id"]
 

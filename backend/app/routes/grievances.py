@@ -1,17 +1,27 @@
-"""Grievance routes: citizen intake/tracking/dispute (public) and officer review/routing (RBAC)."""
+"""Grievance routes: non-blocking HTTP 202 async intake, status polling, tracking, dispute & RBAC routing."""
 
+import asyncio
+import hashlib
+import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.agents.action_agent import dispatch_work_order, record_audit_entry
-from app.agents.graph import run_grievance_pipeline
 from app.agents.intake import extract_grievance_draft
 from app.agents.rag_cluster import retrieve_similar_history
+from app.cache import (
+    CACHE_KEY_CATEGORIES,
+    cache_get_json,
+    cache_set_json,
+    invalidate_grievance_caches,
+    reserve_idempotency_key_redis,
+)
 from app.database import DataStore, get_db, get_store
 from app.security import (
     AuthenticatedUser,
@@ -23,6 +33,7 @@ from app.security import (
     validate_grievance_id,
 )
 from app.utils import embed_text, mask_pii
+from app.worker import TERMINAL_STATUSES, map_lifecycle_state, worker_runtime
 
 router = APIRouter(prefix="/api", tags=["Grievances"])
 
@@ -38,6 +49,7 @@ class GrievanceCreateRequest(BaseModel):
     confirmed_urgency: Optional[str] = Field(default=None, max_length=24)
     confirmed_summary: Optional[str] = Field(default=None, max_length=1000)
     simulated_hours_ago: Optional[int] = Field(default=0, ge=0, le=720)
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
 
 
 class AssignRequest(BaseModel):
@@ -148,53 +160,224 @@ async def create_grievance_draft(request: Request, db: Session = Depends(get_db)
     }
 
 
-@router.post("/grievances")
+@router.post("/grievances", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/grievances/async", status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit(settings.rate_limit_submit)
-def submit_grievance(
+async def submit_grievance(
     request: Request,
     req: GrievanceCreateRequest,
     db: Session = Depends(get_db),
 ):
-    """Public Stage 2: Execute 5-agent LangGraph pipeline after citizen confirmation."""
+    """
+    Public Stage 2 (Non-Blocking Async Ingestion):
+    Validates payload + optional Idempotency-Key, persists ticket immediately with status QUEUED,
+    enqueues background job onto Redis/asyncio worker, and returns HTTP 202 Accepted immediately.
+    """
     clean_text = sanitize_untrusted_text(req.complaint_text, max_length=4000)
     if len(clean_text) < 3:
         raise HTTPException(status_code=400, detail="Complaint text is too short after sanitization.")
 
     store = get_store(db)
-    if req.confirmed_category_id and not store.get_category(req.confirmed_category_id):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unknown category_id '{req.confirmed_category_id}'.",
-        )
+    cat_row: Optional[Dict[str, Any]] = None
+    if req.confirmed_category_id:
+        cached_cats = await cache_get_json(CACHE_KEY_CATEGORIES)
+        if cached_cats and isinstance(cached_cats.get("categories"), list):
+            cat_row = next(
+                (c for c in cached_cats["categories"] if c.get("category_id") == req.confirmed_category_id),
+                None,
+            )
+        if cat_row is None:
+            raw_map = await cache_get_json("nivaran:meta:categories_map")
+            if isinstance(raw_map, dict):
+                cat_row = raw_map.get(req.confirmed_category_id)
+        if cat_row is None:
+            all_cats = store.list_categories()
+            cat_dict = {c["category_id"]: c for c in all_cats}
+            await cache_set_json(
+                "nivaran:meta:categories_map",
+                cat_dict,
+                ttl_seconds=settings.redis_cache_ttl_metadata,
+            )
+            cat_row = cat_dict.get(req.confirmed_category_id)
+        if not cat_row:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown category_id '{req.confirmed_category_id}'.",
+            )
+
+    raw_idem = request.headers.get("Idempotency-Key") or req.idempotency_key or ""
+    idem_key = sanitize_untrusted_text(raw_idem, max_length=128)
+    payload_hash = hashlib.sha256(
+        json.dumps(
+            {
+                "complaint_text": clean_text,
+                "original_language": req.original_language,
+                "confirmed_category_id": req.confirmed_category_id,
+                "confirmed_taluka": req.confirmed_taluka,
+                "confirmed_locality": req.confirmed_locality,
+            },
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
+    if idem_key:
+        existing_idem = store.get_idempotency_record(idem_key)
+        if existing_idem:
+            existing_gid = existing_idem["grievance_id"]
+            existing_grv = store.get_grievance(existing_gid)
+            existing_status = (existing_grv or {}).get("status", "QUEUED")
+            return JSONResponse(
+                status_code=status.HTTP_202_ACCEPTED,
+                content={
+                    "ticket_id": existing_gid,
+                    "grievance_id": existing_gid,
+                    "status": existing_status,
+                    "lifecycle_state": map_lifecycle_state(existing_status),
+                    "poll_url": f"/api/grievances/{existing_gid}/status",
+                    "idempotent_replay": True,
+                },
+            )
+
     grievance_id = f"GRV-2026-{uuid.uuid4().hex[:6].upper()}"
+    if idem_key:
+        is_new, reserved_gid = await reserve_idempotency_key_redis(idem_key, grievance_id)
+        if not is_new:
+            existing_grv = store.get_grievance(reserved_gid)
+            existing_status = (existing_grv or {}).get("status", "QUEUED")
+            return JSONResponse(
+                status_code=status.HTTP_202_ACCEPTED,
+                content={
+                    "ticket_id": reserved_gid,
+                    "grievance_id": reserved_gid,
+                    "status": existing_status,
+                    "lifecycle_state": map_lifecycle_state(existing_status),
+                    "poll_url": f"/api/grievances/{reserved_gid}/status",
+                    "idempotent_replay": True,
+                },
+            )
+
     sub_dt = datetime.now(timezone.utc) - timedelta(hours=req.simulated_hours_ago or 0)
+    sub_val = sub_dt.isoformat() if store.using_supabase else sub_dt
+
+    clean_lang = sanitize_untrusted_text(req.original_language, max_length=16) or "auto"
+    clean_taluka = sanitize_untrusted_text(req.confirmed_taluka or "", max_length=64) or "Nanded"
+    clean_locality = sanitize_untrusted_text(req.confirmed_locality or "", max_length=120) or "Unspecified Locality"
+    clean_urgency = sanitize_untrusted_text(req.confirmed_urgency or "", max_length=24) or (
+        cat_row.get("default_priority", "Medium") if cat_row else "Medium"
+    )
+    clean_summary = sanitize_untrusted_text(req.confirmed_summary or "", max_length=1000)
+    is_sensitive = bool(cat_row.get("sensitive")) if cat_row else False
+    is_hidden = bool(cat_row.get("identity_hiding")) if cat_row else False
+
+    queued_record: Dict[str, Any] = {
+        "grievance_id": grievance_id,
+        "complaint_text": mask_pii(clean_text) if (is_sensitive or is_hidden) else clean_text,
+        "original_language": clean_lang,
+        "ai_summary": mask_pii(clean_summary) if clean_summary else None,
+        "category_id": cat_row["category_id"] if cat_row else None,
+        "department_id": cat_row["responsible_department_id"] if cat_row else None,
+        "assigned_officer": cat_row.get("default_assignee") if cat_row else None,
+        "broad_location_taluka": clean_taluka,
+        "broad_location_locality": (
+            "Protected Locality (Identity Hidden)" if (is_sensitive or is_hidden) else clean_locality
+        ),
+        "urgency": clean_urgency,
+        "priority_score": 5.0,
+        "status": "QUEUED",
+        "sensitive": is_sensitive,
+        "identity_hiding": is_hidden,
+        "ai_confidence": 0.0,
+        "policy_gate_reason": "Ticket accepted and queued for asynchronous 5-agent LangGraph triage.",
+        "retrieved_case_ids": [],
+        "sla_days": int(cat_row["sla_days"]) if cat_row else 7,
+        "sla_breach_risk": False,
+        "submission_date": sub_val,
+    }
+    store.insert_grievance(queued_record)
+    if idem_key:
+        store.save_idempotency_record(idem_key, grievance_id, payload_hash)
+
+    job_payload = {
+        "grievance_id": grievance_id,
+        "payload": {
+            "grievance_id": grievance_id,
+            "complaint_text": clean_text,
+            "original_language": clean_lang,
+            "confirmed_category_id": req.confirmed_category_id,
+            "confirmed_taluka": clean_taluka if req.confirmed_taluka else None,
+            "confirmed_locality": clean_locality if req.confirmed_locality else None,
+            "confirmed_urgency": req.confirmed_urgency,
+            "confirmed_summary": clean_summary or None,
+            "submission_date": sub_dt.isoformat(),
+            "already_persisted": True,
+        },
+        "attempt": 0,
+        "enqueued_at": datetime.now(timezone.utc).isoformat(),
+    }
 
     try:
-        final_state = run_grievance_pipeline(
-            payload={
-                "grievance_id": grievance_id,
-                "complaint_text": clean_text,
-                "original_language": sanitize_untrusted_text(req.original_language, max_length=16) or "auto",
-                "confirmed_category_id": req.confirmed_category_id,
-                "confirmed_taluka": sanitize_untrusted_text(req.confirmed_taluka or "", max_length=64) or None,
-                "confirmed_locality": sanitize_untrusted_text(req.confirmed_locality or "", max_length=120) or None,
-                "confirmed_urgency": req.confirmed_urgency,
-                "confirmed_summary": sanitize_untrusted_text(req.confirmed_summary or "", max_length=1000) or None,
-                "submission_date": sub_dt,
-            },
-            store=store,
+        await worker_runtime.enqueue(job_payload)
+    except asyncio.QueueFull as exc:
+        store.update_grievance(
+            grievance_id,
+            {"status": "DEAD_LETTER", "policy_gate_reason": "Ingestion queue at capacity; moved to DLQ."},
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="System ingestion queue is temporarily at capacity. Please retry shortly.",
+        ) from exc
 
-    return {
-        "grievance": _serialize_grievance(final_state["grievance"], store, public_view=True),
-        "work_order_id": final_state.get("work_order_id"),
-        "work_orders": final_state.get("work_orders", []),
-        "langfuse_trace_url": final_state.get("langfuse_trace_url"),
-        "trace_id": final_state.get("trace_id"),
-        "trace_spans": final_state.get("trace_spans", []),
+    await invalidate_grievance_caches(include_metadata=False)
+
+    return JSONResponse(
+        status_code=status.HTTP_202_ACCEPTED,
+        content={
+            "ticket_id": grievance_id,
+            "grievance_id": grievance_id,
+            "status": "QUEUED",
+            "lifecycle_state": "QUEUED",
+            "poll_url": f"/api/grievances/{grievance_id}/status",
+            "idempotent_replay": False,
+        },
+    )
+
+
+@router.get("/grievances/{grievance_id}/status")
+@limiter.limit(settings.rate_limit_default)
+def get_grievance_status(
+    request: Request,
+    grievance_id: str,
+    optional_user: Optional[AuthenticatedUser] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """Lightweight polling endpoint for async 202 citizen submissions (PII-masked publicly)."""
+    gid = validate_grievance_id(grievance_id)
+    store = get_store(db)
+    row = store.get_grievance(gid)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+
+    raw_status = str(row.get("status") or "QUEUED").upper()
+    is_terminal = raw_status in TERMINAL_STATUSES
+    lifecycle = map_lifecycle_state(raw_status)
+
+    resp: Dict[str, Any] = {
+        "ticket_id": gid,
+        "grievance_id": gid,
+        "status": raw_status,
+        "lifecycle_state": lifecycle,
+        "is_terminal": is_terminal,
+        "poll_url": f"/api/grievances/{gid}/status",
+        "langfuse_trace_url": row.get("langfuse_trace_url"),
     }
+    if is_terminal:
+        enforce_public = optional_user is None
+        resp["grievance"] = _serialize_grievance(row, store, public_view=enforce_public)
+        wos = store.list_work_orders(grievance_id=gid)
+        if wos:
+            resp["work_order_id"] = wos[0].get("work_order_id")
+            resp["work_orders"] = wos
+    return resp
 
 
 @router.get("/grievances/history")
@@ -281,7 +464,7 @@ def get_grievance(
 
 @router.patch("/grievances/{grievance_id}/assign")
 @limiter.limit(settings.rate_limit_default)
-def assign_grievance(
+async def assign_grievance(
     request: Request,
     grievance_id: str,
     req: AssignRequest,
@@ -326,12 +509,13 @@ def assign_grievance(
             f"({clean_officer}). {note_clean}".strip()
         ),
     )
+    await invalidate_grievance_caches(include_metadata=False)
     return {"grievance": _serialize_grievance(updated, store)}
 
 
 @router.patch("/grievances/{grievance_id}/status")
 @limiter.limit(settings.rate_limit_default)
-def update_grievance_status(
+async def update_grievance_status(
     request: Request,
     grievance_id: str,
     req: StatusUpdateRequest,
@@ -385,12 +569,13 @@ def update_grievance_status(
             f"{clean_res or ''}".strip()
         ),
     )
+    await invalidate_grievance_caches(include_metadata=False)
     return {"grievance": _serialize_grievance(updated, store)}
 
 
 @router.post("/grievances/{grievance_id}/dispute")
 @limiter.limit(settings.rate_limit_submit)
-def dispute_grievance(
+async def dispute_grievance(
     request: Request,
     grievance_id: str,
     req: DisputeRequest,
@@ -433,6 +618,8 @@ def dispute_grievance(
             f"and created ESCALATION work-order {esc_wo['work_order_id']}."
         ),
     )
+
+    await invalidate_grievance_caches(include_metadata=False)
 
     return {
         "grievance": _serialize_grievance(updated, store, public_view=True),

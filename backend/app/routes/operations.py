@@ -7,7 +7,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.agents.action_agent import dispatch_work_order, record_audit_entry
-from app.database import get_db, get_store
+from app.cache import (
+    CACHE_KEY_ANALYTICS_OFFICER,
+    CACHE_KEY_ANALYTICS_PUBLIC,
+    CACHE_KEY_GIS_PUBLIC,
+    cache_get_json,
+    cache_set_json,
+    invalidate_grievance_caches,
+)
+from app.database import get_db, get_store, utcnow
 from app.security import (
     AuthenticatedUser,
     get_optional_user,
@@ -18,6 +26,7 @@ from app.security import (
     validate_grievance_id,
 )
 from app.utils import get_broad_taluka_coords, mask_pii
+from app.worker import worker_runtime
 
 router = APIRouter(prefix="/api", tags=["Operations"])
 
@@ -77,7 +86,7 @@ def list_incident_clusters(
 
 @router.patch("/incidents/{incident_id}/confirm")
 @limiter.limit(settings.rate_limit_default)
-def confirm_incident_cluster(
+async def confirm_incident_cluster(
     request: Request,
     incident_id: str,
     req: IncidentConfirmRequest,
@@ -108,6 +117,7 @@ def confirm_incident_cluster(
             f"all linked ticket IDs preserved individually."
         ),
     )
+    await invalidate_grievance_caches(include_metadata=False)
     return {"incident": updated}
 
 
@@ -132,7 +142,7 @@ def list_work_orders(
 
 @router.post("/work-orders")
 @limiter.limit(settings.rate_limit_default)
-def create_work_order(
+async def create_work_order(
     request: Request,
     req: WorkOrderCreateRequest,
     current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
@@ -166,6 +176,7 @@ def create_work_order(
             f"to {wo['mock_webhook_id']}."
         ),
     )
+    await invalidate_grievance_caches(include_metadata=False)
     return {"work_order": wo}
 
 
@@ -239,9 +250,102 @@ def get_grievance_trace(
     return trace
 
 
+@router.get("/dead-letter-jobs")
+@limiter.limit(settings.rate_limit_default)
+def list_dead_letter_jobs(
+    request: Request,
+    status_filter: Optional[str] = Query(default=None, alias="status", max_length=32),
+    _current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Protected (OFFICER/ADMIN): Inspect jobs moved to DEAD_LETTER after max retries."""
+    store = get_store(db)
+    jobs = store.list_dead_letter_jobs(status=status_filter)
+    return {"count": len(jobs), "dead_letter_jobs": jobs}
+
+
+@router.post("/dead-letter-jobs/{dlq_id}/replay")
+@limiter.limit(settings.rate_limit_default)
+async def replay_dead_letter_job(
+    request: Request,
+    dlq_id: str,
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Protected (OFFICER/ADMIN): Re-enqueue a dead-letter grievance job for processing."""
+    clean_id = validate_grievance_id(dlq_id)
+    store = get_store(db)
+    dlq_row = store.get_dead_letter_job(clean_id)
+    if not dlq_row:
+        raise HTTPException(status_code=404, detail=f"Dead-letter job '{clean_id}' not found.")
+
+    gid = dlq_row["grievance_id"]
+    store.update_grievance(gid, {"status": "QUEUED", "policy_gate_reason": "Replayed from DLQ by officer."})
+    store.update_dead_letter_job(
+        clean_id,
+        {"status": "REPLAYED", "replayed_at": utcnow().isoformat() if store.using_supabase else utcnow()},
+    )
+    await worker_runtime.enqueue({"grievance_id": gid, "payload": dlq_row.get("payload") or {}, "attempt": 0})
+    record_audit_entry(
+        store=store,
+        grievance_id=gid,
+        actor="ADMIN" if current_user.role == "ADMIN" else "HUMAN_OFFICER",
+        model_or_agent=f"{current_user.name} <{current_user.email}>",
+        confidence=None,
+        tool_or_action="replay_dead_letter_job",
+        policy_rule_applied="ZERO_SILENT_DROP_DLQ_REPLAY",
+        reasoning=f"Replayed dead-letter job {clean_id} for {gid}.",
+    )
+    await invalidate_grievance_caches(include_metadata=False)
+    return {"status": "QUEUED", "dlq_id": clean_id, "grievance_id": gid}
+
+
+@router.get("/gis/centroids")
+@limiter.limit(settings.rate_limit_default)
+async def get_public_gis_centroids(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Public anonymized broad-Taluka centroid aggregates (cached 30s)."""
+    cached = await cache_get_json(CACHE_KEY_GIS_PUBLIC)
+    if cached is not None:
+        return cached
+
+    store = get_store(db)
+    grievances = store.list_grievances()
+    by_taluka: Dict[str, Dict[str, Any]] = {}
+    for g in grievances:
+        taluka = g.get("broad_location_taluka") or "Nanded"
+        lat, lng = get_broad_taluka_coords(taluka, seed_text="")
+        bucket = by_taluka.setdefault(
+            taluka,
+            {
+                "taluka": taluka,
+                "lat": lat,
+                "lng": lng,
+                "total": 0,
+                "sla_risk": 0,
+                "sensitive": 0,
+            },
+        )
+        bucket["total"] += 1
+        if g.get("sla_breach_risk"):
+            bucket["sla_risk"] += 1
+        if g.get("sensitive") or g.get("identity_hiding"):
+            bucket["sensitive"] += 1
+
+    payload = {
+        "count": len(by_taluka),
+        "centroids": list(by_taluka.values()),
+        "note": "Broad Taluka centroids only; PII is never exposed.",
+    }
+    await cache_set_json(CACHE_KEY_GIS_PUBLIC, payload, ttl_seconds=settings.redis_cache_ttl_gis)
+    return payload
+
+
 @router.get("/analytics")
 @limiter.limit(settings.rate_limit_default)
-def get_dashboard_analytics(
+async def get_dashboard_analytics(
     request: Request,
     optional_user: Optional[AuthenticatedUser] = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -249,14 +353,19 @@ def get_dashboard_analytics(
     """
     Return aggregate KPIs and broad Taluka centroid GIS markers (zero exact addresses or PII).
     Detailed SLA alert reasons are included only for authenticated Officer/Admin sessions.
+    Cached via Redis (fail-open to local TTL cache) with short TTLs.
     """
+    is_officer = optional_user is not None
+    cache_key = CACHE_KEY_ANALYTICS_OFFICER if is_officer else CACHE_KEY_ANALYTICS_PUBLIC
+    cached = await cache_get_json(cache_key)
+    if cached is not None:
+        return cached
+
     store = get_store(db)
     grievances = store.list_grievances()
     incidents = store.list_incidents()
     work_orders = store.list_work_orders()
     history_rows = store.list_history(limit=1000)
-
-    is_officer = optional_user is not None
 
     sla_alerts = [
         {
@@ -301,7 +410,7 @@ def get_dashboard_analytics(
             }
         )
 
-    return {
+    payload = {
         "kpis": {
             "total_live_grievances": len(grievances),
             "human_review_queue": sum(
@@ -319,3 +428,5 @@ def get_dashboard_analytics(
         "gis_markers": gis_markers,
         "note": "GIS coordinates represent broad Taluka centroids only; PII is never exposed.",
     }
+    await cache_set_json(cache_key, payload, ttl_seconds=settings.redis_cache_ttl_kpis)
+    return payload

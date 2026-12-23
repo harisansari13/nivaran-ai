@@ -9,10 +9,12 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.cache import close_async_redis
 from app.config import get_settings
 from app.database import SessionLocal, get_db, get_store, init_db
 from app.routes import auth, datasets, grievances, operations
 from app.security import get_jwt_secret, limiter
+from app.worker import worker_runtime
 from scripts.ingest_csv import ensure_seeded
 
 settings = get_settings()
@@ -23,14 +25,20 @@ async def lifespan(_app: FastAPI):
     # Fail loudly on startup if APP_ENV=production and JWT_SECRET_KEY is missing/weak
     get_jwt_secret()
 
+    init_db()
     if not settings.supabase_enabled:
-        init_db()
         db = SessionLocal()
         try:
             ensure_seeded(db)
         finally:
             db.close()
-    yield
+
+    await worker_runtime.start()
+    try:
+        yield
+    finally:
+        await worker_runtime.stop()
+        await close_async_redis()
 
 
 app = FastAPI(
@@ -77,7 +85,7 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 
 app.include_router(auth.router)
@@ -95,6 +103,7 @@ def healthz():
 @app.get("/readyz")
 def readyz(db: Session = Depends(get_db)):
     """Readiness probe verifying database connectivity (returns 503 if unreachable)."""
+    live_settings = get_settings()
     try:
         store = get_store(db)
         if store.using_supabase:
@@ -103,7 +112,12 @@ def readyz(db: Session = Depends(get_db)):
         else:
             db.execute(text("SELECT 1"))
             backend = "sqlite_local"
-        return {"status": "ready", "database_backend": backend}
+        return {
+            "status": "ready",
+            "database_backend": backend,
+            "mode": "benchmark_mock" if live_settings.is_benchmark_mock else "live",
+            "queue_backend": "redis" if live_settings.redis_enabled else "in_process_asyncio",
+        }
     except Exception as exc:
         return JSONResponse(
             status_code=503,
@@ -113,10 +127,12 @@ def readyz(db: Session = Depends(get_db)):
 
 @app.get("/health")
 def health_check():
+    live_settings = get_settings()
     return {
         "status": "healthy",
-        "app": settings.app_name,
-        "database_backend": "supabase_pgvector" if settings.supabase_enabled else "sqlite_local",
-        "gemini_enabled": settings.gemini_enabled,
-        "langfuse_enabled": settings.langfuse_enabled,
+        "app": live_settings.app_name,
+        "database_backend": "supabase_pgvector" if live_settings.supabase_enabled else "sqlite_local",
+        "gemini_enabled": live_settings.gemini_enabled and not live_settings.is_benchmark_mock,
+        "langfuse_enabled": live_settings.langfuse_enabled,
+        "mode": "benchmark_mock" if live_settings.is_benchmark_mock else "live",
     }
