@@ -26,16 +26,19 @@ curl http://127.0.0.1:8000/readyz
    ```bash
    LLM_BENCHMARK_MODE=mock REDIS_URL=redis://127.0.0.1:6379/0 RATE_LIMIT_DEFAULT=100000/minute RATE_LIMIT_SUBMIT=100000/minute uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
    ```
-4. Run k6 locally:
+4. Run k6 locally and export the summary JSON for Markdown reporting:
    ```bash
-   k6 run load_tests/burst_10k.js
+   k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" --summary-export load_tests/last_summary.json load_tests/burst_10k.js
+   python load_tests/summarize_k6.py
    ```
+   Paste the formatted output into [BENCHMARK_REPORT.md](./BENCHMARK_REPORT.md).
 
 ## 2. Staging Benchmark
 
 Point `BASE_URL` at your staging deployment (with `LLM_BENCHMARK_MODE=mock` enabled on staging only during the test window):
 ```bash
-BASE_URL=https://staging-api.example.com k6 run load_tests/burst_10k.js
+BASE_URL=https://staging-api.example.com k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" --summary-export load_tests/last_summary.json load_tests/burst_10k.js
+python load_tests/summarize_k6.py
 ```
 
 ## Metrics Reported
