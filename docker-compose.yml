@@ -1,0 +1,84 @@
+# ============================================================================
+# NivaranAI — One-Command Government Handover Stack
+#
+# Quick Start:
+#   1. Copy backend/.env.example -> backend/.env and fill secrets.
+#   2. Database connection:
+#      - Live Supabase Postgres: set SUPABASE_URL + SUPABASE_SERVICE_KEY (and
+#        optionally DATABASE_URL using Supabase Transaction Pooler port 6543
+#        with ?sslmode=require&prepare_threshold=0).
+#      - Local SQLite fallback: leave SUPABASE_URL & DATABASE_URL empty.
+#   3. Boot full stack:
+#      docker compose up --build
+#
+# Services:
+#   - Frontend (Nginx + PWA): http://localhost:5174
+#   - FastAPI Backend:        http://localhost:8000 (/healthz, /readyz)
+#   - Async Worker + DLQ:     consumes redis://redis:6379/0
+#   - Redis:                  persistent AOF queue & cache
+# ============================================================================
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - ./backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.worker"]
+    env_file:
+      - ./backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    ports:
+      - "5174:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redis_data:

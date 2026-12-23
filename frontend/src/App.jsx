@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { LayoutDashboard, Map, Menu, X } from "lucide-react";
 import {
+  API_BASE_URL,
   api,
   clearAuthSession,
   getAuthToken,
@@ -89,8 +90,9 @@ export default function App() {
       }
       setLoadError("");
     } catch (err) {
+      const target = API_BASE_URL || "http://127.0.0.1:8000";
       setLoadError(
-        `Backend unreachable (${err.message}). Start FastAPI at http://127.0.0.1:8000.`
+        `Backend unreachable (${err.message}). Verify FastAPI is running at ${target}.`
       );
     }
   }, []);

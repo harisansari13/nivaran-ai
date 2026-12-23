@@ -1,7 +1,8 @@
 /* NivaranAI Standalone PWA Service Worker
- * Strictly bypasses /api/* and /health so live grievance data is never stale.
+ * Strictly bypasses all /api/* and /health* requests (relative or cross-origin)
+ * so 202 queues, 401/403 responses, and live grievance data are always network-only.
  */
-const CACHE_NAME = "nivaran-ai-shell-v3";
+const CACHE_NAME = "nivaran-ai-shell-v4";
 const SHELL_ASSETS = [
   "/",
   "/index.html",
@@ -37,13 +38,18 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Never cache backend API or health requests, or non-GET calls
-  if (
+  const isApiOrHealth =
     req.method !== "GET" ||
     url.origin !== self.location.origin ||
-    url.pathname.startsWith("/api") ||
-    url.pathname === "/health"
-  ) {
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/api/") ||
+    url.href.includes("/api/") ||
+    url.pathname === "/health" ||
+    url.pathname === "/healthz" ||
+    url.pathname === "/readyz";
+
+  // Network-only: never intercept or cache backend API or health probes
+  if (isApiOrHealth) {
     return;
   }
 
