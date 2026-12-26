@@ -232,6 +232,7 @@ export function StatusBadge({ status, icon: Icon }) {
   const styles = {
     AUTO_RESOLVED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
     RESOLVED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
+    VERIFIED_RESOLVED: "bg-[#2A835F] text-white border-[#2A835F]",
     DISPATCHED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
     HUMAN_REVIEW: "bg-amber-50 text-[#B45309] border-amber-300",
     DISPUTED_REOPENED: "bg-rose-50 text-[#BE123C] border-rose-300",
@@ -246,6 +247,7 @@ export function StatusBadge({ status, icon: Icon }) {
   const dotColors = {
     AUTO_RESOLVED: "bg-[#2A835F]",
     RESOLVED: "bg-[#2A835F]",
+    VERIFIED_RESOLVED: "bg-white",
     DISPATCHED: "bg-[#2A835F]",
     HUMAN_REVIEW: "bg-[#B45309]",
     DISPUTED_REOPENED: "bg-[#BE123C]",

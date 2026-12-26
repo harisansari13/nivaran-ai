@@ -118,6 +118,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  verifyOutcome: (id, payload) =>
+    request(`/api/grievances/${encodeURIComponent(id)}/verify-outcome`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listIncidents: () => request("/api/incidents"),
   confirmIncident: (incidentId, payload) =>
     request(`/api/incidents/${encodeURIComponent(incidentId)}/confirm`, {
@@ -132,9 +137,11 @@ export const api = {
     }),
   listAuditLogs: (actor = "") =>
     request(`/api/audit-logs${actor ? `?actor=${encodeURIComponent(actor)}` : ""}`),
+  verifyAuditLedger: () => request("/api/audit/verify"),
   getTrace: (grievanceId) =>
     request(`/api/traces/${encodeURIComponent(grievanceId)}`),
   getAnalytics: () => request("/api/analytics"),
+  getGovernanceAnalytics: () => request("/api/analytics/governance"),
   uploadDataset: (datasetType, file) => {
     const formData = new FormData();
     formData.append("dataset_type", datasetType);

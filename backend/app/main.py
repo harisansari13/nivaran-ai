@@ -9,8 +9,8 @@ from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.cache import close_async_redis
-from app.config import get_settings
+from app.cache import check_redis_ping, close_async_redis
+from app.config import enforce_production_benchmark_guard, get_settings
 from app.database import SessionLocal, get_db, get_store, init_db
 from app.routes import auth, datasets, grievances, operations
 from app.security import get_jwt_secret, limiter
@@ -22,8 +22,9 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Fail loudly on startup if APP_ENV=production and JWT_SECRET_KEY is missing/weak
+    # Fail loudly on startup if APP_ENV=production and JWT_SECRET_KEY is missing/weak or mock mode active
     get_jwt_secret()
+    enforce_production_benchmark_guard()
 
     init_db()
     if not settings.supabase_enabled:
@@ -94,6 +95,18 @@ app.include_router(grievances.router)
 app.include_router(operations.router)
 
 
+@app.get("/")
+def root():
+    """Lightweight root metadata endpoint with zero database or LLM calls."""
+    return {
+        "service": "NivaranAI API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/healthz",
+        "ready": "/readyz",
+    }
+
+
 @app.get("/healthz")
 def healthz():
     """Fast liveness probe with zero database or LLM calls."""
@@ -101,8 +114,8 @@ def healthz():
 
 
 @app.get("/readyz")
-def readyz(db: Session = Depends(get_db)):
-    """Readiness probe verifying database connectivity (returns 503 if unreachable)."""
+async def readyz(db: Session = Depends(get_db)):
+    """Readiness probe verifying database connectivity and truthful Redis reachability."""
     live_settings = get_settings()
     try:
         store = get_store(db)
@@ -112,11 +125,22 @@ def readyz(db: Session = Depends(get_db)):
         else:
             db.execute(text("SELECT 1"))
             backend = "sqlite_local"
+
+        if live_settings.redis_enabled:
+            redis_ok = await check_redis_ping(timeout_s=1.0)
+            queue_backend = "redis" if redis_ok else "redis_unreachable_fallback"
+            probe_status = "ready" if redis_ok else "degraded"
+        else:
+            redis_ok = False
+            queue_backend = "in_process_asyncio"
+            probe_status = "ready"
+
         return {
-            "status": "ready",
+            "status": probe_status,
             "database_backend": backend,
             "mode": "benchmark_mock" if live_settings.is_benchmark_mock else "live",
-            "queue_backend": "redis" if live_settings.redis_enabled else "in_process_asyncio",
+            "redis_reachable": redis_ok,
+            "queue_backend": queue_backend,
         }
     except Exception as exc:
         return JSONResponse(

@@ -47,14 +47,29 @@ def get_broad_taluka_coords(taluka: str, seed_text: str = "") -> Tuple[float, fl
 
 
 def mask_pii(text: str) -> str:
-    """Redact phone numbers, Aadhaar-like digits, and emails from text."""
+    """Redact Indian mobile numbers, Aadhaar-like 12-digit numbers, and emails from text."""
     if not text:
         return ""
     masked = re.sub(
         r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", "[EMAIL_REDACTED]", text
     )
-    masked = re.sub(r"(\+91[-\s]?)?\b[6-9]\d{9}\b", "[PHONE_REDACTED]", masked)
-    masked = re.sub(r"\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b", "[ID_REDACTED]", masked)
+    # 12-digit Aadhaar-like numbers (ASCII or Devanagari, with optional spaces/hyphens)
+    masked = re.sub(
+        r"(?<![\d०-९])[\d०-९]{4}[-\s]?[\d०-९]{4}[-\s]?[\d०-९]{4}(?![\d०-९])",
+        "[ID_REDACTED]",
+        masked,
+    )
+    # Indian mobile numbers (+91 / 91 / 0 optional, 10 digits with optional spaces/hyphens)
+    masked = re.sub(
+        r"(?<![\d०-९])(?:\+?91[-\s]?|0)?[6-9६-९][\d०-९]{4}[-\s]?[\d०-९]{5}(?![\d०-९])",
+        "[PHONE_REDACTED]",
+        masked,
+    )
+    masked = re.sub(
+        r"(?<![\d०-९])(?:\+?91[-\s]?|0)?[6-9६-९][\d०-९]{2}[-\s][\d०-९]{3}[-\s][\d०-९]{4}(?![\d०-९])",
+        "[PHONE_REDACTED]",
+        masked,
+    )
     return masked
 
 

@@ -94,9 +94,16 @@ function getAsyncLifecyclePill(lifecycleState) {
   }
   if (lc === "AUTO_RESOLVED") {
     return {
-      label: "Auto Resolved",
+      label: "AI Proposed — Awaiting Verification",
       isProcessing: false,
       style: "border-[#2A835F]/40 bg-[#2A835F]/10 text-[#2A835F]",
+    };
+  }
+  if (lc === "VERIFIED_RESOLVED") {
+    return {
+      label: "Citizen Verified Closed",
+      isProcessing: false,
+      style: "border-[#2A835F] bg-[#2A835F] text-white",
     };
   }
   if (lc === "DEAD_LETTER") {
@@ -144,6 +151,7 @@ const HOW_IT_WORKS_STEPS = [
 ];
 
 const MAX_COMPLAINT_LENGTH = 4000;
+const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE !== "false";
 
 const LANGUAGE_OPTIONS = [
   { id: "auto", label: "Auto" },
@@ -206,6 +214,8 @@ export default function CitizenPortal({
   const [showDisputeBox, setShowDisputeBox] = useState(false);
   const [disputeError, setDisputeError] = useState("");
   const [disputing, setDisputing] = useState(false);
+  const [verifyFeedback, setVerifyFeedback] = useState("");
+  const [verifyingOutcome, setVerifyingOutcome] = useState(false);
   const [trackMsg, setTrackMsg] = useState("");
   const [recentTickets, setRecentTickets] = useState(() => loadRecentTickets());
   const [copiedId, setCopiedId] = useState("");
@@ -379,7 +389,7 @@ export default function CitizenPortal({
       ? "active"
       : "pending",
     isRoutedDone ? "done" : isRoutingInProgress ? "active" : "pending",
-    ["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper)
+    ["RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED"].includes(trackedStatusUpper)
       ? "done"
       : submittedResult?.grievance?.grievance_id || trackedGrievance?.grievance_id
       ? "active"
@@ -512,7 +522,11 @@ export default function CitizenPortal({
           confirmed_locality: confirmedLocality,
           confirmed_urgency: confirmedUrgency,
           confirmed_summary: finalSummary,
-          simulated_hours_ago: Number(simulatedHoursAgo) || 0,
+          simulated_hours_ago: IS_DEMO_MODE ? Number(simulatedHoursAgo) || 0 : 0,
+          ai_predicted_category: draftResult?.draft?.suggested_category_id || null,
+          ai_predicted_department: draftResult?.draft?.responsible_department_id || null,
+          ai_predicted_priority: draftResult?.draft?.urgency || null,
+          detected_language: draftResult?.draft?.original_language || null,
         },
         draftIdempotencyKey
       );
@@ -668,6 +682,38 @@ export default function CitizenPortal({
     }
   };
 
+  const handleVerifyOutcome = async (verified) => {
+    if (!trackedGrievance || verifyingOutcome) return;
+    setVerifyingOutcome(true);
+    setTrackMsg("");
+    setDisputeError("");
+    try {
+      const res = await api.verifyOutcome(trackedGrievance.grievance_id, {
+        verified,
+        feedback: verifyFeedback.trim() || undefined,
+      });
+      setTrackedGrievance(res.grievance);
+      if (res.grievance) {
+        syncRecentTicketStatus(
+          res.grievance.grievance_id,
+          res.grievance.category,
+          res.grievance.status
+        );
+      }
+      setVerifyFeedback("");
+      setTrackMsg(
+        verified
+          ? `Outcome confirmed closed by citizen (${res.grievance.grievance_id}).`
+          : `Reopened and escalated (${res.escalation_work_order?.work_order_id || "DISPUTED_REOPENED"}).`
+      );
+      onSubmitted?.();
+    } catch (err) {
+      setTrackMsg(err.message || "Unable to record outcome verification right now.");
+    } finally {
+      setVerifyingOutcome(false);
+    }
+  };
+
   const selectedCategoryMeta =
     categories.find((c) => c.category_id === confirmedCatId) || null;
 
@@ -741,7 +787,8 @@ export default function CitizenPortal({
               </span>
             </div>
 
-            {/* Sample Complaints */}
+            {/* Sample Complaints (hidden when VITE_DEMO_MODE=false) */}
+            {IS_DEMO_MODE && (
             <div className="mt-4">
               <div className="mt-1 mb-3 text-xs font-semibold text-[#36415A]/80">
                 Try a sample complaint
@@ -825,6 +872,7 @@ export default function CitizenPortal({
                 </motion.button>
               </motion.div>
             </div>
+            )}
 
             <div className="mt-4 space-y-3.5">
               {/* Airy Textarea + Toolbar (Counter, Clear, Labeled Voice Button) */}
@@ -970,6 +1018,7 @@ export default function CitizenPortal({
                     </span>
                   </div>
 
+                  {IS_DEMO_MODE && (
                   <div className="flex flex-col items-start sm:items-end">
                     <button
                       type="button"
@@ -990,8 +1039,10 @@ export default function CitizenPortal({
                       )}
                     </button>
                   </div>
+                  )}
                 </div>
 
+                {IS_DEMO_MODE && (
                 <AnimatePresence initial={false}>
                   {showDemoControls && (
                     <motion.div
@@ -1045,6 +1096,7 @@ export default function CitizenPortal({
                     </motion.div>
                   )}
                 </AnimatePresence>
+                )}
               </div>
             </div>
           </section>
@@ -1650,10 +1702,84 @@ export default function CitizenPortal({
                   </div>
                 </div>
 
-                {trackedGrievance.resolution_text && (
-                  <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-2.5 text-[#2A835F]">
-                    <span className="font-bold">Resolution:</span>{" "}
-                    {trackedGrievance.resolution_text}
+                {trackedGrievance.ai_disclosure && (
+                  <div className="rounded-lg border border-[#78BAC6] bg-[#9ED3DC]/25 px-3 py-2 text-[11px] leading-relaxed text-[#36415A]">
+                    <span className="font-bold">AI Assistance Disclosure:</span>{" "}
+                    {trackedGrievance.ai_disclosure}
+                  </div>
+                )}
+
+                {trackedStatusUpper === "AUTO_RESOLVED" && (
+                  <div className="rounded-lg border border-[#78BAC6] bg-[#9ED3DC]/25 px-3 py-2 text-[11px] font-semibold text-[#36415A]">
+                    AI Proposed Resolution — Awaiting Citizen Verification
+                  </div>
+                )}
+
+                {(trackedGrievance.corrective_action_note || trackedGrievance.resolution_text) && (
+                  <div className="space-y-1 rounded-lg border border-[#2A835F]/35 bg-[#ECFDF5] p-2.5 text-[#2A835F]">
+                    <div>
+                      <span className="font-bold">Corrective Action Taken:</span>{" "}
+                      {trackedGrievance.corrective_action_note || trackedGrievance.resolution_text}
+                    </div>
+                    {(trackedGrievance.resolved_by || trackedGrievance.work_order_ref) && (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#36415A]/80">
+                        {trackedGrievance.resolved_by && (
+                          <span>
+                            Accountable Officer: <b>{trackedGrievance.resolved_by}</b>
+                          </span>
+                        )}
+                        {trackedGrievance.work_order_ref && (
+                          <span className="font-mono">
+                            Ref: <b>{trackedGrievance.work_order_ref}</b>
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Two-Key Citizen Verification Gate when Disposed */}
+                {["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper) &&
+                  !trackedGrievance.citizen_verified && (
+                    <div className="space-y-2.5 rounded-xl border border-[#2A835F]/35 bg-white p-3">
+                      <div className="text-xs font-bold text-[#36415A]">
+                        Verify Substantive Outcome
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={verifyFeedback}
+                        onChange={(e) => setVerifyFeedback(e.target.value)}
+                        placeholder="Optional feedback on action delivered..."
+                        className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-3 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <DisplacementButton
+                          type="button"
+                          variant="emerald"
+                          disabled={verifyingOutcome}
+                          onClick={() => handleVerifyOutcome(true)}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Action Delivered (Confirm Closed)
+                        </DisplacementButton>
+                        <DisplacementButton
+                          type="button"
+                          variant="dangerOutline"
+                          disabled={verifyingOutcome}
+                          onClick={() => handleVerifyOutcome(false)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Not Fixed Yet (Reopen &amp; Escalate)
+                        </DisplacementButton>
+                      </div>
+                    </div>
+                  )}
+
+                {(trackedStatusUpper === "VERIFIED_RESOLVED" || trackedGrievance.citizen_verified) && (
+                  <div className="flex items-center gap-2 rounded-lg border border-[#2A835F]/40 bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#2A835F]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>Citizen-Verified Closure Confirmed</span>
                   </div>
                 )}
 
@@ -1685,7 +1811,7 @@ export default function CitizenPortal({
                         Dispute reopened — escalated for mandatory human officer review.
                       </span>
                     </div>
-                  ) : !showDisputeBox ? (
+                  ) : trackedStatusUpper === "VERIFIED_RESOLVED" || trackedGrievance.citizen_verified ? null : !showDisputeBox ? (
                     <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <span className="font-medium text-[#36415A]/80">
                         {["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper)

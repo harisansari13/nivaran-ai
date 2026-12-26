@@ -26,6 +26,13 @@ class GrievanceGraphState(TypedDict, total=False):
     confirmed_urgency: Optional[str]
     confirmed_summary: Optional[str]
     submission_date: datetime
+    ai_predicted_category: Optional[str]
+    ai_predicted_department: Optional[str]
+    ai_predicted_priority: Optional[str]
+    detected_language: Optional[str]
+    human_overridden: bool
+    override_fields: List[str]
+    override_source: Optional[str]
 
     # Node 1: intake_node
     ai_summary: str
@@ -111,6 +118,10 @@ def run_grievance_pipeline(payload: Dict[str, Any], store: DataStore) -> Grievan
         "confirmed_summary": payload.get("confirmed_summary"),
         "submission_date": payload.get("submission_date") or datetime.now(timezone.utc),
         "already_persisted": bool(payload.get("already_persisted", False)),
+        "ai_predicted_category": payload.get("ai_predicted_category"),
+        "ai_predicted_department": payload.get("ai_predicted_department"),
+        "ai_predicted_priority": payload.get("ai_predicted_priority"),
+        "detected_language": payload.get("detected_language"),
     }
 
     callbacks = tracer.get_langchain_callbacks()

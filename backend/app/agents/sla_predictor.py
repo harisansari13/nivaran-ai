@@ -65,7 +65,7 @@ def evaluate_sla_intelligence(
     open_same_area = [
         g
         for g in store.list_grievances(category_id=category_id, taluka=taluka)
-        if (g.get("status") or "").upper() not in {"RESOLVED", "AUTO_RESOLVED", "CLOSED"}
+        if (g.get("status") or "").upper() not in {"RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED", "CLOSED"}
     ]
 
     chronic_recurrence = (

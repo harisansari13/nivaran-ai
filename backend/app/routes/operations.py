@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.agents.action_agent import dispatch_work_order, record_audit_entry
+from app.agents.action_agent import dispatch_work_order, record_audit_entry, verify_audit_ledger
 from app.cache import (
     CACHE_KEY_ANALYTICS_OFFICER,
     CACHE_KEY_ANALYTICS_PUBLIC,
@@ -209,6 +209,18 @@ def list_audit_logs(
     return {"count": len(enriched), "audit_logs": enriched}
 
 
+@router.get("/audit/verify")
+@limiter.limit(settings.rate_limit_default)
+def verify_audit_chain_endpoint(
+    request: Request,
+    _optional_user: Optional[AuthenticatedUser] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """Read-only SHA-256 hash-chain audit verifier returning tamper-evidence report (zero PII)."""
+    store = get_store(db)
+    return verify_audit_ledger(store)
+
+
 @router.delete("/audit-logs")
 @router.put("/audit-logs")
 @router.patch("/audit-logs")
@@ -343,6 +355,98 @@ async def get_public_gis_centroids(
     return payload
 
 
+def _normalize_lang_bucket(g: Dict[str, Any]) -> str:
+    raw = str(g.get("detected_language") or g.get("original_language") or "").strip().lower()
+    if raw in {"mr", "marathi"}:
+        return "MR"
+    if raw in {"hi", "hindi", "hinglish"}:
+        return "HI"
+    if raw in {"en", "english"}:
+        return "EN"
+    return "OTHER"
+
+
+def _compute_governance_telemetry(grievances: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compute language-wise AI agreement vs human override rates and two-key disposal vs verified rates."""
+    buckets: Dict[str, Dict[str, Any]] = {
+        lang: {"total": 0, "overridden": 0, "conf_sum": 0.0}
+        for lang in ("MR", "HI", "EN", "OTHER")
+    }
+    disposed_statuses = {"RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED", "CLOSED"}
+    total_grievances = len(grievances)
+    admin_disposed = 0
+    citizen_verified = 0
+    disputed_reopened = 0
+
+    for g in grievances:
+        lang_key = _normalize_lang_bucket(g)
+        b = buckets[lang_key]
+        b["total"] += 1
+        if bool(g.get("human_overridden")):
+            b["overridden"] += 1
+        b["conf_sum"] += float(g.get("ai_confidence") or 0.0)
+
+        st = str(g.get("status") or "").upper()
+        if st in disposed_statuses:
+            admin_disposed += 1
+        if bool(g.get("citizen_verified")) or st == "VERIFIED_RESOLVED":
+            citizen_verified += 1
+        if st == "DISPUTED_REOPENED":
+            disputed_reopened += 1
+
+    language_accuracy: Dict[str, Dict[str, Any]] = {}
+    for lang, b in buckets.items():
+        tot = b["total"]
+        ov = b["overridden"]
+        agree = max(0, tot - ov)
+        language_accuracy[lang] = {
+            "total_cases": tot,
+            "ai_agreement_count": agree,
+            "human_override_count": ov,
+            "ai_agreement_rate_pct": round((agree / tot) * 100.0, 1) if tot > 0 else 0.0,
+            "human_override_rate_pct": round((ov / tot) * 100.0, 1) if tot > 0 else 0.0,
+            "avg_confidence": round(b["conf_sum"] / tot, 3) if tot > 0 else 0.0,
+        }
+
+    return {
+        "language_accuracy": language_accuracy,
+        "outcome_metrics": {
+            "total_grievances": total_grievances,
+            "administrative_disposal_count": admin_disposed,
+            "administrative_disposal_rate_pct": (
+                round((admin_disposed / total_grievances) * 100.0, 1)
+                if total_grievances > 0
+                else 0.0
+            ),
+            "citizen_verified_count": citizen_verified,
+            "citizen_verified_rate_pct": (
+                round((citizen_verified / admin_disposed) * 100.0, 1)
+                if admin_disposed > 0
+                else 0.0
+            ),
+            "citizen_verified_of_total_pct": (
+                round((citizen_verified / total_grievances) * 100.0, 1)
+                if total_grievances > 0
+                else 0.0
+            ),
+            "disputed_reopened_count": disputed_reopened,
+        },
+    }
+
+
+@router.get("/analytics/governance")
+@limiter.limit(settings.rate_limit_default)
+def get_governance_analytics(
+    request: Request,
+    _optional_user: Optional[AuthenticatedUser] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    """Anonymized AI-vs-human override telemetry and disposal-vs-verified outcome metrics."""
+    store = get_store(db)
+    grievances = store.list_grievances()
+    return _compute_governance_telemetry(grievances)
+
+
 @router.get("/analytics")
 @limiter.limit(settings.rate_limit_default)
 async def get_dashboard_analytics(
@@ -410,13 +514,17 @@ async def get_dashboard_analytics(
             }
         )
 
+    governance = _compute_governance_telemetry(grievances)
+
     payload = {
         "kpis": {
             "total_live_grievances": len(grievances),
             "human_review_queue": sum(
                 1 for g in grievances if g.get("status") in {"HUMAN_REVIEW", "DISPUTED_REOPENED"}
             ),
-            "auto_resolved_count": sum(1 for g in grievances if g.get("status") == "AUTO_RESOLVED"),
+            "auto_resolved_count": sum(
+                1 for g in grievances if g.get("status") in {"AUTO_RESOLVED", "VERIFIED_RESOLVED"}
+            ),
             "sensitive_cases": sum(1 for g in grievances if g.get("sensitive")),
             "sla_alerts_count": len(sla_alerts),
             "incident_clusters_count": len(incidents),
@@ -424,6 +532,7 @@ async def get_dashboard_analytics(
             "work_orders_count": len(work_orders),
             "historical_rag_records": len(history_rows),
         },
+        "governance": governance,
         "sla_alerts": sla_alerts if is_officer else [],
         "gis_markers": gis_markers,
         "note": "GIS coordinates represent broad Taluka centroids only; PII is never exposed.",

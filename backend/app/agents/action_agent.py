@@ -1,12 +1,120 @@
-"""Node 5 — Autonomous Action, Mock Work-Orders, Escalations & Audit Logs."""
+"""Node 5 — Autonomous Action, Mock Work-Orders, Escalations & Hash-Chained Audit Logs."""
 
+import hashlib
+import json
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.database import DataStore
+from app.extensions.post_hooks import run_post_hooks_sync
 from app.utils import TraceRecorder, mask_pii
+
+_AUDIT_CHAIN_LOCK = threading.Lock()
+
+
+def _normalize_audit_timestamp(ts_val: Any) -> Tuple[datetime, str]:
+    """Normalize timestamp to UTC whole-second ISO ('YYYY-MM-DDTHH:MM:SSZ') for cross-DB hashing."""
+    if isinstance(ts_val, datetime):
+        dt = ts_val if ts_val.tzinfo else ts_val.replace(tzinfo=timezone.utc)
+    elif ts_val:
+        s = str(ts_val).strip()
+        try:
+            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            dt = datetime.now(timezone.utc)
+    else:
+        dt = datetime.now(timezone.utc)
+    dt = dt.astimezone(timezone.utc).replace(microsecond=0)
+    return dt, dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def compute_audit_hashes(
+    *,
+    prev_hash: str,
+    actor_type: str,
+    actor_id: str,
+    action: str,
+    affected_id: str,
+    policy_rule: str,
+    reasoning: str,
+    timestamp_iso: str,
+) -> Tuple[str, str]:
+    """Compute canonical SHA-256 (payload_hash, entry_hash) for tamper-evident audit chaining."""
+    canonical = {
+        "actor_type": actor_type or "",
+        "actor_id": actor_id or "",
+        "action": action or "",
+        "affected_id": affected_id or "",
+        "policy_rule": policy_rule or "",
+        "reasoning": reasoning or "",
+        "timestamp": timestamp_iso,
+    }
+    encoded = json.dumps(
+        canonical, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    ).encode("utf-8")
+    payload_hash = hashlib.sha256(encoded).hexdigest()
+    entry_hash = hashlib.sha256(f"{prev_hash}:{payload_hash}".encode("utf-8")).hexdigest()
+    return payload_hash, entry_hash
+
+
+def verify_audit_ledger(store: DataStore) -> Dict[str, Any]:
+    """Sequentially verify SHA-256 hash-chained audit logs, skipping legacy unhashed entries safely."""
+    rows = store.list_audit_logs_chronological(limit=5000)
+    expected_prev = "GENESIS"
+    verified_chain_entries = 0
+    legacy_unhashed_entries = 0
+    first_tampered_id: Optional[str] = None
+    head_hash: Optional[str] = None
+    valid = True
+
+    for row in rows:
+        stored_entry = row.get("entry_hash")
+        stored_payload = row.get("payload_hash")
+        stored_prev = row.get("prev_hash")
+
+        if not stored_entry and not stored_payload and not stored_prev:
+            legacy_unhashed_entries += 1
+            continue
+
+        _, ts_iso = _normalize_audit_timestamp(row.get("created_at"))
+        recomputed_payload, recomputed_entry = compute_audit_hashes(
+            prev_hash=expected_prev,
+            actor_type=str(row.get("actor") or ""),
+            actor_id=str(row.get("model_or_agent") or ""),
+            action=str(row.get("tool_or_action") or ""),
+            affected_id=str(row.get("grievance_id") or ""),
+            policy_rule=str(row.get("policy_rule_applied") or ""),
+            reasoning=str(row.get("reasoning") or ""),
+            timestamp_iso=ts_iso,
+        )
+
+        if (
+            stored_prev != expected_prev
+            or stored_payload != recomputed_payload
+            or stored_entry != recomputed_entry
+        ):
+            valid = False
+            first_tampered_id = str(row.get("log_id"))
+            break
+
+        verified_chain_entries += 1
+        expected_prev = str(stored_entry)
+        head_hash = str(stored_entry)
+
+    return {
+        "valid": valid,
+        "total_entries": len(rows),
+        "verified_chain_entries": verified_chain_entries,
+        "legacy_unhashed_entries": legacy_unhashed_entries,
+        "first_tampered_id": first_tampered_id,
+        "head_hash": head_hash,
+        "verified_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 def record_audit_entry(
@@ -19,18 +127,38 @@ def record_audit_entry(
     policy_rule_applied: str,
     reasoning: str,
 ) -> Dict[str, Any]:
-    """Insert an immutable, PII-safe audit entry into audit_logs."""
-    return store.insert_audit_log(
-        {
-            "grievance_id": grievance_id,
-            "actor": actor,
-            "model_or_agent": model_or_agent,
-            "confidence": round(float(confidence), 3) if confidence is not None else None,
-            "tool_or_action": tool_or_action,
-            "policy_rule_applied": policy_rule_applied,
-            "reasoning": mask_pii(reasoning),
-        }
-    )
+    """Insert an immutable, PII-safe, SHA-256 hash-chained audit entry into audit_logs."""
+    safe_reasoning = mask_pii(reasoning)
+    with _AUDIT_CHAIN_LOCK:
+        ts_dt, ts_iso = _normalize_audit_timestamp(datetime.now(timezone.utc))
+        latest = store.get_latest_chained_audit_log()
+        prev_hash = str(latest["entry_hash"]) if (latest and latest.get("entry_hash")) else "GENESIS"
+        payload_hash, entry_hash = compute_audit_hashes(
+            prev_hash=prev_hash,
+            actor_type=actor,
+            actor_id=model_or_agent or "",
+            action=tool_or_action,
+            affected_id=grievance_id or "",
+            policy_rule=policy_rule_applied or "",
+            reasoning=safe_reasoning,
+            timestamp_iso=ts_iso,
+        )
+        created_val: Any = ts_iso if store.using_supabase else ts_dt
+        return store.insert_audit_log(
+            {
+                "grievance_id": grievance_id,
+                "actor": actor,
+                "model_or_agent": model_or_agent,
+                "confidence": round(float(confidence), 3) if confidence is not None else None,
+                "tool_or_action": tool_or_action,
+                "policy_rule_applied": policy_rule_applied,
+                "reasoning": safe_reasoning,
+                "created_at": created_val,
+                "prev_hash": prev_hash,
+                "payload_hash": payload_hash,
+                "entry_hash": entry_hash,
+            }
+        )
 
 
 def dispatch_work_order(
@@ -122,6 +250,13 @@ def action_node(
         "resolution_text": state.get("resolution_text"),
         "embedding": state.get("embedding"),
         "submission_date": sub_val,
+        "ai_predicted_category": state.get("ai_predicted_category"),
+        "ai_predicted_department": state.get("ai_predicted_department"),
+        "ai_predicted_priority": state.get("ai_predicted_priority"),
+        "detected_language": state.get("detected_language") or state.get("original_language"),
+        "human_overridden": bool(state.get("human_overridden", False)),
+        "override_fields": state.get("override_fields") or [],
+        "override_source": state.get("override_source"),
     }
 
     already_persisted = bool(state.get("already_persisted"))
@@ -191,6 +326,16 @@ def action_node(
 
     # Flip grievance to terminal status only AFTER work-orders, audit logs, and traces are persisted
     created_grievance = store.upsert_grievance(grievance_record)
+
+    hook_context = {
+        "grievance": {k: v for k, v in created_grievance.items() if k != "embedding"},
+        "work_orders": created_work_orders,
+        "status": state["status"],
+        "trace_id": trace_id,
+    }
+    run_post_hooks_sync("post_submission", hook_context)
+    if state["status"] in {"AUTO_RESOLVED", "RESOLVED"}:
+        run_post_hooks_sync("post_resolution", hook_context)
 
     return {
         **state,

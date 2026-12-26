@@ -135,7 +135,10 @@ export default function App() {
 
   const activeOfficerQueueCount = authUser
     ? grievances.filter(
-        (g) => !["RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes((g.status || "").toUpperCase())
+        (g) =>
+          !["RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED", "CLOSED"].includes(
+            (g.status || "").toUpperCase()
+          )
       ).length
     : null;
 

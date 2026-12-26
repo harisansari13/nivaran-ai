@@ -78,8 +78,10 @@ export default function OfficerDashboard({
   const [actionBanner, setActionBanner] = useState(null);
   const [guardrailAlert, setGuardrailAlert] = useState(null);
   const [assignDrafts, setAssignDrafts] = useState({});
+  const [resolveDrafts, setResolveDrafts] = useState({});
 
   const kpis = analytics?.kpis || {};
+  const governance = analytics?.governance || null;
   const slaAlerts = analytics?.sla_alerts || [];
 
   const incidentById = useMemo(() => {
@@ -182,17 +184,51 @@ export default function OfficerDashboard({
 
   const handleStatusChange = async (grievanceId, status, aiAutoClosed = false) => {
     setActionBanner(null);
+    const resDraft = resolveDrafts[grievanceId] || {
+      corrective_action_note: "",
+      work_order_ref: "",
+      error: "",
+    };
+
+    if (status === "RESOLVED" && !aiAutoClosed) {
+      const noteTrimmed = (resDraft.corrective_action_note || "").trim();
+      if (noteTrimmed.length < 5) {
+        setResolveDrafts({
+          ...resolveDrafts,
+          [grievanceId]: {
+            ...resDraft,
+            error: "Enter Corrective Action Taken (minimum 5 characters) before resolving.",
+          },
+        });
+        return;
+      }
+    }
+
     try {
       const res = await api.updateStatus(grievanceId, {
         status,
         officer_name: aiAutoClosed ? "ai_auto_closer_test" : "District Review Officer",
         ai_auto_closed: aiAutoClosed,
+        corrective_action_note:
+          status === "RESOLVED" && !aiAutoClosed
+            ? resDraft.corrective_action_note.trim()
+            : undefined,
+        work_order_ref:
+          status === "RESOLVED" && !aiAutoClosed && resDraft.work_order_ref?.trim()
+            ? resDraft.work_order_ref.trim()
+            : undefined,
         resolution_text:
-          status === "RESOLVED"
-            ? "Verified & resolved by District Review Officer."
+          status === "RESOLVED" && !aiAutoClosed
+            ? resDraft.corrective_action_note.trim()
             : undefined,
       });
       const updatedStatus = res?.grievance?.status || status;
+      if (status === "RESOLVED") {
+        setResolveDrafts((prev) => ({
+          ...prev,
+          [grievanceId]: { corrective_action_note: "", work_order_ref: "", error: "" },
+        }));
+      }
       showBanner("success", `Updated ${grievanceId} — Status: ${updatedStatus}.`);
       onRefresh();
     } catch (err) {
@@ -459,6 +495,79 @@ export default function OfficerDashboard({
               );
             })}
           </motion.div>
+
+          {/* AI Governance & Language Accuracy Panel */}
+          {governance && (
+            <section className={`p-5 ${cardClass}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#36415A]/15 pb-3.5">
+                <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#36415A]">
+                  <ShieldCheck className="h-4 w-4 text-[#2A835F]" />
+                  AI Governance &amp; Language Accuracy
+                </h3>
+                <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+                  <span className="rounded-md border border-[#36415A]/20 bg-[#F7FAFB] px-2.5 py-1 font-semibold text-[#36415A]">
+                    Administrative Disposal Rate:{" "}
+                    <strong className="font-mono text-[#36415A]">
+                      {governance.outcome_metrics?.administrative_disposal_rate_pct ?? 0}%
+                    </strong>{" "}
+                    ({governance.outcome_metrics?.administrative_disposal_count ?? 0}/
+                    {governance.outcome_metrics?.total_grievances ?? 0})
+                  </span>
+                  <span className="rounded-md border border-[#2A835F]/35 bg-[#ECFDF5] px-2.5 py-1 font-semibold text-[#2A835F]">
+                    Citizen-Verified Outcome Rate:{" "}
+                    <strong className="font-mono">
+                      {governance.outcome_metrics?.citizen_verified_rate_pct ?? 0}%
+                    </strong>{" "}
+                    ({governance.outcome_metrics?.citizen_verified_count ?? 0}/
+                    {governance.outcome_metrics?.administrative_disposal_count ?? 0})
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {["MR", "HI", "EN", "OTHER"].map((langCode) => {
+                  const row = governance.language_accuracy?.[langCode] || {
+                    total_cases: 0,
+                    ai_agreement_rate_pct: 0,
+                    human_override_rate_pct: 0,
+                    avg_confidence: 0,
+                  };
+                  const langLabel =
+                    langCode === "MR"
+                      ? "Marathi (MR)"
+                      : langCode === "HI"
+                      ? "Hindi (HI)"
+                      : langCode === "EN"
+                      ? "English (EN)"
+                      : "Other / Auto";
+                  return (
+                    <div
+                      key={langCode}
+                      className="rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#36415A]">{langLabel}</span>
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-[#36415A]/75">
+                          {row.total_cases} case{row.total_cases === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between font-mono text-[11px] tabular-nums">
+                        <span className="font-semibold text-[#2A835F]">
+                          AI Agree: {row.ai_agreement_rate_pct}%
+                        </span>
+                        <span className="font-semibold text-[#B45309]">
+                          Override: {row.human_override_rate_pct}%
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] font-mono tabular-nums text-[#36415A]/70">
+                        Avg Conf: {(Number(row.avg_confidence || 0) * 100).toFixed(0)}%
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Persistent Inline Policy Guardrail Blocked (403) Banner */}
           <AnimatePresence>
@@ -746,6 +855,14 @@ export default function OfficerDashboard({
                           {g.identity_hiding && (
                             <StatusBadge status="IDENTITY HIDDEN" icon={Lock} />
                           )}
+                          {g.human_overridden && (
+                            <span
+                              title={`Overridden via ${g.override_source || "Human Review"}`}
+                              className="rounded-md border border-[#78BAC6] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[10px] font-bold text-[#36415A]"
+                            >
+                              Human Override ({(g.override_fields || []).join(", ") || "routed"})
+                            </span>
+                          )}
                         </div>
 
                         <div className="mt-2 text-xs text-[#36415A]/75">
@@ -788,10 +905,23 @@ export default function OfficerDashboard({
                             <b className="text-[#36415A]">Complaint:</b>{" "}
                             {g.complaint_text}
                           </p>
-                          {g.resolution_text && (
-                            <p className="mt-2.5 rounded-lg border border-[#2A835F]/35 bg-[#2A835F]/10 p-2.5 text-[#2A835F]">
-                              <b>Resolution:</b> {g.resolution_text}
-                            </p>
+                          {(g.corrective_action_note || g.resolution_text) && (
+                            <div className="mt-2.5 space-y-1 rounded-lg border border-[#2A835F]/35 bg-[#2A835F]/10 p-2.5 text-[#2A835F]">
+                              <div>
+                                <b>
+                                  {g.status === "AUTO_RESOLVED"
+                                    ? "AI Proposed Resolution (Awaiting Citizen Verification):"
+                                    : "Corrective Action Taken:"}
+                                </b>{" "}
+                                {g.corrective_action_note || g.resolution_text}
+                              </div>
+                              {(g.resolved_by || g.work_order_ref) && (
+                                <div className="text-[11px] text-[#36415A]/80">
+                                  {g.resolved_by ? `By ${g.resolved_by}` : ""}{" "}
+                                  {g.work_order_ref ? `· Ref: ${g.work_order_ref}` : ""}
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
 
@@ -886,6 +1016,55 @@ export default function OfficerDashboard({
                               <UserCheck className="h-3.5 w-3.5" /> Assign
                             </DisplacementButton>
                           </div>
+                        </div>
+
+                        <div className="space-y-2 border-t border-[#36415A]/15 pt-3">
+                          <label className="block text-[11px] font-semibold text-[#36415A]">
+                            Corrective Action Taken (required to resolve)
+                          </label>
+                          <textarea
+                            rows={2}
+                            maxLength={500}
+                            value={
+                              resolveDrafts[g.grievance_id]?.corrective_action_note || ""
+                            }
+                            onChange={(e) =>
+                              setResolveDrafts({
+                                ...resolveDrafts,
+                                [g.grievance_id]: {
+                                  ...(resolveDrafts[g.grievance_id] || {}),
+                                  corrective_action_note: e.target.value,
+                                  error: "",
+                                },
+                              })
+                            }
+                            placeholder="Document field action taken (min 5 chars)..."
+                            className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-white px-2.5 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                          />
+                          <input
+                            type="text"
+                            maxLength={64}
+                            value={resolveDrafts[g.grievance_id]?.work_order_ref || ""}
+                            onChange={(e) =>
+                              setResolveDrafts({
+                                ...resolveDrafts,
+                                [g.grievance_id]: {
+                                  ...(resolveDrafts[g.grievance_id] || {}),
+                                  work_order_ref: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder="Optional Work-Order / Proof Ref (e.g. WO-1234)"
+                            className="w-full rounded-lg border-[1.5px] border-[#36415A]/35 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                          />
+                          {resolveDrafts[g.grievance_id]?.error && (
+                            <div
+                              role="alert"
+                              className="rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#BE123C]"
+                            >
+                              {resolveDrafts[g.grievance_id].error}
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap gap-2 border-t border-[#36415A]/15 pt-3">

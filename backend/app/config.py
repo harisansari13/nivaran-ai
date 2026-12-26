@@ -124,3 +124,12 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def enforce_production_benchmark_guard() -> None:
+    """Fail fast if APP_ENV=production attempts to run with LLM_BENCHMARK_MODE=mock."""
+    live_settings = get_settings()
+    if live_settings.is_production and live_settings.is_benchmark_mock:
+        raise RuntimeError(
+            "Security/Deployment Error: LLM_BENCHMARK_MODE=mock cannot be enabled when APP_ENV=production."
+        )

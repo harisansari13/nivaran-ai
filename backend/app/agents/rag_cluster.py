@@ -11,7 +11,7 @@ from app.utils import TraceRecorder, cosine_similarity, embed_text, mask_pii
 
 settings = get_settings()
 
-CLOSED_STATUSES = {"RESOLVED", "AUTO_RESOLVED", "CLOSED"}
+CLOSED_STATUSES = {"RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED", "CLOSED"}
 
 
 def retrieve_similar_history(

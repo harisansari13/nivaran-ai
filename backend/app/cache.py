@@ -45,9 +45,9 @@ async def get_async_redis():
             kwargs: Dict[str, Any] = {
                 "encoding": "utf-8",
                 "decode_responses": True,
-                "socket_connect_timeout": 1.5,
-                "socket_timeout": 1.5,
-                "retry_on_timeout": True,
+                "socket_connect_timeout": 1.0,
+                "socket_timeout": 1.0,
+                "retry_on_timeout": False,
             }
             if url.startswith("rediss://"):
                 kwargs["ssl_cert_reqs"] = None
@@ -57,6 +57,23 @@ async def get_async_redis():
     except Exception as exc:
         logger.warning("Redis async client init failed (failing open): %s", exc)
         return None
+
+
+async def check_redis_ping(timeout_s: float = 1.0) -> bool:
+    """Perform a fast bounded PING against configured Redis; returns False if unconfigured or unreachable."""
+    import asyncio
+
+    url = get_redis_url()
+    if not url:
+        return False
+    client = await get_async_redis()
+    if client is None:
+        return False
+    try:
+        pong = await asyncio.wait_for(client.ping(), timeout=max(0.1, float(timeout_s)))
+        return bool(pong)
+    except Exception:
+        return False
 
 
 async def close_async_redis() -> None:

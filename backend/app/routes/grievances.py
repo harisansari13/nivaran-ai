@@ -22,7 +22,7 @@ from app.cache import (
     invalidate_grievance_caches,
     reserve_idempotency_key_redis,
 )
-from app.database import DataStore, get_db, get_store
+from app.database import DataStore, get_db, get_store, utcnow
 from app.security import (
     AuthenticatedUser,
     get_optional_user,
@@ -50,6 +50,11 @@ class GrievanceCreateRequest(BaseModel):
     confirmed_summary: Optional[str] = Field(default=None, max_length=1000)
     simulated_hours_ago: Optional[int] = Field(default=0, ge=0, le=720)
     idempotency_key: Optional[str] = Field(default=None, max_length=128)
+    # Optional Phase 1 AI snapshot for override telemetry
+    ai_predicted_category: Optional[str] = Field(default=None, max_length=64)
+    ai_predicted_department: Optional[str] = Field(default=None, max_length=64)
+    ai_predicted_priority: Optional[str] = Field(default=None, max_length=24)
+    detected_language: Optional[str] = Field(default=None, max_length=16)
 
 
 class AssignRequest(BaseModel):
@@ -57,11 +62,15 @@ class AssignRequest(BaseModel):
     assigned_officer: str = Field(..., min_length=2, max_length=120)
     officer_name: Optional[str] = Field(default=None, max_length=120)
     note: Optional[str] = Field(default=None, max_length=500)
+    category_id: Optional[str] = Field(default=None, max_length=32)
+    urgency: Optional[str] = Field(default=None, max_length=24)
 
 
 class StatusUpdateRequest(BaseModel):
     status: str = Field(..., min_length=2, max_length=32)
     resolution_text: Optional[str] = Field(default=None, max_length=2000)
+    corrective_action_note: Optional[str] = Field(default=None, max_length=500)
+    work_order_ref: Optional[str] = Field(default=None, max_length=64)
     officer_name: Optional[str] = Field(default=None, max_length=120)
     ai_auto_closed: bool = False
 
@@ -69,6 +78,30 @@ class StatusUpdateRequest(BaseModel):
 class DisputeRequest(BaseModel):
     reason: str = Field(..., min_length=5, max_length=1500)
     citizen_label: str = Field(default="Citizen", max_length=80)
+
+
+class VerifyOutcomeRequest(BaseModel):
+    verified: bool
+    feedback: Optional[str] = Field(default=None, max_length=1000)
+
+
+def _build_ai_disclosure(data: Dict[str, Any], cat: Optional[Dict[str, Any]], dept: Optional[Dict[str, Any]]) -> str:
+    """Return a plain-language, PII-free disclosure explaining AI assistance and human accountability."""
+    dept_label = (
+        dept.get("department_name")
+        if dept
+        else (cat.get("category") if cat else data.get("category_id") or "the relevant department")
+    )
+    conf_pct = round(float(data.get("ai_confidence") or 0.0) * 100)
+    if conf_pct > 0:
+        return (
+            f"AI assisted routing to {dept_label} (Confidence: {conf_pct}%) based on complaint text "
+            f"and deterministic Policy Master rules. A human officer remains accountable for final resolution."
+        )
+    return (
+        f"Queued for AI-assisted triage and routing to {dept_label} under deterministic Policy Master rules. "
+        f"A human officer remains accountable for final resolution."
+    )
 
 
 def _serialize_grievance(
@@ -89,6 +122,14 @@ def _serialize_grievance(
     data["ai_summary"] = mask_pii(data.get("ai_summary") or "")
     if data.get("resolution_text"):
         data["resolution_text"] = mask_pii(data.get("resolution_text") or "")
+    if data.get("corrective_action_note"):
+        data["corrective_action_note"] = mask_pii(data.get("corrective_action_note") or "")
+    if data.get("citizen_feedback"):
+        data["citizen_feedback"] = mask_pii(data.get("citizen_feedback") or "")
+    if data.get("policy_gate_reason"):
+        data["policy_gate_reason"] = mask_pii(data.get("policy_gate_reason") or "")
+    if data.get("sla_alert_reason"):
+        data["sla_alert_reason"] = mask_pii(data.get("sla_alert_reason") or "")
 
     dept = store.get_department(data.get("department_id", ""))
     cat = store.get_category(data.get("category_id", ""))
@@ -96,6 +137,13 @@ def _serialize_grievance(
     data["category"] = cat["category"] if cat else data.get("category_id")
     data["subcategory"] = cat.get("subcategory", "") if cat else ""
     data["sla_disclaimer"] = "Demo SLA value from HackFusion 4.0 dataset"
+    data["ai_disclosure"] = _build_ai_disclosure(data, cat, dept)
+    data["citizen_verified"] = bool(data.get("citizen_verified")) or (
+        str(data.get("status") or "").upper() == "VERIFIED_RESOLVED"
+    )
+    data["human_overridden"] = bool(data.get("human_overridden"))
+    if not isinstance(data.get("override_fields"), list):
+        data["override_fields"] = []
     return data
 
 
@@ -269,6 +317,11 @@ async def submit_grievance(
     is_sensitive = bool(cat_row.get("sensitive")) if cat_row else False
     is_hidden = bool(cat_row.get("identity_hiding")) if cat_row else False
 
+    ai_pred_cat = sanitize_untrusted_text(req.ai_predicted_category or "", max_length=64) or None
+    ai_pred_dept = sanitize_untrusted_text(req.ai_predicted_department or "", max_length=64) or None
+    ai_pred_prio = sanitize_untrusted_text(req.ai_predicted_priority or "", max_length=24) or None
+    det_lang = sanitize_untrusted_text(req.detected_language or "", max_length=16) or None
+
     queued_record: Dict[str, Any] = {
         "grievance_id": grievance_id,
         "complaint_text": mask_pii(clean_text) if (is_sensitive or is_hidden) else clean_text,
@@ -292,6 +345,10 @@ async def submit_grievance(
         "sla_days": int(cat_row["sla_days"]) if cat_row else 7,
         "sla_breach_risk": False,
         "submission_date": sub_val,
+        "ai_predicted_category": ai_pred_cat,
+        "ai_predicted_department": ai_pred_dept,
+        "ai_predicted_priority": ai_pred_prio,
+        "detected_language": det_lang or clean_lang,
     }
     store.insert_grievance(queued_record)
     if idem_key:
@@ -308,6 +365,10 @@ async def submit_grievance(
             "confirmed_locality": clean_locality if req.confirmed_locality else None,
             "confirmed_urgency": req.confirmed_urgency,
             "confirmed_summary": clean_summary or None,
+            "ai_predicted_category": ai_pred_cat,
+            "ai_predicted_department": ai_pred_dept,
+            "ai_predicted_priority": ai_pred_prio,
+            "detected_language": det_lang,
             "submission_date": sub_dt.isoformat(),
             "already_persisted": True,
         },
@@ -361,6 +422,8 @@ def get_grievance_status(
     is_terminal = raw_status in TERMINAL_STATUSES
     lifecycle = map_lifecycle_state(raw_status)
 
+    dept = store.get_department(row.get("department_id", ""))
+    cat = store.get_category(row.get("category_id", ""))
     resp: Dict[str, Any] = {
         "ticket_id": gid,
         "grievance_id": gid,
@@ -369,6 +432,7 @@ def get_grievance_status(
         "is_terminal": is_terminal,
         "poll_url": f"/api/grievances/{gid}/status",
         "langfuse_trace_url": row.get("langfuse_trace_url"),
+        "ai_disclosure": _build_ai_disclosure(row, cat, dept),
     }
     if is_terminal:
         enforce_public = optional_user is None
@@ -484,11 +548,40 @@ async def assign_grievance(
 
     prev_dept = existing.get("department_id")
     prev_officer = existing.get("assigned_officer")
+    prev_cat = existing.get("category_id")
+    prev_urgency = existing.get("urgency")
     clean_officer = sanitize_untrusted_text(req.assigned_officer, max_length=120)
     updates: Dict[str, Any] = {
         "department_id": req.department_id,
         "assigned_officer": clean_officer,
     }
+    if req.category_id:
+        cat_override = store.get_category(req.category_id)
+        if not cat_override:
+            raise HTTPException(status_code=400, detail=f"Unknown category_id '{req.category_id}'.")
+        updates["category_id"] = req.category_id
+    if req.urgency:
+        updates["urgency"] = sanitize_untrusted_text(req.urgency, max_length=24)
+
+    existing_override_fields = list(existing.get("override_fields") or [])
+    new_overrides = list(existing_override_fields)
+    if req.department_id != (existing.get("ai_predicted_department") or prev_dept):
+        if "department" not in new_overrides:
+            new_overrides.append("department")
+    if req.category_id and req.category_id != (existing.get("ai_predicted_category") or prev_cat):
+        if "category" not in new_overrides:
+            new_overrides.append("category")
+    if req.urgency and req.urgency.lower() != str(existing.get("ai_predicted_priority") or prev_urgency or "").lower():
+        if "priority" not in new_overrides:
+            new_overrides.append("priority")
+    if clean_officer != prev_officer and "assigned_officer" not in new_overrides:
+        new_overrides.append("assigned_officer")
+
+    if new_overrides:
+        updates["human_overridden"] = True
+        updates["override_fields"] = new_overrides
+        updates["override_source"] = "OFFICER_PANEL"
+
     if existing.get("status") == "OPEN":
         updates["status"] = "IN_PROGRESS"
 
@@ -522,7 +615,7 @@ async def update_grievance_status(
     current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
     db: Session = Depends(get_db),
 ):
-    """Protected (OFFICER/ADMIN): Update status with deterministic 403 sensitive guardrail."""
+    """Protected (OFFICER/ADMIN): Update status with deterministic 403 sensitive guardrail & two-key accountability."""
     gid = validate_grievance_id(grievance_id)
     store = get_store(db)
     existing = store.get_grievance(gid)
@@ -550,9 +643,29 @@ async def update_grievance_status(
 
     updates: Dict[str, Any] = {"status": normalized_status}
     clean_res = None
+    clean_action_note = sanitize_untrusted_text(req.corrective_action_note or "", max_length=500)
+    clean_wo_ref = sanitize_untrusted_text(req.work_order_ref or "", max_length=64)
+
     if req.resolution_text is not None:
-        clean_res = sanitize_untrusted_text(req.resolution_text, max_length=2000)
+        clean_res = mask_pii(sanitize_untrusted_text(req.resolution_text, max_length=2000))
+
+    if normalized_status == "RESOLVED":
+        effective_note = clean_action_note or (clean_res or "")
+        if len(effective_note.strip()) < 5:
+            raise HTTPException(
+                status_code=400,
+                detail="Corrective Action Taken note (minimum 5 characters) is required to mark a grievance resolved.",
+            )
+        masked_note = mask_pii(effective_note)
+        updates["corrective_action_note"] = masked_note[:500]
+        updates["resolution_text"] = clean_res or masked_note
+        updates["resolved_by"] = f"{current_user.name} <{current_user.email}>"
+        if clean_wo_ref:
+            updates["work_order_ref"] = clean_wo_ref
+        clean_res = updates["resolution_text"]
+    elif clean_res is not None:
         updates["resolution_text"] = clean_res
+
     updated = store.update_grievance(gid, updates)
 
     actor_type = "ADMIN" if current_user.role == "ADMIN" else "HUMAN_OFFICER"
@@ -565,12 +678,103 @@ async def update_grievance_status(
         tool_or_action="update_grievance_status",
         policy_rule_applied="OFFICER_STATUS_TRANSITION",
         reasoning=(
-            f"Status updated {existing.get('status')} -> {normalized_status}. "
+            f"Status updated {existing.get('status')} -> {normalized_status} by {current_user.email}. "
             f"{clean_res or ''}".strip()
         ),
     )
     await invalidate_grievance_caches(include_metadata=False)
     return {"grievance": _serialize_grievance(updated, store)}
+
+
+@router.post("/grievances/{grievance_id}/verify-outcome")
+@limiter.limit(settings.rate_limit_submit)
+async def verify_grievance_outcome(
+    request: Request,
+    grievance_id: str,
+    req: VerifyOutcomeRequest,
+    db: Session = Depends(get_db),
+):
+    """Public Two-Key Citizen Outcome Verification ('Disposal != Resolution')."""
+    gid = validate_grievance_id(grievance_id)
+    store = get_store(db)
+    existing = store.get_grievance(gid)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+
+    safe_feedback = mask_pii(sanitize_untrusted_text(req.feedback or "", max_length=1000))
+
+    if req.verified:
+        now_dt = utcnow()
+        verified_val: Any = now_dt.isoformat() if store.using_supabase else now_dt
+        updated = store.update_grievance(
+            gid,
+            {
+                "citizen_verified": True,
+                "status": "VERIFIED_RESOLVED",
+                "citizen_feedback": safe_feedback or "Citizen confirmed substantive delivery of resolution.",
+                "verified_at": verified_val,
+                "sla_breach_risk": False,
+            },
+        )
+        record_audit_entry(
+            store=store,
+            grievance_id=gid,
+            actor="CITIZEN",
+            model_or_agent="citizen_two_key_verification",
+            confidence=None,
+            tool_or_action="citizen_verify_outcome_closed",
+            policy_rule_applied="TWO_KEY_SUBSTANTIVE_RESOLUTION_CONFIRMED",
+            reasoning=(
+                f"Citizen verified substantive closure of {gid} (status=VERIFIED_RESOLVED). "
+                f"{safe_feedback}".strip()
+            ),
+        )
+        await invalidate_grievance_caches(include_metadata=False)
+        return {
+            "verified": True,
+            "grievance": _serialize_grievance(updated, store, public_view=True),
+        }
+
+    # Not fixed yet -> reopen and escalate through existing dispute workflow
+    reopen_reason = (
+        safe_feedback
+        if len(safe_feedback) >= 5
+        else "Citizen reported issue not fixed yet during two-key outcome verification."
+    )
+    updated = store.update_grievance(
+        gid,
+        {
+            "citizen_verified": False,
+            "status": "DISPUTED_REOPENED",
+            "citizen_feedback": reopen_reason,
+            "sla_breach_risk": True,
+            "sla_alert_reason": f"Two-key verification rejected closure: {reopen_reason}",
+            "policy_gate_reason": (
+                f"Citizen reported outcome not delivered ({reopen_reason}); mandatory human re-evaluation."
+            ),
+        },
+    )
+    dept = store.get_department(existing.get("department_id", ""))
+    esc_wo = dispatch_work_order(store, updated, dept, action_type="ESCALATION")
+    record_audit_entry(
+        store=store,
+        grievance_id=gid,
+        actor="CITIZEN",
+        model_or_agent="citizen_two_key_verification",
+        confidence=None,
+        tool_or_action="citizen_verify_outcome_reopened",
+        policy_rule_applied="TWO_KEY_OUTCOME_NOT_DELIVERED_ESCALATION",
+        reasoning=(
+            f"Citizen rejected closure on {gid}; reopened as DISPUTED_REOPENED with "
+            f"ESCALATION work-order {esc_wo['work_order_id']}. Reason: {reopen_reason}"
+        ),
+    )
+    await invalidate_grievance_caches(include_metadata=False)
+    return {
+        "verified": False,
+        "grievance": _serialize_grievance(updated, store, public_view=True),
+        "escalation_work_order": esc_wo,
+    }
 
 
 @router.post("/grievances/{grievance_id}/dispute")

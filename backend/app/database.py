@@ -140,6 +140,9 @@ class IncidentCluster(Base):
     status = Column(Text, default="SUGGESTED")
     ticket_count = Column(Integer, default=1)
     created_at = Column(DateTime(timezone=True), default=utcnow)
+    prev_hash = Column(Text)
+    payload_hash = Column(Text)
+    entry_hash = Column(Text)
 
 
 class Grievance(Base):
@@ -173,6 +176,20 @@ class Grievance(Base):
     embedding = Column(JSON, nullable=True)
     submission_date = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # Phase 1 Governance & Two-Key Verification Metadata
+    ai_predicted_category = Column(Text)
+    ai_predicted_department = Column(Text)
+    ai_predicted_priority = Column(Text)
+    detected_language = Column(Text)
+    human_overridden = Column(Boolean, default=False)
+    override_fields = Column(JSON, default=list)
+    override_source = Column(Text)
+    corrective_action_note = Column(Text)
+    work_order_ref = Column(Text)
+    resolved_by = Column(Text)
+    citizen_verified = Column(Boolean, default=False)
+    citizen_feedback = Column(Text)
+    verified_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class WorkOrder(Base):
@@ -186,6 +203,9 @@ class WorkOrder(Base):
     payload = Column(JSON)
     status = Column(Text, default="DISPATCHED")
     created_at = Column(DateTime(timezone=True), default=utcnow)
+    prev_hash = Column(Text)
+    payload_hash = Column(Text)
+    entry_hash = Column(Text)
 
 
 class AuditLog(Base):
@@ -200,6 +220,9 @@ class AuditLog(Base):
     policy_rule_applied = Column(Text)
     reasoning = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow)
+    prev_hash = Column(Text)
+    payload_hash = Column(Text)
+    entry_hash = Column(Text)
 
 
 class AgentTrace(Base):
@@ -213,6 +236,9 @@ class AgentTrace(Base):
     langfuse_trace_url = Column(Text)
     spans = Column(JSON, default=list)
     created_at = Column(DateTime(timezone=True), default=utcnow)
+    prev_hash = Column(Text)
+    payload_hash = Column(Text)
+    entry_hash = Column(Text)
 
 
 class IdempotencyRecord(Base):
@@ -224,6 +250,9 @@ class IdempotencyRecord(Base):
     grievance_id = Column(String(64), nullable=False, index=True)
     payload_hash = Column(String(128), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow)
+    prev_hash = Column(Text)
+    payload_hash = Column(Text)
+    entry_hash = Column(Text)
 
 
 class DeadLetterJob(Base):
@@ -238,6 +267,9 @@ class DeadLetterJob(Base):
     attempts = Column(Integer, nullable=False, default=3)
     status = Column(String(32), nullable=False, default="DEAD_LETTER")
     created_at = Column(DateTime(timezone=True), default=utcnow)
+    prev_hash = Column(Text)
+    payload_hash = Column(Text)
+    entry_hash = Column(Text)
     replayed_at = Column(DateTime(timezone=True), nullable=True)
 
 
@@ -371,8 +403,7 @@ class DataStore:
 
     def insert_grievance(self, record: Dict[str, Any]) -> Dict[str, Any]:
         if self.sb:
-            res = self.sb.table("grievances").insert(record).execute()
-            return res.data[0] if res.data else record
+            return self._sb_safe_write("grievances", "insert", record)
         obj = Grievance(**record)
         self.db.add(obj)
         self.db.commit()
@@ -385,8 +416,7 @@ class DataStore:
         if self.sb:
             payload = dict(record)
             payload["updated_at"] = utcnow().isoformat()
-            res = self.sb.table("grievances").upsert(payload, on_conflict="grievance_id").execute()
-            return res.data[0] if res.data else record
+            return self._sb_safe_write("grievances", "upsert", payload, on_conflict="grievance_id")
         existing = self.db.query(Grievance).filter(Grievance.grievance_id == gid).first()
         if existing:
             for k, v in record.items():
@@ -402,8 +432,10 @@ class DataStore:
         if self.sb:
             payload = dict(updates)
             payload["updated_at"] = utcnow().isoformat()
-            res = self.sb.table("grievances").update(payload).eq("grievance_id", grievance_id).execute()
-            return res.data[0] if res.data else self.get_grievance(grievance_id)
+            res = self._sb_safe_write(
+                "grievances", "update", payload, match_col="grievance_id", match_val=grievance_id
+            )
+            return res if res else self.get_grievance(grievance_id)
         row = self.db.query(Grievance).filter(Grievance.grievance_id == grievance_id).first()
         if not row:
             return None
@@ -487,10 +519,109 @@ class DataStore:
             q = q.filter(AuditLog.actor == actor)
         return [_row_to_dict(r) for r in q.limit(limit).all()]
 
+    _PHASE1_OPTIONAL_GRIEVANCE_COLS = {
+        "ai_predicted_category",
+        "ai_predicted_department",
+        "ai_predicted_priority",
+        "detected_language",
+        "human_overridden",
+        "override_fields",
+        "override_source",
+        "corrective_action_note",
+        "work_order_ref",
+        "resolved_by",
+        "citizen_verified",
+        "citizen_feedback",
+        "verified_at",
+    }
+    _PHASE1_OPTIONAL_AUDIT_COLS = {"prev_hash", "payload_hash", "entry_hash"}
+
+    def _sb_safe_write(
+        self,
+        table_name: str,
+        op: str,
+        payload: Dict[str, Any],
+        *,
+        on_conflict: Optional[str] = None,
+        match_col: Optional[str] = None,
+        match_val: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Execute Supabase write and strip optional Phase 1 columns if migration 002 is not yet applied."""
+        clean_payload = dict(payload)
+        optional_cols = (
+            self._PHASE1_OPTIONAL_AUDIT_COLS
+            if table_name == "audit_logs"
+            else self._PHASE1_OPTIONAL_GRIEVANCE_COLS
+        )
+        for attempt in range(2):
+            try:
+                tbl = self.sb.table(table_name)
+                if op == "insert":
+                    res = tbl.insert(clean_payload).execute()
+                elif op == "upsert":
+                    res = tbl.upsert(clean_payload, on_conflict=on_conflict).execute()
+                else:
+                    res = tbl.update(clean_payload).eq(match_col, match_val).execute()
+                return res.data[0] if res.data else clean_payload
+            except Exception as exc:
+                msg = str(exc)
+                if attempt == 0 and (
+                    "PGRST204" in msg
+                    or "42703" in msg
+                    or "does not exist" in msg
+                    or "Could not find the" in msg
+                ):
+                    clean_payload = {
+                        k: v for k, v in clean_payload.items() if k not in optional_cols
+                    }
+                    if not clean_payload:
+                        return payload
+                    continue
+                raise
+        return clean_payload
+
+    def list_audit_logs_chronological(self, limit: int = 5000) -> List[Dict[str, Any]]:
+        """Fetch audit entries in strictly ascending log_id order for sequential hash verification."""
+        if self.sb:
+            return (
+                self.sb.table("audit_logs")
+                .select("*")
+                .order("log_id", desc=False)
+                .limit(limit)
+                .execute()
+                .data
+                or []
+            )
+        q = self.db.query(AuditLog).order_by(AuditLog.log_id.asc())
+        return [_row_to_dict(r) for r in q.limit(limit).all()]
+
+    def get_latest_chained_audit_log(self) -> Optional[Dict[str, Any]]:
+        """Fetch the most recent audit entry that already carries an entry_hash."""
+        if self.sb:
+            try:
+                rows = (
+                    self.sb.table("audit_logs")
+                    .select("log_id,entry_hash")
+                    .not_.is_("entry_hash", "null")
+                    .order("log_id", desc=True)
+                    .limit(1)
+                    .execute()
+                    .data
+                )
+                return rows[0] if rows else None
+            except Exception:
+                return None
+        row = (
+            self.db.query(AuditLog)
+            .filter(AuditLog.entry_hash.isnot(None))
+            .order_by(AuditLog.log_id.desc())
+            .first()
+        )
+        return _row_to_dict(row) if row else None
+
     def insert_audit_log(self, record: Dict[str, Any]) -> Dict[str, Any]:
         if self.sb:
-            res = self.sb.table("audit_logs").insert(record).execute()
-            return res.data[0] if res.data else record
+            return self._sb_safe_write("audit_logs", "insert", record)
         obj = AuditLog(**record)
         self.db.add(obj)
         self.db.commit()
@@ -678,8 +809,49 @@ class DataStore:
 
 
 def init_db() -> None:
-    """Create local fallback tables when using SQLAlchemy/SQLite."""
+    """Create local fallback tables and safely add Phase 1 nullable columns on SQLite."""
+    from sqlalchemy import text as sql_text
+
     Base.metadata.create_all(bind=engine)
+    if _db_url.startswith("sqlite"):
+        grievance_migrations = [
+            ("ai_predicted_category", "TEXT"),
+            ("ai_predicted_department", "TEXT"),
+            ("ai_predicted_priority", "TEXT"),
+            ("detected_language", "TEXT"),
+            ("human_overridden", "BOOLEAN DEFAULT 0"),
+            ("override_fields", "TEXT"),
+            ("override_source", "TEXT"),
+            ("corrective_action_note", "TEXT"),
+            ("work_order_ref", "TEXT"),
+            ("resolved_by", "TEXT"),
+            ("citizen_verified", "BOOLEAN DEFAULT 0"),
+            ("citizen_feedback", "TEXT"),
+            ("verified_at", "DATETIME"),
+        ]
+        audit_migrations = [
+            ("prev_hash", "TEXT"),
+            ("payload_hash", "TEXT"),
+            ("entry_hash", "TEXT"),
+        ]
+        with engine.begin() as conn:
+            existing_g = {
+                row[1] for row in conn.execute(sql_text("PRAGMA table_info(grievances)")).fetchall()
+            }
+            for col_name, col_type in grievance_migrations:
+                if col_name not in existing_g:
+                    conn.execute(
+                        sql_text(f"ALTER TABLE grievances ADD COLUMN {col_name} {col_type}")
+                    )
+
+            existing_a = {
+                row[1] for row in conn.execute(sql_text("PRAGMA table_info(audit_logs)")).fetchall()
+            }
+            for col_name, col_type in audit_migrations:
+                if col_name not in existing_a:
+                    conn.execute(
+                        sql_text(f"ALTER TABLE audit_logs ADD COLUMN {col_name} {col_type}")
+                    )
 
 
 def get_db() -> Generator[Session, None, None]:

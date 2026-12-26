@@ -276,6 +276,20 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
   return shader;
 }
 
+function shouldUseLiteButton(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.innerWidth < 768) return true;
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.hardwareConcurrency === "number" &&
+    navigator.hardwareConcurrency > 0 &&
+    navigator.hardwareConcurrency <= 4
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export default function VelourBolster({
   text,
   fabric = "#2A835F",
@@ -296,7 +310,7 @@ export default function VelourBolster({
   }>({ draw: () => {} });
   const wakeRef = useRef<() => void>(() => {});
 
-  const [webglReady, setWebglReady] = useState(true);
+  const [webglReady, setWebglReady] = useState(() => !shouldUseLiteButton());
   const [isPressed, setIsPressed] = useState(false);
 
   const fabricRgb = useMemo(() => hexToRgb01(fabric), [fabric]);
@@ -343,6 +357,16 @@ export default function VelourBolster({
   }, [text, textColor, width, height]);
 
   useEffect(() => {
+    const onResize = () => {
+      const nextReady = !shouldUseLiteButton();
+      setWebglReady((prev) => (prev === nextReady ? prev : nextReady));
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!webglReady) return;
     const canvas = canvasRef.current;
     const wrapper = wrapperRef.current;
     if (!canvas || !wrapper) return;
@@ -954,7 +978,7 @@ export default function VelourBolster({
       if (vs) glCtx.deleteShader(vs);
       if (fs) glCtx.deleteShader(fs);
     };
-  }, [fabricRgb, textRgb, height, radius, width]);
+  }, [fabricRgb, textRgb, height, radius, width, webglReady]);
 
   const setHovered = (hovering: boolean) => {
     if (stateRef.current.loading) return;

@@ -304,6 +304,9 @@ export default function GisOperationsView({
   const [mapProviderFailed, setMapProviderFailed] = useState(false);
   const [actorFilter, setActorFilter] = useState("");
   const [auditSearch, setAuditSearch] = useState("");
+  const [verifyingLedger, setVerifyingLedger] = useState(false);
+  const [ledgerVerifyResult, setLedgerVerifyResult] = useState(null);
+  const [ledgerVerifyError, setLedgerVerifyError] = useState("");
   const [uploadType, setUploadType] = useState("history");
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadingCsv, setUploadingCsv] = useState(false);
@@ -759,6 +762,21 @@ export default function GisOperationsView({
     URL.revokeObjectURL(url);
   };
 
+  const handleVerifyAuditLedger = async () => {
+    if (verifyingLedger) return;
+    setVerifyingLedger(true);
+    setLedgerVerifyError("");
+    try {
+      const res = await api.verifyAuditLedger();
+      setLedgerVerifyResult(res);
+    } catch (err) {
+      setLedgerVerifyResult(null);
+      setLedgerVerifyError(err.message || "Unable to verify audit ledger.");
+    } finally {
+      setVerifyingLedger(false);
+    }
+  };
+
   const subTabs = [
     { id: "gis", label: "GIS Map", icon: MapPin },
     {
@@ -1172,8 +1190,59 @@ export default function GisOperationsView({
                 <Download className="h-3.5 w-3.5 text-[#2A835F]" />
                 Export CSV
               </DisplacementButton>
+
+              <DisplacementButton
+                type="button"
+                variant="primary"
+                disabled={verifyingLedger}
+                onClick={handleVerifyAuditLedger}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {verifyingLedger ? "Verifying..." : "Verify Ledger Integrity"}
+              </DisplacementButton>
             </div>
           </div>
+
+          {ledgerVerifyError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-[#BE123C]"
+            >
+              {ledgerVerifyError}
+            </div>
+          )}
+
+          {ledgerVerifyResult && (
+            <div
+              role="status"
+              className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+                ledgerVerifyResult.valid
+                  ? "border-[#2A835F]/40 bg-[#ECFDF5] text-[#2A835F]"
+                  : "border-rose-300 bg-rose-50 text-[#BE123C]"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                {ledgerVerifyResult.valid ? (
+                  <>
+                    Ledger Verified ({ledgerVerifyResult.verified_chain_entries} chained{" "}
+                    {ledgerVerifyResult.verified_chain_entries === 1 ? "entry" : "entries"}
+                    {ledgerVerifyResult.head_hash
+                      ? ` · Head: ${ledgerVerifyResult.head_hash.slice(0, 4)}...${ledgerVerifyResult.head_hash.slice(-4)}`
+                      : ""}
+                    )
+                  </>
+                ) : (
+                  <>Tampering Detected at Entry {ledgerVerifyResult.first_tampered_id}</>
+                )}
+              </span>
+              {ledgerVerifyResult.legacy_unhashed_entries > 0 && (
+                <span className="font-mono text-[11px] opacity-80">
+                  {ledgerVerifyResult.legacy_unhashed_entries} legacy unhashed skipped
+                </span>
+              )}
+            </div>
+          )}
           <div className="overflow-x-auto rounded-xl border border-[#36415A]/20">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#36415A]/15 bg-[#F7FAFB] text-[11px] font-bold uppercase tracking-wide text-[#36415A]/75">

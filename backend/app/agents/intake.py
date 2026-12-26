@@ -20,52 +20,127 @@ settings = get_settings()
 _RESOLVED_GEN_MODEL: Optional[str] = None
 
 MULTILINGUAL_HINTS: Dict[str, List[str]] = {
-    "CAT-01": ["water supply", "no water", "low pressure", "drinking water", "tap", "पाणी", "पाण्याचा", "पाणीपुरवठा", "पुरवठा", "नळ", "टँकर", "पानी", "नल", "जल"],
-    "CAT-02": ["pipeline", "leakage", "burst", "pipe", "पाईपलाईन", "गळती", "फुटली", "पाइपलाइन", "लीकेज"],
-    "CAT-03": ["dirty water", "contaminated", "foul smell", "muddy water", "गढूळ", "दुर्गंधी", "अशुद्ध पाणी", "गंदा पानी", "दूषित"],
-    "CAT-04": ["garbage", "waste", "trash", "dustbin", "sanitation", "कचरा", "स्वच्छता", "गाडी", "कूड़ा", "कचरा गाड़ी"],
-    "CAT-05": ["drain", "sewage", "gutter", "blocked drain", "गटार", "नाली", "तुंब", "सीवेज"],
-    "CAT-06": ["pothole", "road", "damaged road", "asphalt", "रस्ता", "खड्डे", "सड़क", "गड्ढे"],
-    "CAT-07": ["bridge", "culvert", "collapsed", "पूल", "पुल"],
-    "CAT-08": ["streetlight", "street light", "lamp", "dark", "पथदिवे", "दिवा", "स्ट्रीट लाइट"],
-    "CAT-09": ["transformer", "power outage", "electricity", "light gone", "वीज", "ट्रान्सफॉर्मर", "बिजली"],
-    "CAT-10": ["hospital", "doctor", "medicine", "phc", "clinic", "दवाखाना", "डॉक्टर", "औषध", "अस्पताल", "दवाई"],
-    "CAT-11": ["mosquito", "dengue", "malaria", "fogging", "डास", "डेंग्यू", "मच्छर", "डेंगू"],
-    "CAT-12": ["domestic violence", "harassment", "abuse", "dowry", "beating", "woman safety", "घरगुती हिंसाचार", "छळ", "मारहाण", "महिला", "घरेलू हिंसा", "प्रताड़ना"],
-    "CAT-13": ["child labour", "minor", "child safety", "बालकामगार", "मुलगा", "बाल मजदूरी", "नाबालिग"],
-    "CAT-14": ["bribe", "bribery", "corruption", "demanded money", "लाच", "भ्रष्टाचार", "पैसे मागितले", "रिश्वत"],
-    "CAT-15": ["tender", "misappropriation", "fund scam", "निविदा", "घोटाळा", "घोटाला"],
-    "CAT-16": ["caste", "discrimination", "untouchability", "जाती", "भेदभाव", "जातिगत"],
-    "CAT-17": ["scholarship", "hostel", "शिष्यवृत्ती", "वसतिगृह", "छात्रवृत्ति"],
-    "CAT-18": ["7/12", "satbara", "mutation", "tehsil", "land record", "सातबारा", "फेरफार", "तहसील"],
-    "CAT-19": ["crop loss", "panchanama", "rain damage", "पीक नुकसान", "पंचनामा", "फसल नुकसान"],
-    "CAT-20": ["school", "classroom", "toilet", "शाळा", "शिक्षण", "स्कूल"],
-    "CAT-21": ["canal", "irrigation", "farmer", "कालवा", "सिंचन", "नहर", "सिंचाई"],
-    "CAT-22": ["bus", "msrtc", "st bus", "transport", "बस", "एसटी"],
-    "CAT-23": ["police", "fir", "refused complaint", "misconduct", "पोलीस", "तक्रार नाकारली", "पुलिस", "एफआईआर"],
-    "CAT-24": ["cyber", "fraud", "threatening call", "upi scam", "सायबर", "धमकी", "साइबर", "ठगी"],
-    "CAT-25": ["pollution", "chemical", "effluent", "smoke", "प्रदूषण", "रसायन"],
-    "CAT-26": ["ration", "pds", "grain", "रेशन", "धान्य", "राशन"],
-    "CAT-27": ["stray dog", "dog bite", "cattle", "भटके कुत्रे", "आवारा कुत्ते"],
-    "CAT-28": ["flood", "waterlogging", "fallen tree", "पूर", "झाड पडले", "बाढ़", "पेड़ गिरा"],
-    "CAT-29": ["encroachment", "illegal construction", "footpath", "अतिक्रमण", "बांधकाम"],
-    "CAT-30": ["mgnrega", "wage", "e-seva", "portal", "रोजगार हमी", "मजुरी", "मनरेगा", "मजदूरी"],
+    "C001": ["pothole", "potholes", "road", "damaged road", "asphalt", "rasta", "khadde", "sadak", "gaddhe", "रस्ता", "खड्डे", "सड़क", "गड्ढे"],
+    "C002": ["footpath", "sidewalk", "pavement", "पदपथ", "फुटपाथ"],
+    "C003": ["pipeline", "leakage", "burst", "pipe", "leak", "paani beh", "पाईपलाईन", "गळती", "फुटली", "पाइपलाइन", "लीकेज"],
+    "C004": ["water supply", "no water", "irregular water", "low pressure", "drinking water", "tap", "paani", "pani", "nal", "tanker", "पाणी", "पाण्याचा", "पाणीपुरवठा", "पुरवठा", "नळ", "टँकर", "पानी", "नल", "जल"],
+    "C005": ["dirty water", "water quality", "contaminated", "foul smell", "muddy water", "ganda paani", "gadhul", "गढूळ", "दुर्गंधी", "अशुद्ध पाणी", "गंदा पानी", "दूषित"],
+    "C006": ["garbage", "waste collection", "trash", "dustbin", "kachra", "ghanta gadi", "कचरा", "स्वच्छता", "गाडी", "कूड़ा", "कचरा गाड़ी"],
+    "C007": ["open dumping", "litter", "dumping", "kachra dher", "कचरा ढीग", "गंदगी"],
+    "C008": ["drain", "drainage", "sewage", "gutter", "blocked drain", "waterlogging", "nala", "nalli", "गटार", "नाली", "तुंब", "सीवेज"],
+    "C009": ["streetlight", "street light", "lamp", "dark", "band hai", "light nahi", "पथदिवे", "दिवा", "स्ट्रीट लाइट"],
+    "C010": ["exposed wire", "electrical hazard", "live wire", "current", "short circuit", "spark", "transformer", "वीज", "तार", "शॉक", "बिजली"],
+    "C011": ["hospital", "phc", "clinic", "health centre", "doctor", "medicine", "dawakhana", "दवाखाना", "डॉक्टर", "औषध", "अस्पताल", "दवाई"],
+    "C012": ["sanitation condition", "mosquito", "dengue", "malaria", "fogging", "डास", "डेंग्यू", "मच्छर", "डेंगू"],
+    "C013": ["certificate", "income certificate", "caste certificate", "record service", "tahsildar", "दाखला", "प्रमाणपत्र", "तहसील"],
+    "C014": ["7/12", "satbara", "mutation", "land record", "ferfar", "सातबारा", "फेरफार", "जमीन"],
+    "C015": ["gram panchayat", "panchayat", "gramsevak", "sarpanch", "ग्रामपंचायत", "ग्रामसेवक"],
+    "C016": ["park", "garden", "municipal", "public space", "उद्यान", "बगीचा", "नगरपालिका"],
+    "C017": ["domestic violence", "women safety", "harassment", "abuse", "dowry", "stalking", "mahila", "beating", "घरगुती हिंसाचार", "छळ", "मारहाण", "महिला", "घरेलू हिंसा", "प्रताड़ना"],
+    "C018": ["child", "child safety", "minor", "child labour", "bal kamgar", "बालकामगार", "बाल सुरक्षा", "नाबालिग"],
+    "C019": ["welfare", "pension", "scheme", "scholarship", "yojana", "निवृत्तीवेतन", "शिष्यवृत्ती", "योजना", "छात्रवृत्ति"],
+    "C020": ["school", "classroom", "teacher", "toilet", "shaala", "शाळा", "शिक्षण", "स्कूल"],
+    "C021": ["bus", "bus stop", "msrtc", "st bus", "transport", "बस", "एसटी", "बस स्थानक"],
+    "C022": ["agriculture", "crop", "seeds", "fertilizer", "kisan", "sheti", "शेतकरी", "पीक", "कृषी", "किसान"],
+    "C023": ["canal", "irrigation", "dam", "kalwa", "nahar", "कालवा", "सिंचन", "नहर", "सिंचाई"],
+    "C024": ["veterinary", "cattle", "livestock", "animal", "पशुवैद्यकीय", "जनावर", "पशु"],
+    "C025": ["ration", "pds", "grain", "kerosene", "rashan", "रेशन", "धान्य", "राशन"],
+    "C026": ["threat", "public safety", "assault", "weapon", "bribe", "police", "extortion", "धमकी", "पोलीस", "लाच", "पुलिस", "खतरा"],
+    "C027": ["flood", "storm", "fallen tree", "cyclone", "heavy rain", "pur", "वादळ", "पूर", "झाड पडले", "बाढ़", "पेड़ गिरा"],
+    "C028": ["wrong department", "misrouted", "चुकीचा विभाग", "गलत विभाग"],
+    "C029": ["repeated", "unresolved", "pending months", "ignored again", "पुन्हा", "प्रलंबित", "बार बार"],
+    "C030": ["confidential medical", "medical privacy", "hiv", "mental health", "clinic privacy", "गोपनीय वैद्यकीय"],
 }
 
-MARATHI_CUES = {"आहे", "नाही", "येथे", "मध्ये", "पासून", "तात्काळ", "तक्रार", "पाणी", "रस्ता", "कृपया", "झाले", "करण्यात"}
-HINDI_CUES = {"है", "नहीं", "में", "से", "कृपया", "शिकायत", "तुरंत", "पानी", "सड़क", "हैं", "करें", "को"}
+MARATHI_CUES = {
+    "आहे", "नाही", "येथे", "मध्ये", "पासून", "तात्काळ", "तक्रार", "पाणी", "रस्ता", "कृपया", "झाले", "करण्यात", "दिवसांपासून", "मदत"
+}
+HINDI_CUES = {
+    "है", "नहीं", "में", "से", "कृपया", "शिकायत", "तुरंत", "पानी", "सड़क", "हैं", "करें", "को", "मदद"
+}
+HINGLISH_CUES = {
+    "hai", "nahi", "nhi", "me", "mein", "se", "band", "kharab", "aa raha", "krdo", "karo", "yaar", "din", "raat", "paani", "pani", "bijli", "sadak", "rasta", "kachra"
+}
+
+_DEVANAGARI_DIGITS_MAP = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def normalize_devanagari_digits(text: str) -> str:
+    """Convert Devanagari numerals (०-९) to ASCII digits (0-9) for reliable numeric parsing."""
+    return (text or "").translate(_DEVANAGARI_DIGITS_MAP)
+
+
+def _parse_llm_json_payload(raw_text: str) -> Dict[str, Any]:
+    """Strip markdown fences/extra prose around JSON returned by an LLM and parse as dict."""
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        raise ValueError("Empty LLM response text.")
+
+    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned, re.IGNORECASE)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError:
+        first_brace = cleaned.find("{")
+        last_brace = cleaned.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            parsed = json.loads(cleaned[first_brace : last_brace + 1])
+        else:
+            raise
+
+    if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict):
+        parsed = parsed[0]
+    if not isinstance(parsed, dict):
+        raise ValueError("Parsed LLM output is not a JSON object.")
+    return parsed
+
+
+def _normalize_urgency(raw_val: Any, default_priority: str) -> str:
+    val = str(raw_val or "").strip().lower()
+    if val in {"low"}:
+        return "Low"
+    if val in {"medium", "normal", "moderate"}:
+        return "Medium"
+    if val in {"high", "urgent", "severe"}:
+        return "High"
+    if val in {"critical", "emergency", "immediate"}:
+        return "Critical"
+    default_clean = str(default_priority or "Medium").strip().title()
+    return default_clean if default_clean in {"Low", "Medium", "High", "Critical"} else "Medium"
+
+
+def _normalize_sentiment(raw_val: Any) -> str:
+    val = str(raw_val or "").strip().title()
+    return val if val in {"Calm", "Concerned", "Frustrated", "Distressed"} else "Concerned"
+
+
+def _normalize_lang(raw_val: Any, fallback_lang: str) -> str:
+    val = str(raw_val or "").strip().lower()
+    if val in {"mr", "marathi"}:
+        return "mr"
+    if val in {"hi", "hindi", "hinglish"}:
+        return "hi"
+    if val in {"en", "english"}:
+        return "en"
+    return fallback_lang
 
 
 def detect_language(text: str, hint: str = "auto") -> str:
-    """Detect mr, hi, or en from script and lexical cues."""
+    """Detect mr, hi, or en from script, Devanagari cues, and Hinglish lexical cues."""
     h = (hint or "auto").strip().lower()
     if h in {"mr", "hi", "en"}:
         return h
     has_devanagari = bool(re.search(r"[\u0900-\u097F]", text or ""))
-    if not has_devanagari:
-        return "en"
-    tokens = set(re.findall(r"[\u0900-\u097F]+", text or ""))
-    return "mr" if len(tokens & MARATHI_CUES) >= len(tokens & HINDI_CUES) else "hi"
+    if has_devanagari:
+        tokens = set(re.findall(r"[\u0900-\u097F]+", text or ""))
+        return "mr" if len(tokens & MARATHI_CUES) >= len(tokens & HINDI_CUES) else "hi"
+
+    latin_tokens = set(re.findall(r"[a-zA-Z]+", (text or "").lower()))
+    if len(latin_tokens & HINGLISH_CUES) >= 2:
+        return "hi"
+    return "en"
 
 
 def _extract_location(text: str) -> tuple[str, str]:
@@ -186,6 +261,7 @@ def extract_grievance_draft(
     cat_map = {c["category_id"]: c for c in categories}
     detected_lang = detect_language(complaint_text, language_hint)
 
+    llm_fallback_reason = ""
     genai_client = None if get_settings().is_benchmark_mock else get_genai_client()
     if genai_client is not None:
         global _RESOLVED_GEN_MODEL
@@ -202,7 +278,7 @@ def extract_grievance_draft(
         ]
         instruction = (
             "You are the Intake Agent for NivaranAI (Nanded District Grievance Redressal).\n"
-            "Analyze the citizen's colloquial Marathi, Hindi, or English complaint (text or audio) "
+            "Analyze the citizen's colloquial Marathi, Hindi, Hinglish, or English complaint (text or audio) "
             "and output STRICT JSON with exact keys:\n"
             "- original_language ('mr' | 'hi' | 'en')\n"
             "- transcript (if audio was supplied, clean transcript of complaint; else repeat text)\n"
@@ -242,11 +318,21 @@ def extract_grievance_draft(
                     config={"response_mime_type": "application/json"},
                 )
                 _RESOLVED_GEN_MODEL = gen_model
-                parsed = json.loads(resp.text)
+                parsed = _parse_llm_json_payload(getattr(resp, "text", "") or "")
                 chosen = cat_map.get(parsed.get("suggested_category_id"), categories[0])
-                taluka = (parsed.get("broad_location_taluka") or "").strip()
-                locality = (parsed.get("broad_location_locality") or "").strip()
-                missing = list(parsed.get("missing_details") or [])
+
+                det_taluka, det_locality = _extract_location(complaint_text)
+                taluka = str(parsed.get("broad_location_taluka") or det_taluka or "").strip()
+                locality = str(parsed.get("broad_location_locality") or det_locality or "").strip()
+
+                raw_missing = parsed.get("missing_details")
+                if isinstance(raw_missing, list):
+                    missing = [str(m).strip() for m in raw_missing if str(m).strip()]
+                elif isinstance(raw_missing, str) and raw_missing.strip():
+                    missing = [raw_missing.strip()]
+                else:
+                    missing = []
+
                 if not taluka:
                     taluka = "Nanded"
                     if not any("taluka" in m.lower() for m in missing):
@@ -256,20 +342,28 @@ def extract_grievance_draft(
                     if not any("local" in m.lower() or "ward" in m.lower() for m in missing):
                         missing.append("Which broad locality or ward is affected?")
 
-                conf = max(0.05, min(0.99, round(float(parsed.get("confidence", 0.88)), 3)))
-                orig_lang = (parsed.get("original_language") or detected_lang).lower()
-                ai_summary = mask_pii(parsed.get("ai_summary") or complaint_text or parsed.get("transcript", ""))
+                try:
+                    raw_conf = normalize_devanagari_digits(str(parsed.get("confidence", 0.88)))
+                    conf = max(0.05, min(0.99, round(float(raw_conf), 3)))
+                except (TypeError, ValueError):
+                    conf = 0.62
+
+                orig_lang = _normalize_lang(parsed.get("original_language"), detected_lang)
+                urgency = _normalize_urgency(parsed.get("urgency"), chosen.get("default_priority", "Medium"))
+                sentiment = _normalize_sentiment(parsed.get("sentiment"))
+                transcript = str(parsed.get("transcript") or complaint_text).strip() or complaint_text
+                ai_summary = mask_pii(str(parsed.get("ai_summary") or transcript or ""))
                 return {
                     "original_language": orig_lang,
-                    "transcript": parsed.get("transcript") or complaint_text,
+                    "transcript": transcript,
                     "ai_summary": ai_summary,
-                    "sentiment": parsed.get("sentiment") or "Concerned",
+                    "sentiment": sentiment,
                     "suggested_category_id": chosen["category_id"],
                     "category": chosen["category"],
                     "subcategory": chosen.get("subcategory", ""),
                     "broad_location_taluka": taluka,
                     "broad_location_locality": locality,
-                    "urgency": parsed.get("urgency") or chosen.get("default_priority", "Medium"),
+                    "urgency": urgency,
                     "missing_details": missing,
                     "confidence": conf,
                     "confirmation_prompt": _build_confirmation_prompt(
@@ -280,6 +374,7 @@ def extract_grievance_draft(
             except Exception as exc:
                 if "404" in str(exc) or "NOT_FOUND" in str(exc):
                     continue
+                llm_fallback_reason = exc.__class__.__name__
                 break
 
     if not (complaint_text or "").strip() and audio_bytes:
@@ -290,8 +385,9 @@ def extract_grievance_draft(
 
     # Deterministic Multilingual Keyword + Semantic Matcher Fallback
     text_clean = (complaint_text or "").strip()
-    lowered = text_clean.lower()
-    text_vec = deterministic_embed_text(text_clean)
+    normalized_for_match = normalize_devanagari_digits(text_clean)
+    lowered = normalized_for_match.lower()
+    text_vec = deterministic_embed_text(normalized_for_match)
 
     best_cat = categories[0]
     best_score = -1.0
@@ -307,7 +403,7 @@ def extract_grievance_draft(
             best_score = score
             best_cat = cat
 
-    taluka, locality = _extract_location(text_clean)
+    taluka, locality = _extract_location(normalized_for_match)
     missing_details: List[str] = []
     if not taluka:
         taluka = "Nanded"
@@ -319,12 +415,20 @@ def extract_grievance_draft(
         missing_details.append("Please describe how long the issue has persisted and who is affected.")
 
     sentiment, urgency = _infer_sentiment_and_urgency(
-        text_clean, best_cat.get("default_priority", "Medium")
+        normalized_for_match, best_cat.get("default_priority", "Medium")
     )
     raw_conf = 0.56 + min(0.40, best_score * 0.45)
     if len(text_clean) < 22:
         raw_conf -= 0.16
     confidence = max(0.35, min(0.96, round(raw_conf, 3)))
+
+    extractor_engine = "multilingual-deterministic-fallback"
+    if llm_fallback_reason:
+        confidence = min(confidence, 0.65)
+        extractor_engine = "llm-safe-review-fallback"
+        missing_details.append(
+            "Automated review fallback used due to unstructured response; officer review recommended."
+        )
 
     ai_summary = mask_pii(
         f"[{detected_lang.upper()} -> {best_cat['category']}: {best_cat.get('subcategory', '')}] {text_clean}"
@@ -336,6 +440,7 @@ def extract_grievance_draft(
         "ai_summary": ai_summary,
         "sentiment": sentiment,
         "suggested_category_id": best_cat["category_id"],
+        "responsible_department_id": best_cat.get("responsible_department_id"),
         "category": best_cat["category"],
         "subcategory": best_cat.get("subcategory", ""),
         "broad_location_taluka": taluka,
@@ -351,7 +456,7 @@ def extract_grievance_draft(
             locality,
             missing_details,
         ),
-        "extractor_engine": "multilingual-deterministic-fallback",
+        "extractor_engine": extractor_engine,
     }
 
 
@@ -368,15 +473,34 @@ def intake_node(
         audio_mime_type=state.get("audio_mime_type"),
     )
 
+    ai_pred_cat = state.get("ai_predicted_category") or draft["suggested_category_id"]
+    ai_cat_row = store.get_category(ai_pred_cat) if ai_pred_cat else None
+    ai_pred_dept = state.get("ai_predicted_department") or (
+        ai_cat_row.get("responsible_department_id") if ai_cat_row else draft.get("responsible_department_id")
+    )
+    ai_pred_prio = state.get("ai_predicted_priority") or draft["urgency"]
+    detected_lang = (state.get("detected_language") or draft["original_language"] or "en").lower()
+
     category_id = state.get("confirmed_category_id") or draft["suggested_category_id"]
     cat_row = store.get_category(category_id)
     category = cat_row["category"] if cat_row else draft["category"]
     subcategory = cat_row.get("subcategory", "") if cat_row else draft["subcategory"]
+    final_dept_id = cat_row.get("responsible_department_id") if cat_row else ai_pred_dept
 
     taluka = state.get("confirmed_taluka") or draft["broad_location_taluka"]
     locality = state.get("confirmed_locality") or draft["broad_location_locality"]
     urgency = state.get("confirmed_urgency") or draft["urgency"]
     ai_summary = mask_pii(state.get("confirmed_summary") or draft["ai_summary"])
+
+    override_fields: List[str] = []
+    if ai_pred_cat and category_id and category_id != ai_pred_cat:
+        override_fields.append("category")
+    if ai_pred_dept and final_dept_id and final_dept_id != ai_pred_dept:
+        override_fields.append("department")
+    if ai_pred_prio and urgency and urgency.strip().lower() != str(ai_pred_prio).strip().lower():
+        override_fields.append("priority")
+    human_overridden = len(override_fields) > 0
+    override_source = "CITIZEN_GATE" if human_overridden else None
 
     missing_details = list(draft["missing_details"])
     if state.get("confirmed_taluka"):
@@ -405,7 +529,11 @@ def intake_node(
         },
         output_summary={
             "original_language": draft["original_language"],
+            "detected_language": detected_lang,
             "category_id": category_id,
+            "ai_predicted_category": ai_pred_cat,
+            "human_overridden": human_overridden,
+            "override_fields": override_fields,
             "broad_location_taluka": taluka,
             "urgency": urgency,
             "sentiment": draft["sentiment"],
@@ -419,6 +547,13 @@ def intake_node(
         **state,
         "complaint_text": state.get("complaint_text") or draft.get("transcript", ""),
         "original_language": draft["original_language"],
+        "detected_language": detected_lang,
+        "ai_predicted_category": ai_pred_cat,
+        "ai_predicted_department": ai_pred_dept,
+        "ai_predicted_priority": ai_pred_prio,
+        "human_overridden": human_overridden,
+        "override_fields": override_fields,
+        "override_source": override_source,
         "ai_summary": ai_summary,
         "sentiment": draft["sentiment"],
         "category_id": category_id,

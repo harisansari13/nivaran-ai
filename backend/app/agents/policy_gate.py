@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from app.config import get_settings
 from app.database import DataStore
+from app.extensions.policy_rules import evaluate_policy_rules
 from app.utils import TraceRecorder, mask_pii
 
 settings = get_settings()
@@ -139,6 +140,13 @@ def policy_gate_node(
             "identity_hiding=true: PII & exact locality masked on dashboards (never exposed publicly)."
         )
 
+    ext_outcome = evaluate_policy_rules(state, cat_row)
+    if ext_outcome["force_human_review"]:
+        requires_human_review = True
+        status = "HUMAN_REVIEW"
+        resolution_text = None
+        reasons.extend(ext_outcome["reasons"])
+
     policy_gate_reason = " ".join(reasons)
 
     # Enforce identity masking on complaint_text & locality when identity_hiding is True
@@ -168,6 +176,7 @@ def policy_gate_node(
             "identity_hiding": identity_hiding,
             "sla_days": sla_days,
             "department_id": dept_id,
+            "extension_rules_triggered": ext_outcome["triggered_rules"],
         },
         started_at=started,
     )

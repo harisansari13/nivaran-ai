@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import signal
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
@@ -19,7 +20,7 @@ from typing import Any, Dict, List, Optional, Set
 from app.agents.action_agent import record_audit_entry
 from app.agents.graph import run_grievance_pipeline
 from app.cache import get_async_redis, get_redis_url, invalidate_grievance_caches
-from app.config import get_settings
+from app.config import enforce_production_benchmark_guard, get_settings
 from app.database import SessionLocal, get_store, init_db
 from app.utils import mask_pii
 from scripts.ingest_csv import ensure_seeded
@@ -45,6 +46,8 @@ def map_lifecycle_state(status: Optional[str]) -> str:
         return "AUTO_RESOLVED"
     if s == "RESOLVED":
         return "RESOLVED"
+    if s == "VERIFIED_RESOLVED":
+        return "VERIFIED_RESOLVED"
     if s == "DISPUTED_REOPENED":
         return "REVIEW_REQUIRED"
     if s == "FAILED_RETRYING":
@@ -59,6 +62,7 @@ TERMINAL_STATUSES = {
     "AUTO_RESOLVED",
     "IN_PROGRESS",
     "RESOLVED",
+    "VERIFIED_RESOLVED",
     "DISPUTED_REOPENED",
     "DEAD_LETTER",
 }
@@ -75,6 +79,10 @@ class AsyncWorkerRuntime:
         self.retry_tasks: Set[asyncio.Task] = set()
         self.running: bool = False
         self.loop: Optional[asyncio.AbstractEventLoop] = None
+        self._redis_backoff_sec: float = 0.0
+        self._redis_failure_count: int = 0
+        self._redis_next_retry_at: float = 0.0
+        self._redis_last_log_at: float = 0.0
 
     def ensure_local_queue(self) -> asyncio.Queue:
         settings = get_settings()
@@ -124,6 +132,44 @@ class AsyncWorkerRuntime:
         self.in_flight.clear()
         self.local_queue = None
         self.loop = None
+        self._reset_redis_backoff()
+
+    def _reset_redis_backoff(self) -> None:
+        if self._redis_failure_count > 0:
+            logger.info(
+                "Redis queue connectivity restored after %s failure(s).",
+                self._redis_failure_count,
+            )
+        self._redis_backoff_sec = 0.0
+        self._redis_failure_count = 0
+        self._redis_next_retry_at = 0.0
+        self._redis_last_log_at = 0.0
+
+    def _record_redis_pop_failure(self, exc: Exception, now: Optional[float] = None) -> float:
+        """Advance capped exponential backoff (3s -> 6s -> 12s -> 30s max) with throttled logs."""
+        ts = time.monotonic() if now is None else now
+        self._redis_failure_count += 1
+        self._redis_backoff_sec = (
+            3.0 if self._redis_backoff_sec <= 0.0 else min(30.0, self._redis_backoff_sec * 2.0)
+        )
+        self._redis_next_retry_at = ts + self._redis_backoff_sec
+
+        if self._redis_failure_count == 1:
+            logger.warning(
+                "Redis BLPOP failed, failing over to local asyncio.Queue (retry in %.0fs): %s",
+                self._redis_backoff_sec,
+                exc,
+            )
+            self._redis_last_log_at = ts
+        elif ts - self._redis_last_log_at >= 60.0:
+            logger.warning(
+                "Redis still unreachable (%s consecutive BLPOP failures; next probe in %.0fs): %s",
+                self._redis_failure_count,
+                self._redis_backoff_sec,
+                exc,
+            )
+            self._redis_last_log_at = ts
+        return self._redis_backoff_sec
 
     async def enqueue(self, job: Dict[str, Any]) -> str:
         """Push job onto Redis queue when configured (fail-open to local queue in dev) or asyncio.Queue."""
@@ -142,18 +188,20 @@ class AsyncWorkerRuntime:
         return "asyncio"
 
     async def _pop_next_job(self) -> Optional[Dict[str, Any]]:
-        """Pop next job from Redis BLPOP or local asyncio.Queue."""
+        """Pop next job from Redis BLPOP (with capped backoff on error) or local asyncio.Queue."""
+        now = time.monotonic()
         client = await get_async_redis()
-        if client is not None:
+        if client is not None and now >= self._redis_next_retry_at:
             try:
                 res = await client.blpop(QUEUE_REDIS_KEY, timeout=1)
+                self._reset_redis_backoff()
                 if res:
                     _, raw = res
                     return json.loads(raw)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                logger.warning("Redis BLPOP failed, checking local queue: %s", exc)
+                self._record_redis_pop_failure(exc, now=now)
 
         q = self.ensure_local_queue()
         try:
@@ -340,6 +388,7 @@ worker_runtime = AsyncWorkerRuntime()
 
 async def run_standalone_worker() -> None:
     """Entrypoint for `python -m app.worker`: runs decoupled worker consuming Redis queue."""
+    enforce_production_benchmark_guard()
     settings = get_settings()
     if not settings.supabase_enabled:
         init_db()

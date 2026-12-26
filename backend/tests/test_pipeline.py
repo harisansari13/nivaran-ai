@@ -28,7 +28,7 @@ def _submit_and_wait(client: TestClient, payload: dict) -> dict:
         body = st.json()
         if body.get("is_terminal"):
             return body
-        time.sleep(0.1)
+        time.sleep(0.4)
     raise AssertionError(f"Timed out waiting for async worker to settle ticket {ticket_id}")
 
 
