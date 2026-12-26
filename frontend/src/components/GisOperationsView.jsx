@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
   Database,
@@ -20,6 +20,8 @@ import {
 import { api } from "../api";
 import AuthCard from "./AuthCard";
 import {
+  DISCLOSURE_VARIANTS,
+  EASE_SNAP,
   EASE_SMOOTH,
   SPRING_SNAPPY,
 } from "../lib/motion";
@@ -1203,46 +1205,60 @@ export default function GisOperationsView({
             </div>
           </div>
 
-          {ledgerVerifyError && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-[#BE123C]"
-            >
-              {ledgerVerifyError}
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {ledgerVerifyError && (
+              <motion.div
+                key="ledger-verify-error"
+                variants={DISCLOSURE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                role="alert"
+                className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-[#BE123C]"
+              >
+                {ledgerVerifyError}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {ledgerVerifyResult && (
-            <div
-              role="status"
-              className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
-                ledgerVerifyResult.valid
-                  ? "border-[#2A835F]/40 bg-[#ECFDF5] text-[#2A835F]"
-                  : "border-rose-300 bg-rose-50 text-[#BE123C]"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                {ledgerVerifyResult.valid ? (
-                  <>
-                    Ledger Verified ({ledgerVerifyResult.verified_chain_entries} chained{" "}
-                    {ledgerVerifyResult.verified_chain_entries === 1 ? "entry" : "entries"}
-                    {ledgerVerifyResult.head_hash
-                      ? ` · Head: ${ledgerVerifyResult.head_hash.slice(0, 4)}...${ledgerVerifyResult.head_hash.slice(-4)}`
-                      : ""}
-                    )
-                  </>
-                ) : (
-                  <>Tampering Detected at Entry {ledgerVerifyResult.first_tampered_id}</>
-                )}
-              </span>
-              {ledgerVerifyResult.legacy_unhashed_entries > 0 && (
-                <span className="font-mono text-[11px] opacity-80">
-                  {ledgerVerifyResult.legacy_unhashed_entries} legacy unhashed skipped
+          <AnimatePresence initial={false}>
+            {ledgerVerifyResult && (
+              <motion.div
+                key={`ledger-verify-${ledgerVerifyResult.valid}`}
+                variants={DISCLOSURE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                role="status"
+                className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+                  ledgerVerifyResult.valid
+                    ? "border-[#2A835F]/40 bg-[#ECFDF5] text-[#2A835F]"
+                    : "border-rose-300 bg-rose-50 text-[#BE123C]"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
+                  {ledgerVerifyResult.valid ? (
+                    <>
+                      Ledger Verified ({ledgerVerifyResult.verified_chain_entries} chained{" "}
+                      {ledgerVerifyResult.verified_chain_entries === 1 ? "entry" : "entries"}
+                      {ledgerVerifyResult.head_hash
+                        ? ` · Head: ${ledgerVerifyResult.head_hash.slice(0, 4)}...${ledgerVerifyResult.head_hash.slice(-4)}`
+                        : ""}
+                      )
+                    </>
+                  ) : (
+                    <>Tampering Detected at Entry {ledgerVerifyResult.first_tampered_id}</>
+                  )}
                 </span>
-              )}
-            </div>
-          )}
+                {ledgerVerifyResult.legacy_unhashed_entries > 0 && (
+                  <span className="font-mono text-[11px] opacity-80">
+                    {ledgerVerifyResult.legacy_unhashed_entries} legacy unhashed skipped
+                  </span>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
           <div className="overflow-x-auto rounded-xl border border-[#36415A]/20">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#36415A]/15 bg-[#F7FAFB] text-[11px] font-bold uppercase tracking-wide text-[#36415A]/75">

@@ -12,7 +12,13 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { EASE_SMOOTH, SPRING_SNAPPY } from "../lib/motion";
+import {
+  DISCLOSURE_VARIANTS,
+  EASE_SNAP,
+  MODAL_BACKDROP_VARIANTS,
+  MODAL_PANEL_VARIANTS,
+  SPRING_POP,
+} from "../lib/motion";
 
 const AGENT_STAGE_META = [
   { match: "intake", stage: "Intake" },
@@ -57,10 +63,10 @@ function CollapsiblePayload({ title, data }) {
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+            variants={DISCLOSURE_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className="border-t border-[#36415A]/15"
           >
             <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-[#36415A]">
@@ -76,6 +82,7 @@ function CollapsiblePayload({ title, data }) {
 export default function TraceModal({ trace, onClose }) {
   const [copiedKey, setCopiedKey] = useState("");
   const copyTimerRef = useRef(null);
+  const closeBtnRef = useRef(null);
   const traceUrl = trace?.langfuse_trace_url || trace?.langfuse_url;
   const hasRealLangfuseUrl = isValidHttpUrl(traceUrl);
 
@@ -84,6 +91,24 @@ export default function TraceModal({ trace, onClose }) {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!trace) return undefined;
+    const prevActive = document.activeElement;
+    closeBtnRef.current?.focus();
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        onClose?.();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (prevActive && typeof prevActive.focus === "function") {
+        prevActive.focus();
+      }
+    };
+  }, [trace, onClose]);
 
   const handleCopy = async (key, value) => {
     if (!value) return;
@@ -104,25 +129,31 @@ export default function TraceModal({ trace, onClose }) {
       {trace && (
         <motion.div
           key="trace-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: EASE_SMOOTH }}
+          variants={MODAL_BACKDROP_VARIANTS}
+          initial="initial"
+          animate="animate"
+          exit="exit"
           onClick={onClose}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#36415A]/45 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="trace-dialog"
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={SPRING_SNAPPY}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="trace-modal-title"
+            variants={MODAL_PANEL_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#36415A]/20 bg-white shadow-2xl"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/20 bg-[#36415A] px-6 py-4 text-white">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#9ED3DC]">
+                <div
+                  id="trace-modal-title"
+                  className="flex items-center gap-2 text-xs font-semibold text-[#9ED3DC]"
+                >
                   <Activity className="h-3.5 w-3.5" />
                   5-Agent LangGraph Execution Trace
                 </div>
@@ -170,10 +201,11 @@ export default function TraceModal({ trace, onClose }) {
                   </a>
                 )}
                 <button
+                  ref={closeBtnRef}
                   type="button"
                   onClick={onClose}
                   aria-label="Close trace modal"
-                  className="rounded-lg border border-white/25 bg-white/15 p-1.5 text-white transition-colors duration-150 hover:bg-white/25"
+                  className="rounded-lg border border-white/25 bg-white/15 p-1.5 text-white transition-colors duration-150 hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED3DC]"
                 >
                   <X className="h-4.5 w-4.5" />
                 </button>
@@ -191,9 +223,12 @@ export default function TraceModal({ trace, onClose }) {
                 </div>
               ) : (
               <div className="relative space-y-4 pl-8">
-                <div
+                <motion.div
                   aria-hidden="true"
-                  className="absolute bottom-5 left-3 top-5 w-0.5 bg-[#36415A]/20"
+                  initial={{ scaleY: 0 }}
+                  animate={{ scaleY: 1 }}
+                  transition={{ duration: 0.28, ease: EASE_SNAP }}
+                  className="absolute bottom-5 left-3 top-5 w-0.5 origin-top bg-[#36415A]/20"
                 />
 
                 {(trace.spans || []).map((span, idx) => {
@@ -214,13 +249,16 @@ export default function TraceModal({ trace, onClose }) {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{
-                        delay: idx * 0.04,
+                        delay: idx * 0.045,
                         duration: 0.22,
-                        ease: EASE_SMOOTH,
+                        ease: EASE_SNAP,
                       }}
                       className="relative rounded-xl border border-[#36415A]/20 bg-white p-4 shadow-2xs"
                     >
-                      <span
+                      <motion.span
+                        initial={{ scale: 0.75, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ delay: idx * 0.045, ...SPRING_POP }}
                         className={`absolute -left-8 top-4 flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-bold tabular-nums ${
                           isAlert
                             ? "border-amber-300 bg-amber-50 text-[#B45309]"
@@ -228,7 +266,7 @@ export default function TraceModal({ trace, onClose }) {
                         }`}
                       >
                         {idx + 1}
-                      </span>
+                      </motion.span>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">

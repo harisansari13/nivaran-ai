@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import {
+  DISCLOSURE_VARIANTS,
+  EASE_SNAP,
   EASE_SMOOTH,
   SPRING_SNAPPY,
   STAGGER_CONTAINER,
@@ -1183,11 +1185,20 @@ export default function OfficerDashboard({
                                 : "Generate Draft Reply"}
                             </button>
                           </div>
-                          {resolveDrafts[g.grievance_id]?.draftDisclaimer && (
-                            <div className="rounded-md border border-[#78BAC6] bg-[#9ED3DC]/25 px-2.5 py-1 text-[10px] font-semibold text-[#36415A]">
-                              {resolveDrafts[g.grievance_id].draftDisclaimer}
-                            </div>
-                          )}
+                          <AnimatePresence initial={false}>
+                            {resolveDrafts[g.grievance_id]?.draftDisclaimer && (
+                              <motion.div
+                                key="draft-disclaimer"
+                                variants={DISCLOSURE_VARIANTS}
+                                initial="initial"
+                                animate="animate"
+                                exit="exit"
+                                className="rounded-md border border-[#78BAC6] bg-[#9ED3DC]/25 px-2.5 py-1 text-[10px] font-semibold text-[#36415A]"
+                              >
+                                {resolveDrafts[g.grievance_id].draftDisclaimer}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                           <textarea
                             rows={2}
                             maxLength={500}
@@ -1274,29 +1285,36 @@ export default function OfficerDashboard({
                               </span>
                             </div>
                           )}
-                          {resolveDrafts[g.grievance_id]?.closureWarning && (
-                            <div
-                              role="alert"
-                              className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-[#92400E]"
-                            >
-                              <div className="font-bold">Premature Closure Warning</div>
-                              <div>{resolveDrafts[g.grievance_id].closureWarning}</div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleStatusChange(
-                                    g.grievance_id,
-                                    "RESOLVED",
-                                    false,
-                                    true
-                                  )
-                                }
-                                className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-[#92400E] hover:bg-amber-100"
+                          <AnimatePresence initial={false}>
+                            {resolveDrafts[g.grievance_id]?.closureWarning && (
+                              <motion.div
+                                key="premature-closure-warning"
+                                variants={DISCLOSURE_VARIANTS}
+                                initial="initial"
+                                animate="animate"
+                                exit="exit"
+                                role="alert"
+                                className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-[#92400E]"
                               >
-                                Confirm Resolve Anyway
-                              </button>
-                            </div>
-                          )}
+                                <div className="font-bold">Premature Closure Warning</div>
+                                <div>{resolveDrafts[g.grievance_id].closureWarning}</div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleStatusChange(
+                                      g.grievance_id,
+                                      "RESOLVED",
+                                      false,
+                                      true
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-[#92400E] hover:bg-amber-100"
+                                >
+                                  Confirm Resolve Anyway
+                                </button>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                           {resolveDrafts[g.grievance_id]?.error && (
                             <div
                               role="alert"

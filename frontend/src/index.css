@@ -99,3 +99,16 @@
 .btn-sheen:not(:disabled):hover::after {
   transform: translateX(260%);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-sheen::after {
+    transition: none;
+    display: none;
+  }
+  .animate-ping,
+  .animate-pulse,
+  .animate-spin {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
