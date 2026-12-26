@@ -268,7 +268,11 @@ def action_node(
         store.upsert_grievance(pre_record)
 
     # Dispatch primary mock work-order
-    primary_action = "AUTO_DISPATCH" if state["status"] == "AUTO_RESOLVED" else "HUMAN_REVIEW_DISPATCH"
+    primary_action = (
+        "PROPOSED_RESOLUTION_DISPATCH"
+        if state["status"] in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED"}
+        else "HUMAN_REVIEW_DISPATCH"
+    )
     primary_wo = dispatch_work_order(store, grievance_record, dept, action_type=primary_action)
     created_work_orders = [primary_wo]
 
@@ -335,7 +339,7 @@ def action_node(
         "trace_id": trace_id,
     }
     run_post_hooks_sync("post_submission", hook_context)
-    if state["status"] in {"AUTO_RESOLVED", "RESOLVED"}:
+    if state["status"] in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED", "RESOLVED"}:
         run_post_hooks_sync("post_resolution", hook_context)
 
     return {

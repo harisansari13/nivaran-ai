@@ -102,6 +102,20 @@ async def confirm_incident_cluster(
     existing = store.get_incident(iid)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Incident '{iid}' not found.")
+    if current_user.role.upper() != "ADMIN" and current_user.department_id:
+        linked = [
+            g for g in store.list_grievances()
+            if g.get("incident_id") == iid
+        ]
+        has_dept_ticket = any(
+            (g.get("department_id") or "").strip() == current_user.department_id
+            for g in linked
+        )
+        if not has_dept_ticket:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Department RBAC: Incident '{iid}' is outside your scoped department '{current_user.department_id}'.",
+            )
 
     new_status = sanitize_untrusted_text(req.status, max_length=32).upper()
     updated = store.update_incident(iid, {"status": new_status})
@@ -393,7 +407,7 @@ def _compute_governance_telemetry(grievances: List[Dict[str, Any]]) -> Dict[str,
         lang: {"total": 0, "overridden": 0, "conf_sum": 0.0}
         for lang in ("MR", "HI", "EN", "OTHER")
     }
-    disposed_statuses = {"RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED", "CLOSED"}
+    disposed_statuses = {"RESOLVED", "PROPOSED_RESOLUTION", "AUTO_RESOLVED", "VERIFIED_RESOLVED", "CLOSED"}
     total_grievances = len(grievances)
     admin_disposed = 0
     citizen_verified = 0
@@ -459,12 +473,14 @@ def _compute_governance_telemetry(grievances: List[Dict[str, Any]]) -> Dict[str,
 @limiter.limit(settings.rate_limit_default)
 def get_governance_analytics(
     request: Request,
-    _optional_user: Optional[AuthenticatedUser] = Depends(get_optional_user),
+    optional_user: Optional[AuthenticatedUser] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Anonymized AI-vs-human override telemetry and disposal-vs-verified outcome metrics."""
     store = get_store(db)
     grievances = store.list_grievances()
+    if optional_user is not None:
+        grievances = filter_grievances_for_user(optional_user, grievances)
     return _compute_governance_telemetry(grievances)
 
 
@@ -477,11 +493,20 @@ async def get_dashboard_analytics(
 ):
     """
     Return aggregate KPIs and broad Taluka centroid GIS markers (zero exact addresses or PII).
-    Detailed SLA alert reasons are included only for authenticated Officer/Admin sessions.
+    Detailed SLA alert reasons and cross-department data follow strict officer/department scoping.
     Cached via Redis (fail-open to local TTL cache) with short TTLs.
     """
     is_officer = optional_user is not None
-    cache_key = CACHE_KEY_ANALYTICS_OFFICER if is_officer else CACHE_KEY_ANALYTICS_PUBLIC
+    scope_suffix = (
+        f":{optional_user.department_id}"
+        if (is_officer and optional_user.role.upper() != "ADMIN" and optional_user.department_id)
+        else ""
+    )
+    cache_key = (
+        f"{CACHE_KEY_ANALYTICS_OFFICER}{scope_suffix}"
+        if is_officer
+        else CACHE_KEY_ANALYTICS_PUBLIC
+    )
     cached = await cache_get_json(cache_key)
     if cached is not None:
         return cached
@@ -490,6 +515,13 @@ async def get_dashboard_analytics(
     grievances = store.list_grievances()
     incidents = store.list_incidents()
     work_orders = store.list_work_orders()
+    if is_officer:
+        grievances = filter_grievances_for_user(optional_user, grievances)
+        if optional_user.role.upper() != "ADMIN" and optional_user.department_id:
+            dept_scope = optional_user.department_id
+            dept_incident_ids = {g.get("incident_id") for g in grievances if g.get("incident_id")}
+            incidents = [c for c in incidents if c.get("incident_id") in dept_incident_ids]
+            work_orders = [w for w in work_orders if (w.get("department_id") or "").strip() == dept_scope]
     history_rows = store.list_history(limit=1000)
 
     sla_alerts = [
@@ -544,7 +576,14 @@ async def get_dashboard_analytics(
                 1 for g in grievances if g.get("status") in {"HUMAN_REVIEW", "DISPUTED_REOPENED"}
             ),
             "auto_resolved_count": sum(
-                1 for g in grievances if g.get("status") in {"AUTO_RESOLVED", "VERIFIED_RESOLVED"}
+                1
+                for g in grievances
+                if g.get("status") in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED", "VERIFIED_RESOLVED"}
+            ),
+            "proposed_resolution_count": sum(
+                1
+                for g in grievances
+                if g.get("status") in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED"}
             ),
             "sensitive_cases": sum(1 for g in grievances if g.get("sensitive")),
             "sla_alerts_count": len(sla_alerts),

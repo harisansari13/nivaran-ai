@@ -278,7 +278,12 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
 
 function shouldUseLiteButton(): boolean {
   if (typeof window === "undefined") return false;
-  if (window.innerWidth < 768) return true;
+  if (window.innerWidth < 768 || window.matchMedia?.("(max-width: 767px)")?.matches) {
+    return true;
+  }
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    return true;
+  }
   if (
     typeof navigator !== "undefined" &&
     typeof navigator.hardwareConcurrency === "number" &&
@@ -357,12 +362,17 @@ export default function VelourBolster({
   }, [text, textColor, width, height]);
 
   useEffect(() => {
-    const onResize = () => {
+    const syncCapability = () => {
       const nextReady = !shouldUseLiteButton();
       setWebglReady((prev) => (prev === nextReady ? prev : nextReady));
     };
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
+    const mqReduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    window.addEventListener("resize", syncCapability, { passive: true });
+    mqReduce?.addEventListener?.("change", syncCapability);
+    return () => {
+      window.removeEventListener("resize", syncCapability);
+      mqReduce?.removeEventListener?.("change", syncCapability);
+    };
   }, []);
 
   useEffect(() => {
@@ -1048,26 +1058,31 @@ export default function VelourBolster({
         }}
         onKeyUp={() => setPressed(false)}
         aria-label={text}
-        style={{
-          height,
-          borderRadius: radius,
-          color: textColor,
-          zIndex: 10,
-          pointerEvents: "auto",
-          cursor: isBusy ? "wait" : "pointer",
-          background: webglReady
-            ? "transparent"
-            : `linear-gradient(180deg, #359D73 0%, ${fabric} 58%, #20674A 100%)`,
-          boxShadow: webglReady
-            ? "none"
-            : "0 10px 22px -6px rgba(32, 103, 74, 0.42), inset 0 2px 3px rgba(255,255,255,0.28), inset 0 -4px 8px rgba(15, 55, 38, 0.35)",
-        }}
-        className={`relative z-10 flex w-full items-center justify-center gap-2.5 font-display text-[15px] font-extrabold uppercase tracking-[0.03em] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 ${
+        style={
+          webglReady
+            ? {
+                height,
+                borderRadius: radius,
+                color: textColor,
+                zIndex: 10,
+                pointerEvents: "auto",
+                cursor: isBusy ? "wait" : "pointer",
+                background: "transparent",
+                boxShadow: "none",
+              }
+            : {
+                color: textColor,
+                zIndex: 10,
+                pointerEvents: "auto",
+                cursor: isBusy ? "wait" : "pointer",
+              }
+        }
+        className={`relative z-10 flex items-center justify-center gap-2.5 font-display text-[15px] uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 ${
           !webglReady
-            ? "transition-transform duration-150 hover:scale-[1.02] active:scale-[0.97]"
+            ? "w-full max-w-[260px] h-[64px] rounded-full bg-[#2A835F] hover:bg-[#236f50] active:scale-[0.98] text-white font-extrabold tracking-wide shadow-md transition-all"
             : isPressed
-            ? "translate-y-[1px]"
-            : ""
+            ? "w-full tracking-[0.03em] font-extrabold translate-y-[1px]"
+            : "w-full tracking-[0.03em] font-extrabold"
         }`}
       >
         {webglReady ? (

@@ -583,6 +583,8 @@ def get_grievance_status(
     row = store.get_grievance(gid)
     if not row:
         raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    if optional_user is not None:
+        enforce_department_scope(optional_user, row.get("department_id"))
 
     raw_status = str(row.get("status") or "QUEUED").upper()
     is_terminal = raw_status in TERMINAL_STATUSES
@@ -690,6 +692,8 @@ def get_grievance(
     row = store.get_grievance(gid)
     if not row:
         raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    if optional_user is not None:
+        enforce_department_scope(optional_user, row.get("department_id"))
     enforce_public = public_view or (optional_user is None)
     return {"grievance": _serialize_grievance(row, store, public_view=enforce_public)}
 
@@ -794,7 +798,7 @@ async def update_grievance_status(
 
     normalized_status = sanitize_untrusted_text(req.status, max_length=32).upper()
     if existing.get("sensitive") and (
-        req.ai_auto_closed or normalized_status == "AUTO_RESOLVED"
+        req.ai_auto_closed or normalized_status in {"AUTO_RESOLVED", "PROPOSED_RESOLUTION"}
     ):
         record_audit_entry(
             store=store,

@@ -127,10 +127,11 @@ def policy_gate_node(
             )
     else:
         requires_human_review = False
-        status = "AUTO_RESOLVED"
+        status = "PROPOSED_RESOLUTION"
         reasons.append(
             f"Policy Gate passed: {cat_row['category_id']} is non-sensitive, auto_resolution_allowed=true, "
-            f"and confidence {confidence:.3f} >= {settings.confidence_review_threshold:.2f}."
+            f"and confidence {confidence:.3f} >= {settings.confidence_review_threshold:.2f}. "
+            f"Routed as PROPOSED_RESOLUTION (AI Proposed Resolution — Awaiting Verification)."
         )
         resolution_text = _generate_grounded_resolution(
             cat_row=cat_row,

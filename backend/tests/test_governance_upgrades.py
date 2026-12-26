@@ -310,6 +310,9 @@ def test_two_key_outcome_verification_and_disposal_vs_verified_rates():
 
 
 def test_production_blocks_benchmark_mock_mode(monkeypatch):
+    import asyncio
+    from app.worker import worker_runtime
+
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("LLM_BENCHMARK_MODE", "mock")
     monkeypatch.setenv("JWT_SECRET_KEY", "x" * 40)
@@ -321,6 +324,9 @@ def test_production_blocks_benchmark_mock_mode(monkeypatch):
     with pytest.raises(RuntimeError, match="LLM_BENCHMARK_MODE=mock"):
         with TestClient(app):
             pass
+
+    with pytest.raises(RuntimeError, match="LLM_BENCHMARK_MODE=mock"):
+        asyncio.run(worker_runtime.start())
 
     get_settings.cache_clear()
 
@@ -540,7 +546,16 @@ def test_department_scoped_officer_rbac_and_multi_level_sla_escalation():
         assert water_gid in water_ids
         assert road_gid not in water_ids
 
-        # Cross-department officer action on D001 ticket must be blocked with 403
+        # Cross-department officer read/action on D001 ticket must be blocked with 403
+        cross_detail = client.get(f"/api/grievances/{road_gid}", headers=water_officer_headers)
+        assert cross_detail.status_code == 403
+
+        cross_poll = client.get(f"/api/grievances/{road_gid}/status", headers=water_officer_headers)
+        assert cross_poll.status_code == 403
+
+        cross_trace = client.get(f"/api/traces/{road_gid}", headers=water_officer_headers)
+        assert cross_trace.status_code == 403
+
         cross_check = client.post(
             f"/api/grievances/{road_gid}/check-closure",
             headers=water_officer_headers,
@@ -555,6 +570,13 @@ def test_department_scoped_officer_rbac_and_multi_level_sla_escalation():
         )
         assert cross_status.status_code == 403
 
+        # Scoped officer analytics must exclude cross-department tickets
+        water_analytics = client.get("/api/analytics", headers=water_officer_headers)
+        assert water_analytics.status_code == 200
+        water_marker_ids = {m["grievance_id"] for m in water_analytics.json()["gis_markers"]}
+        assert water_gid in water_marker_ids
+        assert road_gid not in water_marker_ids
+
         # Admin sees both departments and can verify escalation levels including L2 on citizen rejection
         admin_list = client.get("/api/grievances", headers=admin_headers)
         assert admin_list.status_code == 200
@@ -568,3 +590,76 @@ def test_department_scoped_officer_rbac_and_multi_level_sla_escalation():
         assert reject.status_code == 200
         assert reject.json()["grievance"]["escalation_level"] == 2
         assert reject.json()["grievance"]["status"] == "DISPUTED_REOPENED"
+
+
+def test_routine_triage_proposes_resolution_instead_of_silent_auto_close():
+    limiter.reset()
+    admin_headers = {
+        "Authorization": f"Bearer {create_access_token(email='admin@nivaran.local', role='ADMIN', name='District Nodal Admin', department_id=None)}"
+    }
+    db = db_mod.SessionLocal()
+    try:
+        store = get_store(db)
+        tracer = TraceRecorder(grievance_id="GRV-TEST-PROPOSED")
+        gate = policy_gate_node(
+            state={
+                "category_id": "C009",
+                "complaint_text": "Streetlight dark near Itwara Market Nanded.",
+                "ai_summary": "Streetlight outage at Itwara Market.",
+                "urgency": "Medium",
+                "sentiment": "Concerned",
+                "broad_location_taluka": "Nanded",
+                "broad_location_locality": "Itwara",
+                "ai_confidence": 0.96,
+                "fallback_used": False,
+                "retrieved_cases_preview": [],
+            },
+            store=store,
+            tracer=tracer,
+        )
+        assert gate["status"] == "PROPOSED_RESOLUTION"
+        assert gate["status"] != "AUTO_RESOLVED"
+        assert gate["resolution_text"]
+    finally:
+        db.close()
+
+    # Citizen verifies PROPOSED_RESOLUTION -> VERIFIED_RESOLVED; sensitive AI auto-close -> 403
+    with TestClient(app) as client:
+        settled = _submit_and_wait(
+            client,
+            {
+                "complaint_text": "Streetlight lamp near Itwara Market Nanded is out.",
+                "original_language": "en",
+                "confirmed_category_id": "C009",
+                "confirmed_taluka": "Nanded",
+                "confirmed_locality": "Itwara",
+            },
+        )
+        gid = settled["grievance"]["grievance_id"]
+        assert settled["status"] != "AUTO_RESOLVED"
+        assert settled["status"] in {"PROPOSED_RESOLUTION", "HUMAN_REVIEW"}
+
+        verify_ok = client.post(
+            f"/api/grievances/{gid}/verify-outcome",
+            json={"verified": True, "feedback": "Verified fixed."},
+        )
+        assert verify_ok.status_code == 200
+        assert verify_ok.json()["grievance"]["status"] == "VERIFIED_RESOLVED"
+
+        sens = _submit_and_wait(
+            client,
+            {
+                "complaint_text": "Confidential harassment near Vazirabad, Nanded.",
+                "original_language": "en",
+                "confirmed_category_id": "C017",
+                "confirmed_taluka": "Nanded",
+                "confirmed_locality": "Vazirabad",
+            },
+        )
+        sens_gid = sens["grievance"]["grievance_id"]
+        block_resp = client.patch(
+            f"/api/grievances/{sens_gid}/status",
+            headers=admin_headers,
+            json={"status": "AUTO_RESOLVED", "ai_auto_closed": True},
+        )
+        assert block_resp.status_code == 403

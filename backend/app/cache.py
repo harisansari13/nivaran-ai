@@ -112,7 +112,12 @@ def _mem_set(key: str, raw: str, ttl_seconds: int) -> None:
 def _mem_delete(*keys: str) -> None:
     with _MEM_LOCK:
         for k in keys:
-            _MEM_CACHE.pop(k, None)
+            if k.endswith("*"):
+                prefix = k[:-1]
+                for mk in [key for key in _MEM_CACHE.keys() if key.startswith(prefix)]:
+                    _MEM_CACHE.pop(mk, None)
+            else:
+                _MEM_CACHE.pop(k, None)
 
 
 def clear_local_cache() -> None:
@@ -158,14 +163,21 @@ async def cache_set_json(key: str, value: Any, ttl_seconds: int = 30) -> None:
 
 
 async def cache_delete(*keys: str) -> None:
-    """Invalidate one or more cache keys across local memory and Redis."""
+    """Invalidate one or more cache keys (supporting trailing '*' prefix) across local memory and Redis."""
     if not keys:
         return
     _mem_delete(*keys)
     client = await get_async_redis()
     if client is not None:
         try:
-            await client.delete(*keys)
+            exact_keys = [k for k in keys if not k.endswith("*")]
+            prefix_keys = [k for k in keys if k.endswith("*")]
+            if exact_keys:
+                await client.delete(*exact_keys)
+            for pattern in prefix_keys:
+                matched = [k async for k in client.scan_iter(match=pattern)]
+                if matched:
+                    await client.delete(*matched)
         except Exception as exc:
             logger.warning("Redis cache DELETE failed (failing open): %s", exc)
 
@@ -175,6 +187,7 @@ async def invalidate_grievance_caches(include_metadata: bool = False) -> None:
     keys = [
         CACHE_KEY_ANALYTICS_PUBLIC,
         CACHE_KEY_ANALYTICS_OFFICER,
+        f"{CACHE_KEY_ANALYTICS_OFFICER}:*",
         CACHE_KEY_GIS_PUBLIC,
         CACHE_KEY_GIS_OFFICER,
     ]

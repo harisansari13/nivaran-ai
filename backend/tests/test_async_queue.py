@@ -82,7 +82,7 @@ def test_async_202_returns_immediately_without_blocking_on_llm(monkeypatch):
             assert settled["is_terminal"] is True
             assert pipeline_state["done"] is True
             assert settled["grievance"]["grievance_id"] == body["ticket_id"]
-            assert settled["status"] in {"HUMAN_REVIEW", "AUTO_RESOLVED"}
+            assert settled["status"] in {"HUMAN_REVIEW", "PROPOSED_RESOLUTION", "AUTO_RESOLVED"}
     finally:
         worker_gate.set()
         get_settings.cache_clear()
@@ -188,7 +188,7 @@ def test_worker_retries_and_moves_to_dead_letter_with_replay(monkeypatch):
             assert replay_resp.json()["status"] == "QUEUED"
 
             recovered = _wait_for_status(client, ticket_id, timeout_s=10.0)
-            assert recovered["status"] in {"HUMAN_REVIEW", "AUTO_RESOLVED"}
+            assert recovered["status"] in {"HUMAN_REVIEW", "PROPOSED_RESOLUTION", "AUTO_RESOLVED"}
     finally:
         get_settings.cache_clear()
 

@@ -137,8 +137,10 @@ async def readyz(db: Session = Depends(get_db)):
 
         return {
             "status": probe_status,
+            "app_env": live_settings.app_env,
             "database_backend": backend,
             "mode": "benchmark_mock" if live_settings.is_benchmark_mock else "live",
+            "mock_blocked_in_production": live_settings.is_production,
             "redis_reachable": redis_ok,
             "queue_backend": queue_backend,
         }

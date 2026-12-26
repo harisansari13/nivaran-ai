@@ -1,4 +1,6 @@
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+import { API_BASE_URL } from "./config";
+
+export { API_BASE_URL };
 const TOKEN_KEY = "nivaran_auth_token";
 const USER_KEY = "nivaran_auth_user";
 

@@ -86,6 +86,19 @@ export default function OfficerDashboard({
   const [draftingReplyId, setDraftingReplyId] = useState("");
   const [checkingClosureId, setCheckingClosureId] = useState("");
 
+  const isDeptScopedOfficer = Boolean(
+    authUser && authUser.role !== "ADMIN" && authUser.department_id
+  );
+  const scopedDepartmentName = useMemo(() => {
+    if (!isDeptScopedOfficer || !authUser?.department_id) {
+      return "District-Wide (Admin)";
+    }
+    const found = (departments || []).find(
+      (d) => d.department_id === authUser.department_id
+    );
+    return found ? found.department_name : authUser.department_id;
+  }, [isDeptScopedOfficer, authUser?.department_id, departments]);
+
   const kpis = analytics?.kpis || {};
   const governance = analytics?.governance || null;
   const slaAlerts = analytics?.sla_alerts || [];
@@ -554,9 +567,9 @@ export default function OfficerDashboard({
                   <span className="font-mono text-[#2A835F]">{authUser.role}</span>
                 </span>
                 <span className="rounded-full border border-[#78BAC6] bg-[#9ED3DC]/30 px-3 py-1.5 font-mono text-[11px] font-bold text-[#36415A]">
-                  {authUser.role === "ADMIN" || !authUser.department_id
-                    ? "All Departments (Admin / Nodal)"
-                    : `Dept Scope: ${authUser.department_id}`}
+                  {isDeptScopedOfficer
+                    ? `Scope: ${scopedDepartmentName}`
+                    : "Scope: District-Wide (Admin)"}
                 </span>
                 <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
                   <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -918,7 +931,9 @@ export default function OfficerDashboard({
                 const conf = Number(g.ai_confidence || 0);
                 const confRatio = Math.max(0.02, Math.min(1, conf));
                 const isResolved =
-                  g.status === "RESOLVED" || g.status === "AUTO_RESOLVED";
+                  g.status === "RESOLVED" ||
+                  g.status === "PROPOSED_RESOLUTION" ||
+                  g.status === "AUTO_RESOLVED";
                 const linkedIncident = g.incident_id
                   ? incidentById[g.incident_id]
                   : null;
@@ -1047,8 +1062,9 @@ export default function OfficerDashboard({
                             <div className="mt-2.5 space-y-1 rounded-lg border border-[#2A835F]/35 bg-[#2A835F]/10 p-2.5 text-[#2A835F]">
                               <div>
                                 <b>
-                                  {g.status === "AUTO_RESOLVED"
-                                    ? "AI Proposed Resolution (Awaiting Citizen Verification):"
+                                  {g.status === "PROPOSED_RESOLUTION" ||
+                                  g.status === "AUTO_RESOLVED"
+                                    ? "AI Proposed Resolution — Awaiting Verification:"
                                     : "Corrective Action Taken:"}
                                 </b>{" "}
                                 {g.corrective_action_note || g.resolution_text}
@@ -1124,25 +1140,31 @@ export default function OfficerDashboard({
                           <div className="text-[11px] font-bold uppercase tracking-wide text-[#36415A]/75">
                             Officer Controls
                           </div>
-                          <select
-                            value={draft.department_id}
-                            onChange={(e) =>
-                              setAssignDrafts({
-                                ...assignDrafts,
-                                [g.grievance_id]: {
-                                  ...draft,
-                                  department_id: e.target.value,
-                                },
-                              })
-                            }
-                            className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-2.5 py-2 text-xs text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
-                          >
-                            {departments.map((d) => (
-                              <option key={d.department_id} value={d.department_id}>
-                                {d.department_id} · {d.department_name}
-                              </option>
-                            ))}
-                          </select>
+                          {isDeptScopedOfficer ? (
+                            <div className="rounded-lg border border-[#36415A]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#36415A]">
+                              Department: {scopedDepartmentName}
+                            </div>
+                          ) : (
+                            <select
+                              value={draft.department_id}
+                              onChange={(e) =>
+                                setAssignDrafts({
+                                  ...assignDrafts,
+                                  [g.grievance_id]: {
+                                    ...draft,
+                                    department_id: e.target.value,
+                                  },
+                                })
+                              }
+                              className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-2.5 py-2 text-xs text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                            >
+                              {departments.map((d) => (
+                                <option key={d.department_id} value={d.department_id}>
+                                  {d.department_id} · {d.department_name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <input
                               type="text"

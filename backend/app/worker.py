@@ -42,6 +42,8 @@ def map_lifecycle_state(status: Optional[str]) -> str:
         return "REVIEW_REQUIRED"
     if s == "IN_PROGRESS":
         return "ASSIGNED"
+    if s == "PROPOSED_RESOLUTION":
+        return "PROPOSED_RESOLUTION"
     if s == "AUTO_RESOLVED":
         return "AUTO_RESOLVED"
     if s == "RESOLVED":
@@ -59,6 +61,7 @@ def map_lifecycle_state(status: Optional[str]) -> str:
 
 TERMINAL_STATUSES = {
     "HUMAN_REVIEW",
+    "PROPOSED_RESOLUTION",
     "AUTO_RESOLVED",
     "IN_PROGRESS",
     "RESOLVED",
@@ -95,6 +98,7 @@ class AsyncWorkerRuntime:
 
     async def start(self) -> None:
         """Start background queue consumer in the current event loop."""
+        enforce_production_benchmark_guard()
         settings = get_settings()
         self.ensure_local_queue()
         if self.running and self.consumer_task and not self.consumer_task.done():

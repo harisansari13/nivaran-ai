@@ -229,8 +229,17 @@ export function KineticLoader({ label = "Processing" }) {
  */
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
+  const labels = {
+    PROPOSED_RESOLUTION: "AI Proposed Resolution",
+    AUTO_RESOLVED: "AI Proposed Resolution",
+  };
+  const titles = {
+    PROPOSED_RESOLUTION: "AI Proposed Resolution — Awaiting Verification",
+    AUTO_RESOLVED: "AI Proposed Resolution — Awaiting Verification",
+  };
   const styles = {
-    AUTO_RESOLVED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
+    PROPOSED_RESOLUTION: "bg-[#9ED3DC]/35 text-[#36415A] border-[#78BAC6]",
+    AUTO_RESOLVED: "bg-[#9ED3DC]/35 text-[#36415A] border-[#78BAC6]",
     RESOLVED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
     VERIFIED_RESOLVED: "bg-[#2A835F] text-white border-[#2A835F]",
     DISPATCHED: "bg-[#2A835F]/10 text-[#2A835F] border-[#2A835F]/35",
@@ -245,6 +254,7 @@ export function StatusBadge({ status, icon: Icon }) {
     OPEN: "bg-[#36415A]/8 text-[#36415A] border-[#36415A]/20",
   };
   const dotColors = {
+    PROPOSED_RESOLUTION: "bg-[#2A835F]",
     AUTO_RESOLVED: "bg-[#2A835F]",
     RESOLVED: "bg-[#2A835F]",
     VERIFIED_RESOLVED: "bg-white",
@@ -262,6 +272,7 @@ export function StatusBadge({ status, icon: Icon }) {
 
   return (
     <span
+      title={titles[s] || undefined}
       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide tabular-nums ${
         styles[s] || "border-[#36415A]/20 bg-[#F7FAFB] text-[#36415A]"
       }`}
@@ -271,7 +282,7 @@ export function StatusBadge({ status, icon: Icon }) {
       ) : (
         <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-[#36415A]/60"}`} />
       )}
-      {status}
+      {labels[s] || status}
     </span>
   );
 }

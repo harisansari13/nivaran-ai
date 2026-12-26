@@ -145,8 +145,8 @@ def sla_predictor_node(
     if str(status).upper() == "DISPUTED_REOPENED":
         escalation_level = 2
 
-    # Escalate AUTO_RESOLVED -> HUMAN_REVIEW if SLA breach risk is flagged
-    if sla_info["sla_breach_risk"] and status == "AUTO_RESOLVED":
+    # Escalate PROPOSED_RESOLUTION (or legacy AUTO_RESOLVED) -> HUMAN_REVIEW if SLA breach risk is flagged
+    if sla_info["sla_breach_risk"] and status in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED"}:
         status = "HUMAN_REVIEW"
         requires_human_review = True
         resolution_text = None

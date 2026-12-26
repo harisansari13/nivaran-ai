@@ -74,7 +74,7 @@ def test_full_hackfusion_backend():
         assert draft_form.status_code == 200
         assert draft_form.json()["draft"]["original_language"] == "mr"
 
-        # 3. Scenario 1: Routine non-sensitive case -> 202 queued -> AUTO_RESOLVED/HUMAN_REVIEW + work-order + 5 spans
+        # 3. Scenario 1: Routine non-sensitive case -> 202 queued -> PROPOSED_RESOLUTION/HUMAN_REVIEW + work-order + 5 spans
         r_data = _submit_and_wait(
             client,
             {
@@ -86,8 +86,8 @@ def test_full_hackfusion_backend():
             },
         )
         r_grv = r_data["grievance"]
-        assert r_grv["status"] in {"AUTO_RESOLVED", "HUMAN_REVIEW"}
-        if r_grv["status"] == "AUTO_RESOLVED":
+        assert r_grv["status"] in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED", "HUMAN_REVIEW"}
+        if r_grv["status"] in {"PROPOSED_RESOLUTION", "AUTO_RESOLVED"}:
             assert r_grv["resolution_text"]
         assert r_grv["priority_score"] >= 1.0
         assert r_data["langfuse_trace_url"]

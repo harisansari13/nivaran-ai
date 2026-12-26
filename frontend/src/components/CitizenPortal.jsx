@@ -20,6 +20,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { api } from "../api";
+import { IS_DEMO_MODE } from "../config";
 import {
   drainOfflineOutbox,
   enqueueOfflineSubmission,
@@ -105,9 +106,9 @@ function getAsyncLifecyclePill(lifecycleState) {
       style: "border-[#78BAC6] bg-[#9ED3DC]/40 text-[#36415A]",
     };
   }
-  if (lc === "AUTO_RESOLVED") {
+  if (lc === "PROPOSED_RESOLUTION" || lc === "AUTO_RESOLVED") {
     return {
-      label: "AI Proposed — Awaiting Verification",
+      label: "AI Proposed Resolution — Awaiting Verification",
       isProcessing: false,
       style: "border-[#2A835F]/40 bg-[#2A835F]/10 text-[#2A835F]",
     };
@@ -164,7 +165,6 @@ const HOW_IT_WORKS_STEPS = [
 ];
 
 const MAX_COMPLAINT_LENGTH = 4000;
-const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE !== "false";
 
 const LANGUAGE_OPTIONS = [
   { id: "auto", label: "Auto" },
@@ -471,7 +471,9 @@ export default function CitizenPortal({
       ? "active"
       : "pending",
     isRoutedDone ? "done" : isRoutingInProgress ? "active" : "pending",
-    ["RESOLVED", "AUTO_RESOLVED", "VERIFIED_RESOLVED"].includes(trackedStatusUpper)
+    ["RESOLVED", "PROPOSED_RESOLUTION", "AUTO_RESOLVED", "VERIFIED_RESOLVED"].includes(
+      trackedStatusUpper
+    )
       ? "done"
       : submittedResult?.grievance?.grievance_id || trackedGrievance?.grievance_id
       ? "active"
@@ -1056,7 +1058,7 @@ export default function CitizenPortal({
             </div>
             )}
 
-            <div className="mt-4 space-y-3.5">
+            <div className={IS_DEMO_MODE ? "mt-4 space-y-3.5" : "mt-5 space-y-4"}>
               {/* Airy Textarea + Toolbar (Counter, Clear, Labeled Voice Button) */}
               <div>
                 <textarea
@@ -1913,9 +1915,10 @@ export default function CitizenPortal({
                   </div>
                 )}
 
-                {trackedStatusUpper === "AUTO_RESOLVED" && (
+                {(trackedStatusUpper === "PROPOSED_RESOLUTION" ||
+                  trackedStatusUpper === "AUTO_RESOLVED") && (
                   <div className="rounded-lg border border-[#78BAC6] bg-[#9ED3DC]/25 px-3 py-2 text-[11px] font-semibold text-[#36415A]">
-                    AI Proposed Resolution — Awaiting Citizen Verification
+                    AI Proposed Resolution — Awaiting Verification
                   </div>
                 )}
 
@@ -1965,7 +1968,9 @@ export default function CitizenPortal({
                 )}
 
                 {/* Two-Key Citizen Verification Gate when Disposed */}
-                {["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper) &&
+                {["RESOLVED", "PROPOSED_RESOLUTION", "AUTO_RESOLVED"].includes(
+                  trackedStatusUpper
+                ) &&
                   !trackedGrievance.citizen_verified && (
                     <div className="space-y-2.5 rounded-xl border border-[#2A835F]/35 bg-white p-3">
                       <div className="text-xs font-bold text-[#36415A]">
@@ -2040,7 +2045,9 @@ export default function CitizenPortal({
                   ) : trackedStatusUpper === "VERIFIED_RESOLVED" || trackedGrievance.citizen_verified ? null : !showDisputeBox ? (
                     <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <span className="font-medium text-[#36415A]/80">
-                        {["RESOLVED", "AUTO_RESOLVED"].includes(trackedStatusUpper)
+                        {["RESOLVED", "PROPOSED_RESOLUTION", "AUTO_RESOLVED"].includes(
+                          trackedStatusUpper
+                        )
                           ? "Issue still unresolved after closure?"
                           : "Need to escalate or contest this status?"}
                       </span>
