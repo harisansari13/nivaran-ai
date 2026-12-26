@@ -20,4 +20,5 @@ frontend/dist/
 frontend/.env
 frontend/.env.local
 load_tests/last_summary.json
+backend/evaluation/last_eval_results.json
 .DS_Store
