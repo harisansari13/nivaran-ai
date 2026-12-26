@@ -14,6 +14,8 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
+  Upload,
   UserCheck,
   Wrench,
   X,
@@ -79,6 +81,8 @@ export default function OfficerDashboard({
   const [guardrailAlert, setGuardrailAlert] = useState(null);
   const [assignDrafts, setAssignDrafts] = useState({});
   const [resolveDrafts, setResolveDrafts] = useState({});
+  const [draftingReplyId, setDraftingReplyId] = useState("");
+  const [checkingClosureId, setCheckingClosureId] = useState("");
 
   const kpis = analytics?.kpis || {};
   const governance = analytics?.governance || null;
@@ -146,6 +150,9 @@ export default function OfficerDashboard({
       if (filterPolicy === "SENSITIVE" && !g.sensitive) {
         return false;
       }
+      if (filterPolicy === "ESCALATED" && Number(g.escalation_level || 0) < 1) {
+        return false;
+      }
       if (filterPolicy === "CLUSTERS") {
         const linkedCount =
           (g.incident_id &&
@@ -182,11 +189,19 @@ export default function OfficerDashboard({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleStatusChange = async (grievanceId, status, aiAutoClosed = false) => {
+  const handleStatusChange = async (
+    grievanceId,
+    status,
+    aiAutoClosed = false,
+    confirmPrematureOverride = false
+  ) => {
     setActionBanner(null);
     const resDraft = resolveDrafts[grievanceId] || {
       corrective_action_note: "",
       work_order_ref: "",
+      proof_photo_url: "",
+      closureWarning: "",
+      ai_draft_used: false,
       error: "",
     };
 
@@ -202,12 +217,42 @@ export default function OfficerDashboard({
         });
         return;
       }
+
+      if (!confirmPrematureOverride) {
+        setCheckingClosureId(grievanceId);
+        try {
+          const checkRes = await api.checkClosure(grievanceId, {
+            corrective_action_note: noteTrimmed,
+            work_order_ref: resDraft.work_order_ref?.trim() || undefined,
+            proof_photo_url: resDraft.proof_photo_url?.trim() || undefined,
+          });
+          if (checkRes && !checkRes.adequate && checkRes.warning) {
+            setResolveDrafts((prev) => ({
+              ...prev,
+              [grievanceId]: {
+                ...(prev[grievanceId] || {}),
+                closureWarning: checkRes.warning,
+                closureMissing: checkRes.missing_points || [],
+                error: "",
+              },
+            }));
+            setCheckingClosureId("");
+            return;
+          }
+        } catch {
+          // Proceed if closure check endpoint unavailable; backend still guards resolve
+        } finally {
+          setCheckingClosureId("");
+        }
+      }
     }
 
     try {
       const res = await api.updateStatus(grievanceId, {
         status,
-        officer_name: aiAutoClosed ? "ai_auto_closer_test" : "District Review Officer",
+        officer_name: aiAutoClosed
+          ? "ai_auto_closer_test"
+          : authUser?.name || "District Review Officer",
         ai_auto_closed: aiAutoClosed,
         corrective_action_note:
           status === "RESOLVED" && !aiAutoClosed
@@ -217,6 +262,13 @@ export default function OfficerDashboard({
           status === "RESOLVED" && !aiAutoClosed && resDraft.work_order_ref?.trim()
             ? resDraft.work_order_ref.trim()
             : undefined,
+        proof_photo_url:
+          status === "RESOLVED" && !aiAutoClosed && resDraft.proof_photo_url?.trim()
+            ? resDraft.proof_photo_url.trim()
+            : undefined,
+        confirm_premature_override: Boolean(confirmPrematureOverride),
+        closure_warning: resDraft.closureWarning || undefined,
+        ai_draft_used: Boolean(resDraft.ai_draft_used),
         resolution_text:
           status === "RESOLVED" && !aiAutoClosed
             ? resDraft.corrective_action_note.trim()
@@ -226,7 +278,17 @@ export default function OfficerDashboard({
       if (status === "RESOLVED") {
         setResolveDrafts((prev) => ({
           ...prev,
-          [grievanceId]: { corrective_action_note: "", work_order_ref: "", error: "" },
+          [grievanceId]: {
+            corrective_action_note: "",
+            work_order_ref: "",
+            proof_photo_url: "",
+            closureWarning: "",
+            closureMissing: [],
+            draftReply: "",
+            draftDisclaimer: "",
+            ai_draft_used: false,
+            error: "",
+          },
         }));
       }
       showBanner("success", `Updated ${grievanceId} — Status: ${updatedStatus}.`);
@@ -252,6 +314,64 @@ export default function OfficerDashboard({
       }
       onRefresh();
     }
+  };
+
+  const handleDraftReply = async (grievanceId) => {
+    setDraftingReplyId(grievanceId);
+    try {
+      const res = await api.draftReply(grievanceId);
+      setResolveDrafts((prev) => {
+        const cur = prev[grievanceId] || {};
+        return {
+          ...prev,
+          [grievanceId]: {
+            ...cur,
+            draftReply: res.draft_reply || "",
+            draftDisclaimer:
+              res.disclaimer || "AI-Generated Draft — Review & Edit Before Signing",
+            draftLanguage: res.language || "en",
+            ai_draft_used: true,
+            corrective_action_note:
+              cur.corrective_action_note?.trim()
+                ? cur.corrective_action_note
+                : (res.draft_reply || "").slice(0, 480),
+            error: "",
+          },
+        };
+      });
+    } catch (err) {
+      showBanner("blocked", err?.message || "Failed to generate AI draft reply.");
+    } finally {
+      setDraftingReplyId("");
+    }
+  };
+
+  const handleProofFileChange = (grievanceId, file) => {
+    if (!file) return;
+    if (file.size > 250 * 1024) {
+      setResolveDrafts((prev) => ({
+        ...prev,
+        [grievanceId]: {
+          ...(prev[grievanceId] || {}),
+          error: "Proof image must be 250 KB or smaller (or paste an https:// photo URL).",
+        },
+      }));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setResolveDrafts((prev) => ({
+          ...prev,
+          [grievanceId]: {
+            ...(prev[grievanceId] || {}),
+            proof_photo_url: reader.result,
+            error: "",
+          },
+        }));
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleAssign = async (g) => {
@@ -356,6 +476,7 @@ export default function OfficerDashboard({
     ["ALL", "All"],
     ["PENDING", "Pending"],
     ["SLA_ALERT", "SLA Risk"],
+    ["ESCALATED", "Escalated"],
     ["SENSITIVE", "Sensitive"],
     ["CLUSTERS", "Clusters"],
   ];
@@ -429,6 +550,11 @@ export default function OfficerDashboard({
                 <span className="rounded-full border border-[#36415A]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#36415A] shadow-[0_1px_2px_rgba(54,65,90,0.04)]">
                   {authUser.name} ·{" "}
                   <span className="font-mono text-[#2A835F]">{authUser.role}</span>
+                </span>
+                <span className="rounded-full border border-[#78BAC6] bg-[#9ED3DC]/30 px-3 py-1.5 font-mono text-[11px] font-bold text-[#36415A]">
+                  {authUser.role === "ADMIN" || !authUser.department_id
+                    ? "All Departments (Admin / Nodal)"
+                    : `Dept Scope: ${authUser.department_id}`}
                 </span>
                 <DisplacementButton type="button" variant="secondary" onClick={onRefresh}>
                   <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -855,6 +981,16 @@ export default function OfficerDashboard({
                           {g.identity_hiding && (
                             <StatusBadge status="IDENTITY HIDDEN" icon={Lock} />
                           )}
+                          {Number(g.escalation_level) === 1 && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[#B45309]">
+                              L1 Escalated
+                            </span>
+                          )}
+                          {Number(g.escalation_level) >= 2 && (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[#BE123C]">
+                              L2 Nodal Escalation
+                            </span>
+                          )}
                           {g.human_overridden && (
                             <span
                               title={`Overridden via ${g.override_source || "Human Review"}`}
@@ -919,6 +1055,18 @@ export default function OfficerDashboard({
                                 <div className="text-[11px] text-[#36415A]/80">
                                   {g.resolved_by ? `By ${g.resolved_by}` : ""}{" "}
                                   {g.work_order_ref ? `· Ref: ${g.work_order_ref}` : ""}
+                                </div>
+                              )}
+                              {g.proof_photo_url && (
+                                <div className="mt-1.5 flex items-center gap-2 rounded-md border border-[#2A835F]/25 bg-white p-1.5">
+                                  <img
+                                    src={g.proof_photo_url}
+                                    alt="Officer after-work proof"
+                                    className="h-10 w-10 rounded object-cover"
+                                  />
+                                  <span className="text-[11px] font-medium text-[#36415A]">
+                                    After-Work Proof Photo attached
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -1019,9 +1167,27 @@ export default function OfficerDashboard({
                         </div>
 
                         <div className="space-y-2 border-t border-[#36415A]/15 pt-3">
-                          <label className="block text-[11px] font-semibold text-[#36415A]">
-                            Corrective Action Taken (required to resolve)
-                          </label>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="block text-[11px] font-semibold text-[#36415A]">
+                              Corrective Action Taken (required to resolve)
+                            </label>
+                            <button
+                              type="button"
+                              disabled={draftingReplyId === g.grievance_id}
+                              onClick={() => handleDraftReply(g.grievance_id)}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#78BAC6] bg-[#9ED3DC]/30 px-2 py-1 text-[11px] font-semibold text-[#36415A] transition-colors hover:bg-[#9ED3DC]/50 disabled:opacity-60"
+                            >
+                              <Sparkles className="h-3 w-3 text-[#2A835F]" />
+                              {draftingReplyId === g.grievance_id
+                                ? "Drafting..."
+                                : "Generate Draft Reply"}
+                            </button>
+                          </div>
+                          {resolveDrafts[g.grievance_id]?.draftDisclaimer && (
+                            <div className="rounded-md border border-[#78BAC6] bg-[#9ED3DC]/25 px-2.5 py-1 text-[10px] font-semibold text-[#36415A]">
+                              {resolveDrafts[g.grievance_id].draftDisclaimer}
+                            </div>
+                          )}
                           <textarea
                             rows={2}
                             maxLength={500}
@@ -1034,6 +1200,7 @@ export default function OfficerDashboard({
                                 [g.grievance_id]: {
                                   ...(resolveDrafts[g.grievance_id] || {}),
                                   corrective_action_note: e.target.value,
+                                  closureWarning: "",
                                   error: "",
                                 },
                               })
@@ -1041,22 +1208,95 @@ export default function OfficerDashboard({
                             placeholder="Document field action taken (min 5 chars)..."
                             className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-white px-2.5 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
                           />
-                          <input
-                            type="text"
-                            maxLength={64}
-                            value={resolveDrafts[g.grievance_id]?.work_order_ref || ""}
-                            onChange={(e) =>
-                              setResolveDrafts({
-                                ...resolveDrafts,
-                                [g.grievance_id]: {
-                                  ...(resolveDrafts[g.grievance_id] || {}),
-                                  work_order_ref: e.target.value,
-                                },
-                              })
-                            }
-                            placeholder="Optional Work-Order / Proof Ref (e.g. WO-1234)"
-                            className="w-full rounded-lg border-[1.5px] border-[#36415A]/35 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
-                          />
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input
+                              type="text"
+                              maxLength={64}
+                              value={resolveDrafts[g.grievance_id]?.work_order_ref || ""}
+                              onChange={(e) =>
+                                setResolveDrafts({
+                                  ...resolveDrafts,
+                                  [g.grievance_id]: {
+                                    ...(resolveDrafts[g.grievance_id] || {}),
+                                    work_order_ref: e.target.value,
+                                  },
+                                })
+                              }
+                              placeholder="Work-Order Ref (e.g. WO-1234)"
+                              className="w-full rounded-lg border-[1.5px] border-[#36415A]/35 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                maxLength={200000}
+                                value={resolveDrafts[g.grievance_id]?.proof_photo_url || ""}
+                                onChange={(e) =>
+                                  setResolveDrafts({
+                                    ...resolveDrafts,
+                                    [g.grievance_id]: {
+                                      ...(resolveDrafts[g.grievance_id] || {}),
+                                      proof_photo_url: e.target.value,
+                                      error: "",
+                                    },
+                                  })
+                                }
+                                placeholder="After-Work Proof Photo URL"
+                                className="w-full rounded-lg border-[1.5px] border-[#36415A]/35 bg-white px-2.5 py-1.5 text-[11px] text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                              />
+                              <label
+                                title="Upload proof photo (max 250 KB)"
+                                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#36415A]/30 bg-white p-1.5 text-[#36415A] hover:bg-[#9ED3DC]/30"
+                              >
+                                <Upload className="h-3.5 w-3.5" />
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  className="hidden"
+                                  onChange={(e) =>
+                                    handleProofFileChange(
+                                      g.grievance_id,
+                                      e.target.files?.[0]
+                                    )
+                                  }
+                                />
+                              </label>
+                            </div>
+                          </div>
+                          {resolveDrafts[g.grievance_id]?.proof_photo_url && (
+                            <div className="flex items-center gap-2 rounded-lg border border-[#2A835F]/30 bg-white p-1.5">
+                              <img
+                                src={resolveDrafts[g.grievance_id].proof_photo_url}
+                                alt="Proof preview"
+                                className="h-10 w-10 rounded object-cover"
+                              />
+                              <span className="text-[11px] font-medium text-[#2A835F]">
+                                After-Work Proof Photo ready
+                              </span>
+                            </div>
+                          )}
+                          {resolveDrafts[g.grievance_id]?.closureWarning && (
+                            <div
+                              role="alert"
+                              className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-[#92400E]"
+                            >
+                              <div className="font-bold">Premature Closure Warning</div>
+                              <div>{resolveDrafts[g.grievance_id].closureWarning}</div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleStatusChange(
+                                    g.grievance_id,
+                                    "RESOLVED",
+                                    false,
+                                    true
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-[#92400E] hover:bg-amber-100"
+                              >
+                                Confirm Resolve Anyway
+                              </button>
+                            </div>
+                          )}
                           {resolveDrafts[g.grievance_id]?.error && (
                             <div
                               role="alert"
@@ -1087,11 +1327,15 @@ export default function OfficerDashboard({
                           <DisplacementButton
                             type="button"
                             variant="emerald"
+                            disabled={checkingClosureId === g.grievance_id}
                             onClick={() =>
                               handleStatusChange(g.grievance_id, "RESOLVED", false)
                             }
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Officer Resolve
+                            <CheckCircle2 className="h-3.5 w-3.5" />{" "}
+                            {checkingClosureId === g.grievance_id
+                              ? "Checking Closure..."
+                              : "Officer Resolve"}
                           </DisplacementButton>
                           {g.sensitive && (
                             <DisplacementButton

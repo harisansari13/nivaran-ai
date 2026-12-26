@@ -245,6 +245,7 @@ def action_node(
         "sla_days": state["sla_days"],
         "due_date": due_val,
         "sla_breach_risk": bool(state["sla_breach_risk"]),
+        "escalation_level": int(state.get("escalation_level", 0)),
         "sla_alert_reason": state["sla_alert_reason"],
         "langfuse_trace_url": tracer.langfuse_trace_url,
         "resolution_text": state.get("resolution_text"),

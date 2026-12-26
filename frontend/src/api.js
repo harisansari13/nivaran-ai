@@ -118,6 +118,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  checkClosure: (id, payload) =>
+    request(`/api/grievances/${encodeURIComponent(id)}/check-closure`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  draftReply: (id) =>
+    request(`/api/grievances/${encodeURIComponent(id)}/draft-reply`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   verifyOutcome: (id, payload) =>
     request(`/api/grievances/${encodeURIComponent(id)}/verify-outcome`, {
       method: "POST",

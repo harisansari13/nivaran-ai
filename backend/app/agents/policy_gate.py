@@ -101,9 +101,10 @@ def policy_gate_node(
 
     # Hard-coded Python safety guardrail:
     # - NEVER auto-reject a grievance or assign legal liability.
-    # - If sensitive OR not auto_resolution_allowed OR confidence < 0.85 -> HUMAN_REVIEW.
+    # - If sensitive OR not auto_resolution_allowed OR fallback_used OR confidence < 0.85 -> HUMAN_REVIEW.
     reasons: List[str] = []
-    if sensitive or (not auto_resolution_allowed) or (confidence < settings.confidence_review_threshold):
+    fallback_used = bool(state.get("fallback_used", False))
+    if sensitive or (not auto_resolution_allowed) or fallback_used or (confidence < settings.confidence_review_threshold):
         requires_human_review = True
         status = "HUMAN_REVIEW"
         resolution_text = None
@@ -115,6 +116,10 @@ def policy_gate_node(
         if not auto_resolution_allowed:
             reasons.append(
                 f"Policy Master sets auto_resolution_allowed=false for {cat_row['category_id']}."
+            )
+        if fallback_used:
+            reasons.append(
+                "Deterministic keyword fallback classifier active (REVIEW_REQUIRED); officer verification required."
             )
         if confidence < settings.confidence_review_threshold:
             reasons.append(

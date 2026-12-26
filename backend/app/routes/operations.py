@@ -18,6 +18,8 @@ from app.cache import (
 from app.database import get_db, get_store, utcnow
 from app.security import (
     AuthenticatedUser,
+    enforce_department_scope,
+    filter_grievances_for_user,
     get_optional_user,
     limiter,
     require_roles,
@@ -46,13 +48,13 @@ class IncidentConfirmRequest(BaseModel):
 @limiter.limit(settings.rate_limit_default)
 def list_incident_clusters(
     request: Request,
-    _current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
     db: Session = Depends(get_db),
 ):
-    """Protected (OFFICER/ADMIN): List duplicate incident_clusters with linked individual grievances."""
+    """Protected (OFFICER/ADMIN): List duplicate incident_clusters scoped to user department."""
     store = get_store(db)
     clusters = store.list_incidents()
-    grievances = store.list_grievances()
+    grievances = filter_grievances_for_user(current_user, store.list_grievances())
 
     by_incident: Dict[str, List[Dict[str, Any]]] = {}
     for g in grievances:
@@ -80,6 +82,7 @@ def list_incident_clusters(
             "linked_grievances": by_incident.get(c["incident_id"], []),
         }
         for c in clusters
+        if (current_user.role == "ADMIN" or not current_user.department_id or by_incident.get(c["incident_id"]))
     ]
     return {"count": len(enriched), "incidents": enriched}
 
@@ -126,13 +129,15 @@ async def confirm_incident_cluster(
 def list_work_orders(
     request: Request,
     grievance_id: Optional[str] = Query(default=None, max_length=48),
-    _current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
     db: Session = Depends(get_db),
 ):
-    """Protected (OFFICER/ADMIN): View mock department work-orders & webhook payloads."""
+    """Protected (OFFICER/ADMIN): View mock department work-orders scoped to user department."""
     store = get_store(db)
     gid = validate_grievance_id(grievance_id) if grievance_id else None
     rows = store.list_work_orders(grievance_id=gid)
+    if current_user.role != "ADMIN" and current_user.department_id:
+        rows = [w for w in rows if (w.get("department_id") or "").strip() == current_user.department_id]
     return {
         "count": len(rows),
         "note": "All work-orders and webhooks are simulated prototype actions.",
@@ -154,6 +159,7 @@ async def create_work_order(
     grievance = store.get_grievance(gid)
     if not grievance:
         raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    enforce_department_scope(current_user, grievance.get("department_id"))
 
     action_type = sanitize_untrusted_text(req.action_type, max_length=48).upper() or "MANUAL_DISPATCH"
     dept = store.get_department(grievance.get("department_id", ""))
@@ -187,13 +193,26 @@ def list_audit_logs(
     grievance_id: Optional[str] = Query(default=None, max_length=48),
     actor: Optional[str] = Query(default=None, max_length=32),
     limit: int = Query(default=150, ge=1, le=500),
-    _current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
     db: Session = Depends(get_db),
 ):
-    """Protected (OFFICER/ADMIN): View chronological append-only audit records."""
+    """Protected (OFFICER/ADMIN): View chronological append-only audit records (dept-scoped for OFFICER)."""
     store = get_store(db)
     gid = validate_grievance_id(grievance_id) if grievance_id else None
+    if gid and current_user.role != "ADMIN" and current_user.department_id:
+        target_g = store.get_grievance(gid)
+        if target_g:
+            enforce_department_scope(current_user, target_g.get("department_id"))
     rows = store.list_audit_logs(grievance_id=gid, actor=actor, limit=limit)
+    if current_user.role != "ADMIN" and current_user.department_id:
+        allowed_gids = {
+            g["grievance_id"]
+            for g in filter_grievances_for_user(current_user, store.list_grievances())
+        }
+        rows = [
+            r for r in rows
+            if r.get("grievance_id") in allowed_gids
+        ]
     enriched = [
         {
             **r,
@@ -242,15 +261,17 @@ def block_audit_log_mutation(
 def get_grievance_trace(
     request: Request,
     grievance_id: str,
-    _current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
     db: Session = Depends(get_db),
 ):
     """Protected (OFFICER/ADMIN): Return structured 5-agent trace spans and Langfuse trace URL."""
     gid = validate_grievance_id(grievance_id)
     store = get_store(db)
+    g = store.get_grievance(gid)
+    if g is not None:
+        enforce_department_scope(current_user, g.get("department_id"))
     trace = store.get_local_trace(gid)
     if not trace:
-        g = store.get_grievance(gid)
         if not g:
             raise HTTPException(status_code=404, detail=f"Trace for '{gid}' not found.")
         return {

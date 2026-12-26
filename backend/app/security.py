@@ -40,6 +40,7 @@ class AuthenticatedUser(BaseModel):
     email: str
     role: str
     name: str
+    department_id: Optional[str] = None
 
 
 def _env_or_setting(env_key: str, setting_attr: str) -> str:
@@ -101,9 +102,10 @@ def create_access_token(
     email: str,
     role: str,
     name: str,
+    department_id: Optional[str] = None,
     expires_minutes: Optional[int] = None,
 ) -> str:
-    """Create a signed HS256 JWT with exp, iat, sub, and role claims."""
+    """Create a signed HS256 JWT with exp, iat, sub, role, and optional department_id claims."""
     now = datetime.now(timezone.utc)
     ttl_min = expires_minutes or int(
         _env_or_setting("JWT_EXPIRE_MINUTES", "jwt_expire_minutes") or 480
@@ -114,6 +116,7 @@ def create_access_token(
         "email": email,
         "role": role,
         "name": name,
+        "department_id": (department_id or "").strip() or None,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=ttl_min)).timestamp()),
     }
@@ -146,13 +149,14 @@ def decode_access_token(token: str) -> AuthenticatedUser:
     email = str(payload.get("email") or payload.get("sub") or "").strip()
     role = str(payload.get("role") or "").strip().upper()
     name = str(payload.get("name") or email).strip()
+    dept_id = str(payload.get("department_id") or "").strip() or None
     if not email or role not in {"OFFICER", "ADMIN"}:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token claims.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return AuthenticatedUser(email=email, role=role, name=name)
+    return AuthenticatedUser(email=email, role=role, name=name, department_id=dept_id)
 
 
 def authenticate_account(email: str, password: str) -> Optional[AuthenticatedUser]:
@@ -161,26 +165,54 @@ def authenticate_account(email: str, password: str) -> Optional[AuthenticatedUse
     if not normalized_email or not password:
         return None
 
+    officer_dept = _env_or_setting("OFFICER_DEMO_DEPARTMENT_ID", "officer_demo_department_id") or None
     accounts = [
         (
             _env_or_setting("OFFICER_DEMO_EMAIL", "officer_demo_email").lower(),
             _env_or_setting("OFFICER_DEMO_PASSWORD_HASH", "officer_demo_password_hash"),
             "OFFICER",
             "District Review Officer",
+            officer_dept,
         ),
         (
             _env_or_setting("ADMIN_DEMO_EMAIL", "admin_demo_email").lower(),
             _env_or_setting("ADMIN_DEMO_PASSWORD_HASH", "admin_demo_password_hash"),
             "ADMIN",
             "System Administrator",
+            None,
         ),
     ]
 
-    for acct_email, acct_hash, role, display_name in accounts:
+    for acct_email, acct_hash, role, display_name, dept_id in accounts:
         if acct_email and acct_hash and secrets.compare_digest(normalized_email, acct_email):
             if verify_password(password, acct_hash):
-                return AuthenticatedUser(email=acct_email, role=role, name=display_name)
+                return AuthenticatedUser(
+                    email=acct_email,
+                    role=role,
+                    name=display_name,
+                    department_id=dept_id,
+                )
     return None
+
+
+def enforce_department_scope(user: AuthenticatedUser, target_department_id: Optional[str]) -> None:
+    """Block a department-scoped OFFICER from accessing or mutating another department's tickets."""
+    if user.role.upper() == "ADMIN" or not user.department_id:
+        return
+    if (target_department_id or "").strip() != user.department_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Department RBAC: Your session is scoped to department '{user.department_id}'.",
+        )
+
+
+def filter_grievances_for_user(
+    user: AuthenticatedUser, rows: list[Dict[str, Any]]
+) -> list[Dict[str, Any]]:
+    """Scope grievance list to user.department_id for dept-scoped OFFICER; ADMIN/nodal sees all."""
+    if user.role.upper() == "ADMIN" or not user.department_id:
+        return rows
+    return [r for r in rows if (r.get("department_id") or "").strip() == user.department_id]
 
 
 def get_current_user(

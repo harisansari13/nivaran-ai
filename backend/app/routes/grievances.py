@@ -3,9 +3,10 @@
 import asyncio
 import hashlib
 import json
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.agents.action_agent import dispatch_work_order, record_audit_entry
-from app.agents.intake import extract_grievance_draft
+from app.agents.intake import _parse_llm_json_payload, extract_grievance_draft
 from app.agents.rag_cluster import retrieve_similar_history
 from app.cache import (
     CACHE_KEY_CATEGORIES,
@@ -22,15 +23,19 @@ from app.cache import (
     invalidate_grievance_caches,
     reserve_idempotency_key_redis,
 )
-from app.database import DataStore, get_db, get_store, utcnow
+from app.config import get_settings
+from app.database import DataStore, get_db, get_genai_client, get_store, utcnow
 from app.security import (
     AuthenticatedUser,
+    enforce_department_scope,
+    filter_grievances_for_user,
     get_optional_user,
     limiter,
     require_roles,
     sanitize_untrusted_text,
     settings,
     validate_grievance_id,
+    wrap_untrusted_for_llm,
 )
 from app.utils import embed_text, mask_pii
 from app.worker import TERMINAL_STATUSES, map_lifecycle_state, worker_runtime
@@ -71,8 +76,18 @@ class StatusUpdateRequest(BaseModel):
     resolution_text: Optional[str] = Field(default=None, max_length=2000)
     corrective_action_note: Optional[str] = Field(default=None, max_length=500)
     work_order_ref: Optional[str] = Field(default=None, max_length=64)
+    proof_photo_url: Optional[str] = Field(default=None, max_length=350000)
+    confirm_premature_override: bool = False
+    closure_warning: Optional[str] = Field(default=None, max_length=500)
+    ai_draft_used: bool = False
     officer_name: Optional[str] = Field(default=None, max_length=120)
     ai_auto_closed: bool = False
+
+
+class CheckClosureRequest(BaseModel):
+    corrective_action_note: str = Field(default="", max_length=500)
+    work_order_ref: Optional[str] = Field(default=None, max_length=64)
+    proof_photo_url: Optional[str] = Field(default=None, max_length=350000)
 
 
 class DisputeRequest(BaseModel):
@@ -83,6 +98,146 @@ class DisputeRequest(BaseModel):
 class VerifyOutcomeRequest(BaseModel):
     verified: bool
     feedback: Optional[str] = Field(default=None, max_length=1000)
+
+
+_SAFE_IMAGE_DATA_URL_RE = re.compile(
+    r"^data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$",
+    re.IGNORECASE,
+)
+
+
+def _validate_proof_photo_url(raw_url: Optional[str]) -> Optional[str]:
+    cleaned = (raw_url or "").strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > 350000:
+        raise HTTPException(
+            status_code=400,
+            detail="After-Work Proof Photo exceeds maximum 350 KB limit.",
+        )
+    lowered = cleaned.lower()
+    if lowered.startswith(("https://", "http://")):
+        return sanitize_untrusted_text(cleaned, max_length=2048)
+    if _SAFE_IMAGE_DATA_URL_RE.match(cleaned):
+        return cleaned
+    raise HTTPException(
+        status_code=400,
+        detail="Invalid After-Work Proof Photo URL (must be http(s):// or a valid PNG/JPEG/WEBP image upload).",
+    )
+
+
+_GENERIC_CLOSURE_REPLIES = {
+    "done",
+    "closed",
+    "resolved",
+    "fixed",
+    "ok",
+    "okay",
+    "completed",
+    "issue resolved",
+    "problem solved",
+    "solved",
+    "na",
+    "n/a",
+    "test",
+}
+_CLOSURE_ACTION_VERBS = {
+    "repaired", "replaced", "restored", "cleared", "cleaned", "fixed", "installed",
+    "inspected", "dispatched", "tested", "resolved", "patched", "sealed", "connected",
+    "sanitized", "fogging", "removed", "verified", "team", "crew", "engineer", "completed",
+}
+_PHYSICAL_CIVIC_CATEGORIES = {
+    "Roads and Infrastructure",
+    "Water Supply",
+    "Sanitation and Waste",
+    "Drainage and Flooding",
+    "Street Lighting and Electricity",
+}
+
+
+def evaluate_premature_closure(
+    *,
+    complaint_text: str,
+    category_name: str,
+    corrective_action_note: str,
+    work_order_ref: Optional[str],
+    proof_photo_url: Optional[str],
+) -> Dict[str, Any]:
+    """Check whether officer's Corrective Action Taken is substantive vs vague/premature."""
+    note_clean = sanitize_untrusted_text(corrective_action_note, max_length=500)
+    normalized = re.sub(r"[.!?\s]+", " ", note_clean.lower()).strip()
+    words = [w for w in re.findall(r"[A-Za-z\u0900-\u097F0-9]+", normalized) if len(w) >= 2]
+    missing_points: List[str] = []
+
+    is_generic = normalized in _GENERIC_CLOSURE_REPLIES
+    if is_generic:
+        missing_points.append("Avoid generic one-word closures ('done'/'closed'); specify exact corrective work performed.")
+    if len(note_clean) < 20 or len(words) < 4:
+        missing_points.append("Provide at least a specific sentence describing the field action taken.")
+
+    complaint_tokens = {
+        w for w in re.findall(r"[A-Za-z\u0900-\u097F]{3,}", (complaint_text or "").lower())
+        if w not in {"the", "and", "for", "from", "with", "near", "since", "this", "that"}
+    }
+    note_tokens = set(re.findall(r"[A-Za-z\u0900-\u097F]{3,}", normalized))
+    has_action_verb = bool(note_tokens & _CLOSURE_ACTION_VERBS)
+    has_relevance = bool(note_tokens & complaint_tokens) or has_action_verb
+
+    if not is_generic and words and not has_relevance:
+        missing_points.append(
+            f"Clarify how the action directly resolves the reported '{category_name}' issue."
+        )
+
+    if (
+        category_name in _PHYSICAL_CIVIC_CATEGORIES
+        and not proof_photo_url
+        and not (work_order_ref or "").strip()
+    ):
+        missing_points.append(
+            "Consider attaching an After-Work Proof Photo or Work-Order reference for physical field repairs."
+        )
+
+    live_settings = get_settings()
+    genai_client = None if live_settings.is_benchmark_mock else get_genai_client()
+    if genai_client is not None and not is_generic and len(note_clean) >= 10:
+        try:
+            prompt = (
+                "Check if an officer's closure reply substantively answers the citizen complaint. "
+                "Return strict JSON: {\"adequate\": bool, \"warning\": string|null, \"missing_points\": [string]}.\n"
+                f"Category: {category_name}\n"
+                f"Complaint: {wrap_untrusted_for_llm(complaint_text[:600])}\n"
+                f"Proposed Closure Note: {wrap_untrusted_for_llm(note_clean)}"
+            )
+            resp = genai_client.models.generate_content(
+                model=live_settings.gemini_model,
+                contents=[prompt],
+                config={"response_mime_type": "application/json"},
+            )
+            parsed = _parse_llm_json_payload(getattr(resp, "text", "") or "")
+            llm_adequate = bool(parsed.get("adequate", True))
+            llm_warn = parsed.get("warning")
+            llm_missing = [str(x).strip() for x in (parsed.get("missing_points") or []) if str(x).strip()]
+            combined_missing = list(dict.fromkeys([*missing_points, *llm_missing]))
+            if not llm_adequate or is_generic or len(note_clean) < 20 or not has_relevance:
+                return {
+                    "adequate": False,
+                    "warning": str(llm_warn or "Closure note appears incomplete for the citizen complaint."),
+                    "missing_points": combined_missing,
+                }
+        except Exception:
+            pass
+
+    blocking_issues = is_generic or len(note_clean) < 20 or len(words) < 4 or not has_relevance
+    warning = (
+        "Premature Closure Warning: Proposed note looks too brief or generic to prove substantive resolution."
+        if blocking_issues
+        else None
+    )
+    return {
+        "adequate": not blocking_issues,
+        "warning": warning,
+        "missing_points": missing_points,
+    }
 
 
 def _build_ai_disclosure(data: Dict[str, Any], cat: Optional[Dict[str, Any]], dept: Optional[Dict[str, Any]]) -> str:
@@ -144,6 +299,17 @@ def _serialize_grievance(
     data["human_overridden"] = bool(data.get("human_overridden"))
     if not isinstance(data.get("override_fields"), list):
         data["override_fields"] = []
+    if data.get("escalation_level") is None:
+        st_up = str(data.get("status") or "").upper()
+        if st_up == "DISPUTED_REOPENED":
+            data["escalation_level"] = 2
+        elif data.get("sla_breach_risk"):
+            data["escalation_level"] = 1
+        else:
+            data["escalation_level"] = 0
+    else:
+        data["escalation_level"] = int(data["escalation_level"])
+    data["ai_draft_used"] = bool(data.get("ai_draft_used"))
     return data
 
 
@@ -493,17 +659,19 @@ def list_grievances(
     sensitive: Optional[bool] = Query(default=None),
     sla_breach_risk: Optional[bool] = Query(default=None),
     public_view: bool = Query(default=False),
-    _current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
     db: Session = Depends(get_db),
 ):
-    """Protected (OFFICER/ADMIN): List active grievances with PII masking enforced."""
+    """Protected (OFFICER/ADMIN): List active grievances scoped by officer department & PII masking."""
     store = get_store(db)
     rows = store.list_grievances(
         status=status, sensitive=sensitive, sla_breach_risk=sla_breach_risk
     )
+    scoped_rows = filter_grievances_for_user(current_user, rows)
     return {
-        "count": len(rows),
-        "grievances": [_serialize_grievance(r, store, public_view=public_view) for r in rows],
+        "count": len(scoped_rows),
+        "department_scope": current_user.department_id or "ALL",
+        "grievances": [_serialize_grievance(r, store, public_view=public_view) for r in scoped_rows],
     }
 
 
@@ -541,6 +709,7 @@ async def assign_grievance(
     existing = store.get_grievance(gid)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    enforce_department_scope(current_user, existing.get("department_id"))
 
     dept = store.get_department(req.department_id)
     if not dept:
@@ -621,6 +790,7 @@ async def update_grievance_status(
     existing = store.get_grievance(gid)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    enforce_department_scope(current_user, existing.get("department_id"))
 
     normalized_status = sanitize_untrusted_text(req.status, max_length=32).upper()
     if existing.get("sensitive") and (
@@ -645,6 +815,7 @@ async def update_grievance_status(
     clean_res = None
     clean_action_note = sanitize_untrusted_text(req.corrective_action_note or "", max_length=500)
     clean_wo_ref = sanitize_untrusted_text(req.work_order_ref or "", max_length=64)
+    clean_proof = _validate_proof_photo_url(req.proof_photo_url)
 
     if req.resolution_text is not None:
         clean_res = mask_pii(sanitize_untrusted_text(req.resolution_text, max_length=2000))
@@ -660,8 +831,13 @@ async def update_grievance_status(
         updates["corrective_action_note"] = masked_note[:500]
         updates["resolution_text"] = clean_res or masked_note
         updates["resolved_by"] = f"{current_user.name} <{current_user.email}>"
+        updates["ai_draft_used"] = bool(req.ai_draft_used)
         if clean_wo_ref:
             updates["work_order_ref"] = clean_wo_ref
+        if clean_proof:
+            updates["proof_photo_url"] = clean_proof
+        if req.confirm_premature_override and req.closure_warning:
+            updates["closure_warning"] = sanitize_untrusted_text(req.closure_warning, max_length=500)
         clean_res = updates["resolution_text"]
     elif clean_res is not None:
         updates["resolution_text"] = clean_res
@@ -669,6 +845,11 @@ async def update_grievance_status(
     updated = store.update_grievance(gid, updates)
 
     actor_type = "ADMIN" if current_user.role == "ADMIN" else "HUMAN_OFFICER"
+    override_note = (
+        " [Officer confirmed premature-closure override]"
+        if req.confirm_premature_override
+        else ""
+    )
     record_audit_entry(
         store=store,
         grievance_id=gid,
@@ -676,14 +857,136 @@ async def update_grievance_status(
         model_or_agent=f"{current_user.name} <{current_user.email}>",
         confidence=None,
         tool_or_action="update_grievance_status",
-        policy_rule_applied="OFFICER_STATUS_TRANSITION",
+        policy_rule_applied=(
+            "OFFICER_PREMATURE_CLOSURE_OVERRIDE"
+            if req.confirm_premature_override
+            else "OFFICER_STATUS_TRANSITION"
+        ),
         reasoning=(
-            f"Status updated {existing.get('status')} -> {normalized_status} by {current_user.email}. "
+            f"Status updated {existing.get('status')} -> {normalized_status} by {current_user.email}{override_note}. "
             f"{clean_res or ''}".strip()
         ),
     )
     await invalidate_grievance_caches(include_metadata=False)
     return {"grievance": _serialize_grievance(updated, store)}
+
+
+@router.post("/grievances/{grievance_id}/check-closure")
+@limiter.limit(settings.rate_limit_default)
+def check_grievance_closure(
+    request: Request,
+    grievance_id: str,
+    req: CheckClosureRequest,
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Protected (OFFICER/ADMIN): Evaluate if proposed corrective action is substantive or premature."""
+    gid = validate_grievance_id(grievance_id)
+    store = get_store(db)
+    existing = store.get_grievance(gid)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    enforce_department_scope(current_user, existing.get("department_id"))
+
+    clean_proof = _validate_proof_photo_url(req.proof_photo_url)
+    cat = store.get_category(existing.get("category_id", ""))
+    cat_name = cat["category"] if cat else (existing.get("category_id") or "General Civic")
+
+    return evaluate_premature_closure(
+        complaint_text=existing.get("complaint_text") or existing.get("ai_summary") or "",
+        category_name=cat_name,
+        corrective_action_note=req.corrective_action_note,
+        work_order_ref=req.work_order_ref,
+        proof_photo_url=clean_proof,
+    )
+
+
+@router.post("/grievances/{grievance_id}/draft-reply")
+@limiter.limit(settings.rate_limit_default)
+def draft_officer_reply(
+    request: Request,
+    grievance_id: str,
+    current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
+    db: Session = Depends(get_db),
+):
+    """Protected (OFFICER/ADMIN): Generate a multilingual RAG-grounded AI draft reply with mandatory disclaimer."""
+    gid = validate_grievance_id(grievance_id)
+    store = get_store(db)
+    existing = store.get_grievance(gid)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Grievance '{gid}' not found.")
+    enforce_department_scope(current_user, existing.get("department_id"))
+
+    cat = store.get_category(existing.get("category_id", ""))
+    dept = store.get_department(existing.get("department_id", ""))
+    dept_name = dept["department_name"] if dept else (existing.get("department_id") or "District Department")
+    cat_label = cat["category"] if cat else (existing.get("category_id") or "Civic Service")
+    sub_label = cat.get("subcategory", "") if cat else ""
+    taluka = existing.get("broad_location_taluka") or "Nanded"
+    locality = (
+        "your reported area"
+        if existing.get("identity_hiding") or existing.get("sensitive")
+        else (existing.get("broad_location_locality") or "your ward")
+    )
+    lang = str(existing.get("detected_language") or existing.get("original_language") or "en").lower()
+    if lang not in {"mr", "hi", "en"}:
+        lang = "en"
+
+    query_vec = existing.get("embedding")
+    if not isinstance(query_vec, list):
+        query_vec = embed_text(existing.get("complaint_text") or existing.get("ai_summary") or cat_label)
+    precedents = retrieve_similar_history(store, query_vec, top_k=3)
+    precedent_ids = [p["grievance_id"] for p in precedents if p.get("grievance_id")]
+
+    draft_reply = ""
+    live_settings = get_settings()
+    genai_client = None if live_settings.is_benchmark_mock else get_genai_client()
+    if genai_client is not None:
+        try:
+            prec_context = "; ".join(
+                f"{p['grievance_id']}: {p.get('resolution_text') or p.get('status')}"
+                for p in precedents[:2]
+            )
+            prompt = (
+                f"Draft a concise, polite official field corrective action response in language code '{lang}' "
+                f"(mr=Marathi, hi=Hindi, en=English) for grievance {gid}.\n"
+                f"Department: {dept_name}\nCategory: {cat_label} ({sub_label})\nLocation: {locality}, {taluka}\n"
+                f"Precedents: {prec_context or 'Standard SOP'}\n"
+                f"Complaint summary: {mask_pii(existing.get('ai_summary') or existing.get('complaint_text') or '')[:400]}\n"
+                "Output plain text only (2-3 sentences), zero PII, no false promises."
+            )
+            resp = genai_client.models.generate_content(
+                model=live_settings.gemini_model,
+                contents=[prompt],
+            )
+            draft_reply = mask_pii(sanitize_untrusted_text(getattr(resp, "text", "") or "", max_length=480))
+        except Exception:
+            draft_reply = ""
+
+    if not draft_reply:
+        prec_hint = f" (SOP ref: {precedent_ids[0]})" if precedent_ids else ""
+        if lang == "mr":
+            draft_reply = (
+                f"{dept_name} पथकामार्फत {locality}, {taluka} येथील {cat_label} ({sub_label}) तक्रारीची तपासणी करून आवश्यक दुरुस्ती काम पूर्ण करण्यात आले आहे{prec_hint}."
+            )
+        elif lang == "hi":
+            draft_reply = (
+                f"{dept_name} की टीम द्वारा {locality}, {taluka} में {cat_label} ({sub_label}) शिकायत का निरीक्षण कर आवश्यक सुधार कार्य पूरा किया गया है{prec_hint}."
+            )
+        else:
+            draft_reply = (
+                f"Field team from {dept_name} inspected {locality}, {taluka} for {cat_label} ({sub_label}) "
+                f"and completed necessary corrective maintenance{prec_hint}."
+            )
+
+    return {
+        "grievance_id": gid,
+        "draft_reply": mask_pii(draft_reply),
+        "language": lang,
+        "ai_generated": True,
+        "disclaimer": "AI-Generated Draft — Review & Edit Before Signing",
+        "precedents_used": precedent_ids,
+    }
 
 
 @router.post("/grievances/{grievance_id}/verify-outcome")
@@ -748,9 +1051,10 @@ async def verify_grievance_outcome(
             "status": "DISPUTED_REOPENED",
             "citizen_feedback": reopen_reason,
             "sla_breach_risk": True,
-            "sla_alert_reason": f"Two-key verification rejected closure: {reopen_reason}",
+            "escalation_level": 2,
+            "sla_alert_reason": f"L2 Nodal Escalation — Two-key verification rejected closure: {reopen_reason}",
             "policy_gate_reason": (
-                f"Citizen reported outcome not delivered ({reopen_reason}); mandatory human re-evaluation."
+                f"Citizen reported outcome not delivered ({reopen_reason}); escalated to L2 Nodal Officer review."
             ),
         },
     )
@@ -762,10 +1066,10 @@ async def verify_grievance_outcome(
         actor="CITIZEN",
         model_or_agent="citizen_two_key_verification",
         confidence=None,
-        tool_or_action="citizen_verify_outcome_reopened",
-        policy_rule_applied="TWO_KEY_OUTCOME_NOT_DELIVERED_ESCALATION",
+        tool_or_action="citizen_verify_outcome_reopened_l2",
+        policy_rule_applied="TWO_KEY_OUTCOME_NOT_DELIVERED_L2_ESCALATION",
         reasoning=(
-            f"Citizen rejected closure on {gid}; reopened as DISPUTED_REOPENED with "
+            f"Citizen rejected closure on {gid}; reopened as DISPUTED_REOPENED (escalation_level=2) with "
             f"ESCALATION work-order {esc_wo['work_order_id']}. Reason: {reopen_reason}"
         ),
     )
@@ -801,8 +1105,9 @@ async def dispute_grievance(
         {
             "status": "DISPUTED_REOPENED",
             "sla_breach_risk": True,
-            "sla_alert_reason": f"Citizen dispute reopened case: {safe_reason}",
-            "policy_gate_reason": f"Citizen disputed outcome ({safe_reason}); mandatory human review.",
+            "escalation_level": 2,
+            "sla_alert_reason": f"L2 Nodal Escalation — Citizen dispute reopened case: {safe_reason}",
+            "policy_gate_reason": f"Citizen disputed outcome ({safe_reason}); escalated to L2 Nodal Officer review.",
         },
     )
 

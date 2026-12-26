@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 480
     officer_demo_email: str = "officer@nivaran.local"
     officer_demo_password_hash: str = ""
+    officer_demo_department_id: str = ""
     admin_demo_email: str = "admin@nivaran.local"
     admin_demo_password_hash: str = ""
 

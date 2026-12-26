@@ -82,6 +82,7 @@ def evaluate_sla_intelligence(
     already_breached = now >= due_date
 
     sla_breach_risk = bool(breach_predicted or chronic_recurrence or already_breached)
+    escalation_level = 2 if already_breached else (1 if sla_breach_risk else 0)
 
     reasons: List[str] = []
     if already_breached:
@@ -107,6 +108,8 @@ def evaluate_sla_intelligence(
         "predicted_duration_days": avg_duration,
         "chronic_recurrence": chronic_recurrence,
         "sla_breach_risk": sla_breach_risk,
+        "already_breached": already_breached,
+        "escalation_level": escalation_level,
         "sla_alert_reason": " ".join(reasons),
         "sample_size": len(sample),
     }
@@ -138,13 +141,17 @@ def sla_predictor_node(
     resolution_text = state.get("resolution_text")
     policy_gate_reason = state.get("policy_gate_reason", "")
 
+    escalation_level = int(sla_info.get("escalation_level", 0))
+    if str(status).upper() == "DISPUTED_REOPENED":
+        escalation_level = 2
+
     # Escalate AUTO_RESOLVED -> HUMAN_REVIEW if SLA breach risk is flagged
     if sla_info["sla_breach_risk"] and status == "AUTO_RESOLVED":
         status = "HUMAN_REVIEW"
         requires_human_review = True
         resolution_text = None
         policy_gate_reason = (
-            f"{policy_gate_reason} Escalated to HUMAN_REVIEW by SLA Predictor: "
+            f"{policy_gate_reason} Escalated to HUMAN_REVIEW (L{escalation_level}) by SLA Predictor: "
             f"{sla_info['sla_alert_reason']}"
         ).strip()
 
@@ -161,6 +168,7 @@ def sla_predictor_node(
         },
         output_summary={
             "sla_breach_risk": sla_info["sla_breach_risk"],
+            "escalation_level": escalation_level,
             "predicted_duration_days": sla_info["predicted_duration_days"],
             "chronic_recurrence": sla_info["chronic_recurrence"],
             "due_date": sla_info["due_date"].isoformat(),
@@ -175,6 +183,7 @@ def sla_predictor_node(
         "due_date": sla_info["due_date"],
         "predicted_duration_days": sla_info["predicted_duration_days"],
         "sla_breach_risk": sla_info["sla_breach_risk"],
+        "escalation_level": escalation_level,
         "sla_alert_reason": sla_info["sla_alert_reason"],
         "status": status,
         "requires_human_review": requires_human_review,

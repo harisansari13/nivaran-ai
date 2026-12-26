@@ -12,12 +12,20 @@ import {
   Lock,
   Mic,
   MicOff,
+  RefreshCw,
   RotateCcw,
   Send,
   ShieldAlert,
   ShieldCheck,
+  WifiOff,
 } from "lucide-react";
 import { api } from "../api";
+import {
+  drainOfflineOutbox,
+  enqueueOfflineSubmission,
+  generateIdempotencyKey,
+  listOfflineSubmissions,
+} from "../utils/offlineOutbox";
 import {
   EASE_SMOOTH,
   SPRING_GENTLE,
@@ -223,6 +231,75 @@ export default function CitizenPortal({
   const trackSectionRef = useRef(null);
   const [activeDemoPreset, setActiveDemoPreset] = useState(null);
   const [presetBaseText, setPresetBaseText] = useState("");
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+  const [offlineOutbox, setOfflineOutbox] = useState([]);
+  const [syncingOutbox, setSyncingOutbox] = useState(false);
+  const [offlineBannerMsg, setOfflineBannerMsg] = useState("");
+
+  const refreshOutbox = async () => {
+    try {
+      const items = await listOfflineSubmissions();
+      setOfflineOutbox(items);
+      return items;
+    } catch {
+      return [];
+    }
+  };
+
+  const handleDrainOutbox = async () => {
+    if (syncingOutbox) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    setSyncingOutbox(true);
+    try {
+      const { synced, remaining } = await drainOfflineOutbox((payload, key) =>
+        api.submitGrievance(payload, key)
+      );
+      await refreshOutbox();
+      if (synced.length > 0) {
+        const last = synced[synced.length - 1].result;
+        const lastId = last?.ticket_id || last?.grievance_id || last?.grievance?.grievance_id;
+        if (lastId) {
+          recordRecentTicket(
+            lastId,
+            last?.grievance?.category || "Synced Grievance",
+            last?.status || "QUEUED"
+          );
+          setTrackId(lastId);
+        }
+        setOfflineBannerMsg(
+          `Synced ${synced.length} offline grievance${synced.length > 1 ? "s" : ""} automatically.`
+        );
+        onSubmitted?.();
+      } else if (remaining === 0) {
+        setOfflineBannerMsg("");
+      }
+    } finally {
+      setSyncingOutbox(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshOutbox().then((items) => {
+      if (items.length > 0 && (typeof navigator === "undefined" || navigator.onLine)) {
+        handleDrainOutbox();
+      }
+    });
+    const onOnline = () => {
+      setIsOnline(true);
+      handleDrainOutbox();
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -510,26 +587,46 @@ export default function CitizenPortal({
     setSubmitting(true);
     setError("");
     setPollingTimedOut(false);
-    try {
-      const finalText = hideIdentity ? redactPersonalInfo(complaintText) : complaintText;
-      const finalSummary = hideIdentity ? redactPersonalInfo(confirmedSummary) : confirmedSummary;
-      const data = await api.submitGrievance(
-        {
-          complaint_text: finalText,
-          original_language: confirmedLang || language,
-          confirmed_category_id: confirmedCatId,
-          confirmed_taluka: confirmedTaluka,
-          confirmed_locality: confirmedLocality,
-          confirmed_urgency: confirmedUrgency,
-          confirmed_summary: finalSummary,
-          simulated_hours_ago: IS_DEMO_MODE ? Number(simulatedHoursAgo) || 0 : 0,
-          ai_predicted_category: draftResult?.draft?.suggested_category_id || null,
-          ai_predicted_department: draftResult?.draft?.responsible_department_id || null,
-          ai_predicted_priority: draftResult?.draft?.urgency || null,
-          detected_language: draftResult?.draft?.original_language || null,
-        },
-        draftIdempotencyKey
+    const finalText = hideIdentity ? redactPersonalInfo(complaintText) : complaintText;
+    const finalSummary = hideIdentity ? redactPersonalInfo(confirmedSummary) : confirmedSummary;
+    const idemKey = draftIdempotencyKey || generateIdempotencyKey();
+    const submissionPayload = {
+      complaint_text: finalText,
+      original_language: confirmedLang || language,
+      confirmed_category_id: confirmedCatId,
+      confirmed_taluka: confirmedTaluka,
+      confirmed_locality: confirmedLocality,
+      confirmed_urgency: confirmedUrgency,
+      confirmed_summary: finalSummary,
+      simulated_hours_ago: IS_DEMO_MODE ? Number(simulatedHoursAgo) || 0 : 0,
+      ai_predicted_category: draftResult?.draft?.suggested_category_id || null,
+      ai_predicted_department: draftResult?.draft?.responsible_department_id || null,
+      ai_predicted_priority: draftResult?.draft?.urgency || null,
+      detected_language: draftResult?.draft?.original_language || null,
+      idempotency_key: idemKey,
+    };
+
+    const queueOfflineFallback = async () => {
+      await enqueueOfflineSubmission(
+        submissionPayload,
+        idemKey,
+        (finalSummary || finalText).slice(0, 90)
       );
+      await refreshOutbox();
+      setDraftResult(null);
+      setDraftIdempotencyKey("");
+      setOfflineBannerMsg(
+        "Saved Offline — Will Auto-Sync automatically as soon as connectivity returns."
+      );
+    };
+
+    try {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await queueOfflineFallback();
+        return;
+      }
+
+      const data = await api.submitGrievance(submissionPayload, idemKey);
 
       // Handle both async HTTP 202 Accepted ({ ticket_id, status: "QUEUED", poll_url })
       // and legacy sync 200 payload cleanly.
@@ -570,6 +667,19 @@ export default function CitizenPortal({
         onSubmitted?.();
       }
     } catch (err) {
+      const msg = String(err?.message || "");
+      const isNetworkIssue =
+        !err?.status &&
+        (/failed to fetch|networkerror|load failed|network|offline/i.test(msg) ||
+          (typeof navigator !== "undefined" && !navigator.onLine));
+      if (isNetworkIssue) {
+        try {
+          await queueOfflineFallback();
+          return;
+        } catch {
+          // Fall through to normal error message if IndexedDB also fails
+        }
+      }
       setError(
         err?.message ||
           "Unable to submit your complaint right now. Please check the backend connection and try again."
@@ -771,6 +881,43 @@ export default function CitizenPortal({
       </motion.div>
 
       {/* Balanced 12-Col Grid */}
+      {(!isOnline || offlineOutbox.length > 0 || offlineBannerMsg) && (
+        <div
+          role="status"
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
+            !isOnline || offlineOutbox.length > 0
+              ? "border-amber-300 bg-amber-50 text-[#92400E]"
+              : "border-[#2A835F]/35 bg-[#ECFDF5] text-[#2A835F]"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {!isOnline || offlineOutbox.length > 0 ? (
+              <WifiOff className="h-4 w-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {!isOnline
+                ? `Offline Mode — ${offlineOutbox.length} queued locally. New submissions are Saved Offline — Will Auto-Sync.`
+                : offlineOutbox.length > 0
+                ? `${offlineOutbox.length} grievance${offlineOutbox.length > 1 ? "s" : ""} Saved Offline — Will Auto-Sync.`
+                : offlineBannerMsg}
+            </span>
+          </div>
+          {offlineOutbox.length > 0 && isOnline && (
+            <button
+              type="button"
+              disabled={syncingOutbox}
+              onClick={handleDrainOutbox}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3 py-1 text-[11px] font-bold text-[#92400E] hover:bg-amber-100 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3 w-3 ${syncingOutbox ? "animate-spin" : ""}`} />
+              {syncingOutbox ? "Syncing..." : "Sync Now"}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Left: Complaint Form + VelourBolster + Confirmation Gate + Receipt */}
         <div className="flex flex-col gap-6 lg:col-span-7">
@@ -1735,6 +1882,28 @@ export default function CitizenPortal({
                         )}
                       </div>
                     )}
+                    {trackedGrievance.proof_photo_url && (
+                      <div className="mt-1.5 flex items-center gap-2.5 rounded-md border border-[#2A835F]/25 bg-white p-1.5">
+                        <img
+                          src={trackedGrievance.proof_photo_url}
+                          alt="After-work resolution proof"
+                          className="h-12 w-12 rounded object-cover"
+                        />
+                        <div className="text-[11px] text-[#36415A]">
+                          <div className="font-semibold text-[#2A835F]">After-Work Proof Photo Attached</div>
+                          {trackedGrievance.proof_photo_url.startsWith("http") && (
+                            <a
+                              href={trackedGrievance.proof_photo_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-0.5 text-[#36415A] underline"
+                            >
+                              Open proof image <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1761,7 +1930,7 @@ export default function CitizenPortal({
                           onClick={() => handleVerifyOutcome(true)}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Action Delivered (Confirm Closed)
+                          Action Delivered (Verify Closed)
                         </DisplacementButton>
                         <DisplacementButton
                           type="button"

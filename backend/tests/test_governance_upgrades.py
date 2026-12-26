@@ -6,28 +6,55 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app import database as db_mod  # noqa: E402
 from app.agents.action_agent import record_audit_entry  # noqa: E402
+from app.agents.intake import extract_grievance_draft  # noqa: E402
+from app.agents.policy_gate import policy_gate_node  # noqa: E402
 from app.config import enforce_production_benchmark_guard, get_settings  # noqa: E402
-from app.database import AuditLog, SessionLocal, get_store, init_db  # noqa: E402
+from app.database import AuditLog, Base, get_store  # noqa: E402
 from app.main import app  # noqa: E402
 from app.security import create_access_token, limiter  # noqa: E402
+from app.utils import TraceRecorder  # noqa: E402
+from scripts.ingest_csv import ensure_seeded  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _isolated_offline_env(monkeypatch):
-    """Run governance tests strictly offline (mock LLM + local SQLite DataStore, never mutating live Supabase)."""
+def _isolated_offline_env(monkeypatch, tmp_path):
+    """Run governance tests strictly offline (mock LLM + isolated tmp SQLite DB, never mutating live Supabase)."""
     monkeypatch.setenv("LLM_BENCHMARK_MODE", "mock")
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_SERVICE_KEY", raising=False)
+    monkeypatch.delenv("REDIS_URL", raising=False)
     monkeypatch.setattr("app.database.get_supabase_client", lambda: None)
+
+    test_db_path = tmp_path / "gov_test.db"
+    test_engine = create_engine(
+        f"sqlite:///{test_db_path}",
+        connect_args={"check_same_thread": False},
+    )
+    TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+    monkeypatch.setattr("app.database.engine", test_engine)
+    monkeypatch.setattr("app.database.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.main.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.worker.SessionLocal", TestSessionLocal)
+
     get_settings.cache_clear()
-    init_db()
+    Base.metadata.create_all(bind=test_engine)
+    db = TestSessionLocal()
+    try:
+        ensure_seeded(db)
+    finally:
+        db.close()
+
     yield
+    test_engine.dispose()
     get_settings.cache_clear()
 
 
@@ -49,7 +76,7 @@ def _submit_and_wait(client: TestClient, payload: dict) -> dict:
 def test_sha256_hash_chained_audit_ledger_and_tamper_detection():
     limiter.reset()
     with TestClient(app) as client:
-        db = SessionLocal()
+        db = db_mod.SessionLocal()
         try:
             store = get_store(db)
             assert not store.using_supabase
@@ -87,7 +114,7 @@ def test_sha256_hash_chained_audit_ledger_and_tamper_detection():
 
         # Mutate the stored reasoning of the latest chained row directly in SQLite to simulate DB tampering
         tampered_id = e2["log_id"]
-        db = SessionLocal()
+        db = db_mod.SessionLocal()
         original_reasoning = e2["reasoning"]
         try:
             row = db.query(AuditLog).filter(AuditLog.log_id == tampered_id).first()
@@ -105,7 +132,7 @@ def test_sha256_hash_chained_audit_ledger_and_tamper_detection():
             assert bad_body["first_tampered_id"] == str(tampered_id)
         finally:
             # Restore original reasoning so local SQLite remains clean for subsequent tests
-            db = SessionLocal()
+            db = db_mod.SessionLocal()
             try:
                 row = db.query(AuditLog).filter(AuditLog.log_id == tampered_id).first()
                 if row is not None:
@@ -296,3 +323,248 @@ def test_production_blocks_benchmark_mock_mode(monkeypatch):
             pass
 
     get_settings.cache_clear()
+
+
+def test_premature_closure_checker_and_proof_photo_validation():
+    limiter.reset()
+    admin_headers = {
+        "Authorization": f"Bearer {create_access_token(email='admin@nivaran.local', role='ADMIN', name='Nodal Admin', department_id=None)}"
+    }
+    with TestClient(app) as client:
+        settled = _submit_and_wait(
+            client,
+            {
+                "complaint_text": "Main streetlight pole near Vazirabad Chowk has been dark for 5 days.",
+                "original_language": "en",
+                "confirmed_category_id": "C009",
+                "confirmed_taluka": "Nanded",
+                "confirmed_locality": "Vazirabad Chowk",
+            },
+        )
+        gid = settled["grievance"]["grievance_id"]
+
+        # Generic note must trigger warning (adequate=False)
+        weak_check = client.post(
+            f"/api/grievances/{gid}/check-closure",
+            headers=admin_headers,
+            json={"corrective_action_note": "done"},
+        )
+        assert weak_check.status_code == 200
+        weak_body = weak_check.json()
+        assert weak_body["adequate"] is False
+        assert weak_body["warning"]
+
+        # Substantive note passes closure quality check
+        strong_check = client.post(
+            f"/api/grievances/{gid}/check-closure",
+            headers=admin_headers,
+            json={
+                "corrective_action_note": "Replaced faulty LED luminaire and timer relay at Vazirabad Chowk junction.",
+                "work_order_ref": "WO-LIGHT-44",
+                "proof_photo_url": "https://example.org/proof/light44.jpg",
+            },
+        )
+        assert strong_check.status_code == 200
+        strong_body = strong_check.json()
+        assert strong_body["adequate"] is True
+        assert strong_body["warning"] is None
+
+        # Reject unsafe javascript:/ftp: proof photo URL
+        bad_photo = client.patch(
+            f"/api/grievances/{gid}/status",
+            headers=admin_headers,
+            json={
+                "status": "RESOLVED",
+                "corrective_action_note": "Replaced faulty LED luminaire at junction.",
+                "proof_photo_url": "javascript:alert(1)",
+            },
+        )
+        assert bad_photo.status_code == 400
+
+        # Accept safe https:// proof_photo_url and persist it on grievance
+        good_resolve = client.patch(
+            f"/api/grievances/{gid}/status",
+            headers=admin_headers,
+            json={
+                "status": "RESOLVED",
+                "corrective_action_note": "Replaced faulty LED luminaire and tested evening timer at junction.",
+                "work_order_ref": "WO-LIGHT-44",
+                "proof_photo_url": "https://example.org/proof/light44.jpg",
+                "ai_draft_used": True,
+            },
+        )
+        assert good_resolve.status_code == 200
+        grv = good_resolve.json()["grievance"]
+        assert grv["proof_photo_url"] == "https://example.org/proof/light44.jpg"
+        assert grv["ai_draft_used"] is True
+
+
+def test_officer_ai_draft_reply_copilot_requires_jwt_and_marks_disclaimer():
+    limiter.reset()
+    officer_headers = {
+        "Authorization": f"Bearer {create_access_token(email='water@nivaran.local', role='OFFICER', name='Water Officer', department_id='D002')}"
+    }
+    with TestClient(app) as client:
+        settled = _submit_and_wait(
+            client,
+            {
+                "complaint_text": "शिवाजी नगर, नांदेड येथे ३ दिवसांपासून पाणी पुरवठा बंद आहे.",
+                "original_language": "mr",
+                "confirmed_category_id": "C004",
+                "confirmed_taluka": "Nanded",
+                "confirmed_locality": "Shivaji Nagar",
+            },
+        )
+        gid = settled["grievance"]["grievance_id"]
+
+        unauth = client.post(f"/api/grievances/{gid}/draft-reply", json={})
+        assert unauth.status_code == 401
+
+        auth_resp = client.post(
+            f"/api/grievances/{gid}/draft-reply",
+            headers=officer_headers,
+            json={},
+        )
+        assert auth_resp.status_code == 200
+        body = auth_resp.json()
+        assert body["grievance_id"] == gid
+        assert body["ai_generated"] is True
+        assert body["language"] == "mr"
+        assert "AI-Generated Draft" in body["disclaimer"]
+        assert len(body["draft_reply"]) >= 15
+
+
+def test_offline_deterministic_fallback_classifier_forces_human_review(monkeypatch):
+    limiter.reset()
+    # Even when benchmark mode is live, Gemini runtime/429 failure must fall back cleanly to REVIEW_REQUIRED
+    monkeypatch.setenv("LLM_BENCHMARK_MODE", "live")
+    get_settings.cache_clear()
+
+    class _FailingModels:
+        def generate_content(self, **_kwargs):
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
+    class _FailingGenaiClient:
+        models = _FailingModels()
+
+    monkeypatch.setattr("app.agents.intake.get_genai_client", lambda: _FailingGenaiClient())
+
+    db = db_mod.SessionLocal()
+    try:
+        store = get_store(db)
+        draft = extract_grievance_draft(
+            complaint_text="vazirabad me 3 din se pani nahi aa raha hai, pipeline leak hai",
+            store=store,
+            language_hint="auto",
+        )
+        assert draft["fallback_used"] is True
+        assert draft["suggested_status"] == "REVIEW_REQUIRED"
+        assert draft["suggested_category_id"] in {"C003", "C004"}
+        assert draft["broad_location_taluka"] == "Nanded"
+
+        tracer = TraceRecorder(grievance_id="GRV-TEST-FALLBACK")
+        gate = policy_gate_node(
+            state={
+                "category_id": draft["suggested_category_id"],
+                "complaint_text": "vazirabad me 3 din se pani nahi aa raha hai, pipeline leak hai",
+                "ai_summary": draft["ai_summary"],
+                "urgency": draft["urgency"],
+                "sentiment": draft["sentiment"],
+                "broad_location_taluka": draft["broad_location_taluka"],
+                "broad_location_locality": draft["broad_location_locality"],
+                "ai_confidence": 0.96,
+                "fallback_used": True,
+                "retrieved_cases_preview": [],
+            },
+            store=store,
+            tracer=tracer,
+        )
+        assert gate["requires_human_review"] is True
+        assert gate["status"] == "HUMAN_REVIEW"
+        assert gate["resolution_text"] is None
+        assert "REVIEW_REQUIRED" in gate["policy_gate_reason"]
+    finally:
+        db.close()
+        get_settings.cache_clear()
+
+
+def test_department_scoped_officer_rbac_and_multi_level_sla_escalation():
+    limiter.reset()
+    water_officer_headers = {
+        "Authorization": f"Bearer {create_access_token(email='water@nivaran.local', role='OFFICER', name='Water Dept Officer', department_id='D002')}"
+    }
+    admin_headers = {
+        "Authorization": f"Bearer {create_access_token(email='admin@nivaran.local', role='ADMIN', name='District Nodal Admin', department_id=None)}"
+    }
+
+    with TestClient(app) as client:
+        # D002 Water Supply case (fresh) -> escalation_level 0
+        water_ticket = _submit_and_wait(
+            client,
+            {
+                "complaint_text": "No tap water supply in Mudkhed Ward 2 since morning.",
+                "original_language": "en",
+                "confirmed_category_id": "C004",
+                "confirmed_taluka": "Mudkhed",
+                "confirmed_locality": "Ward 2",
+                "simulated_hours_ago": 0,
+            },
+        )
+        water_gid = water_ticket["grievance"]["grievance_id"]
+        assert water_ticket["grievance"]["department_id"] == "D002"
+        assert water_ticket["grievance"]["escalation_level"] in {0, 1}
+
+        # D001 PWD Road case (simulated > 240h ago -> exceeds 5d SLA -> L2 breached escalation)
+        road_ticket = _submit_and_wait(
+            client,
+            {
+                "complaint_text": "Deep potholes on Degloor Road near School Bus Stop causing accidents.",
+                "original_language": "en",
+                "confirmed_category_id": "C001",
+                "confirmed_taluka": "Degloor",
+                "confirmed_locality": "Bus Stand Road",
+                "simulated_hours_ago": 240,
+            },
+        )
+        road_gid = road_ticket["grievance"]["grievance_id"]
+        assert road_ticket["grievance"]["department_id"] == "D001"
+        assert road_ticket["grievance"]["sla_breach_risk"] is True
+        assert road_ticket["grievance"]["escalation_level"] == 2
+
+        # Water officer (D002) sees only D002, never D001
+        water_list = client.get("/api/grievances", headers=water_officer_headers)
+        assert water_list.status_code == 200
+        water_body = water_list.json()
+        assert water_body["department_scope"] == "D002"
+        water_ids = {g["grievance_id"] for g in water_body["grievances"]}
+        assert water_gid in water_ids
+        assert road_gid not in water_ids
+
+        # Cross-department officer action on D001 ticket must be blocked with 403
+        cross_check = client.post(
+            f"/api/grievances/{road_gid}/check-closure",
+            headers=water_officer_headers,
+            json={"corrective_action_note": "Tried closing outside my department"},
+        )
+        assert cross_check.status_code == 403
+
+        cross_status = client.patch(
+            f"/api/grievances/{road_gid}/status",
+            headers=water_officer_headers,
+            json={"status": "IN_PROGRESS"},
+        )
+        assert cross_status.status_code == 403
+
+        # Admin sees both departments and can verify escalation levels including L2 on citizen rejection
+        admin_list = client.get("/api/grievances", headers=admin_headers)
+        assert admin_list.status_code == 200
+        admin_ids = {g["grievance_id"] for g in admin_list.json()["grievances"]}
+        assert water_gid in admin_ids and road_gid in admin_ids
+
+        reject = client.post(
+            f"/api/grievances/{water_gid}/verify-outcome",
+            json={"verified": False, "feedback": "Water pressure still zero."},
+        )
+        assert reject.status_code == 200
+        assert reject.json()["grievance"]["escalation_level"] == 2
+        assert reject.json()["grievance"]["status"] == "DISPUTED_REOPENED"

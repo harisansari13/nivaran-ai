@@ -50,7 +50,12 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token(email=user.email, role=user.role, name=user.name)
+    token = create_access_token(
+        email=user.email,
+        role=user.role,
+        name=user.name,
+        department_id=user.department_id,
+    )
     actor_label = "ADMIN" if user.role == "ADMIN" else "HUMAN_OFFICER"
     record_audit_entry(
         store=store,
@@ -60,7 +65,7 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
         confidence=None,
         tool_or_action="auth_login_success",
         policy_rule_applied="RBAC_JWT_ISSUED",
-        reasoning=f"Authenticated {user.role} session for {user.email}.",
+        reasoning=f"Authenticated {user.role} session for {user.email} (dept_scope={user.department_id or 'ALL'}).",
     )
 
     return {
@@ -70,6 +75,7 @@ def login(request: Request, req: LoginRequest, db: Session = Depends(get_db)):
             "email": user.email,
             "role": user.role,
             "name": user.name,
+            "department_id": user.department_id,
         },
     }
 
@@ -82,5 +88,6 @@ def get_me(current_user: AuthenticatedUser = Depends(get_current_user)):
             "email": current_user.email,
             "role": current_user.role,
             "name": current_user.name,
+            "department_id": current_user.department_id,
         }
     }

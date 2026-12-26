@@ -140,9 +140,6 @@ class IncidentCluster(Base):
     status = Column(Text, default="SUGGESTED")
     ticket_count = Column(Integer, default=1)
     created_at = Column(DateTime(timezone=True), default=utcnow)
-    prev_hash = Column(Text)
-    payload_hash = Column(Text)
-    entry_hash = Column(Text)
 
 
 class Grievance(Base):
@@ -190,6 +187,11 @@ class Grievance(Base):
     citizen_verified = Column(Boolean, default=False)
     citizen_feedback = Column(Text)
     verified_at = Column(DateTime(timezone=True), nullable=True)
+    # Phase 2 Copilots, Proof Photo & Multi-Level Escalation
+    proof_photo_url = Column(Text)
+    closure_warning = Column(Text)
+    ai_draft_used = Column(Boolean, default=False)
+    escalation_level = Column(Integer, default=0)
 
 
 class WorkOrder(Base):
@@ -203,9 +205,6 @@ class WorkOrder(Base):
     payload = Column(JSON)
     status = Column(Text, default="DISPATCHED")
     created_at = Column(DateTime(timezone=True), default=utcnow)
-    prev_hash = Column(Text)
-    payload_hash = Column(Text)
-    entry_hash = Column(Text)
 
 
 class AuditLog(Base):
@@ -236,9 +235,6 @@ class AgentTrace(Base):
     langfuse_trace_url = Column(Text)
     spans = Column(JSON, default=list)
     created_at = Column(DateTime(timezone=True), default=utcnow)
-    prev_hash = Column(Text)
-    payload_hash = Column(Text)
-    entry_hash = Column(Text)
 
 
 class IdempotencyRecord(Base):
@@ -250,9 +246,6 @@ class IdempotencyRecord(Base):
     grievance_id = Column(String(64), nullable=False, index=True)
     payload_hash = Column(String(128), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow)
-    prev_hash = Column(Text)
-    payload_hash = Column(Text)
-    entry_hash = Column(Text)
 
 
 class DeadLetterJob(Base):
@@ -267,9 +260,6 @@ class DeadLetterJob(Base):
     attempts = Column(Integer, nullable=False, default=3)
     status = Column(String(32), nullable=False, default="DEAD_LETTER")
     created_at = Column(DateTime(timezone=True), default=utcnow)
-    prev_hash = Column(Text)
-    payload_hash = Column(Text)
-    entry_hash = Column(Text)
     replayed_at = Column(DateTime(timezone=True), nullable=True)
 
 
@@ -533,6 +523,10 @@ class DataStore:
         "citizen_verified",
         "citizen_feedback",
         "verified_at",
+        "proof_photo_url",
+        "closure_warning",
+        "ai_draft_used",
+        "escalation_level",
     }
     _PHASE1_OPTIONAL_AUDIT_COLS = {"prev_hash", "payload_hash", "entry_hash"}
 
@@ -809,7 +803,7 @@ class DataStore:
 
 
 def init_db() -> None:
-    """Create local fallback tables and safely add Phase 1 nullable columns on SQLite."""
+    """Create local fallback tables and safely add Phase 1 nullable columns on SQLite or Postgres."""
     from sqlalchemy import text as sql_text
 
     Base.metadata.create_all(bind=engine)
@@ -828,6 +822,10 @@ def init_db() -> None:
             ("citizen_verified", "BOOLEAN DEFAULT 0"),
             ("citizen_feedback", "TEXT"),
             ("verified_at", "DATETIME"),
+            ("proof_photo_url", "TEXT"),
+            ("closure_warning", "TEXT"),
+            ("ai_draft_used", "BOOLEAN DEFAULT 0"),
+            ("escalation_level", "INTEGER DEFAULT 0"),
         ]
         audit_migrations = [
             ("prev_hash", "TEXT"),
@@ -852,6 +850,42 @@ def init_db() -> None:
                     conn.execute(
                         sql_text(f"ALTER TABLE audit_logs ADD COLUMN {col_name} {col_type}")
                     )
+    else:
+        pg_ddl = [
+            """
+            ALTER TABLE IF EXISTS audit_logs
+                ADD COLUMN IF NOT EXISTS prev_hash TEXT,
+                ADD COLUMN IF NOT EXISTS payload_hash TEXT,
+                ADD COLUMN IF NOT EXISTS entry_hash TEXT
+            """,
+            """
+            ALTER TABLE IF EXISTS grievances
+                ADD COLUMN IF NOT EXISTS ai_predicted_category TEXT,
+                ADD COLUMN IF NOT EXISTS ai_predicted_department TEXT,
+                ADD COLUMN IF NOT EXISTS ai_predicted_priority TEXT,
+                ADD COLUMN IF NOT EXISTS detected_language TEXT,
+                ADD COLUMN IF NOT EXISTS human_overridden BOOLEAN DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS override_fields JSONB DEFAULT '[]'::jsonb,
+                ADD COLUMN IF NOT EXISTS override_source TEXT,
+                ADD COLUMN IF NOT EXISTS corrective_action_note TEXT,
+                ADD COLUMN IF NOT EXISTS work_order_ref TEXT,
+                ADD COLUMN IF NOT EXISTS resolved_by TEXT,
+                ADD COLUMN IF NOT EXISTS citizen_verified BOOLEAN DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS citizen_feedback TEXT,
+                ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ,
+                ADD COLUMN IF NOT EXISTS proof_photo_url TEXT,
+                ADD COLUMN IF NOT EXISTS closure_warning TEXT,
+                ADD COLUMN IF NOT EXISTS ai_draft_used BOOLEAN DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS escalation_level INTEGER DEFAULT 0
+            """,
+        ]
+        try:
+            with engine.begin() as conn:
+                for stmt in pg_ddl:
+                    conn.execute(sql_text(stmt))
+        except Exception:
+            # Safe fallback if DB user lacks ALTER permissions; _sb_safe_write also strips missing cols
+            pass
 
 
 def get_db() -> Generator[Session, None, None]:

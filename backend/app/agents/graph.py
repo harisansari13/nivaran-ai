@@ -33,6 +33,7 @@ class GrievanceGraphState(TypedDict, total=False):
     human_overridden: bool
     override_fields: List[str]
     override_source: Optional[str]
+    fallback_used: bool
 
     # Node 1: intake_node
     ai_summary: str
@@ -73,6 +74,7 @@ class GrievanceGraphState(TypedDict, total=False):
     due_date: datetime
     predicted_duration_days: float
     sla_breach_risk: bool
+    escalation_level: int
     sla_alert_reason: str
 
     # Node 5: action_node
