@@ -17,6 +17,7 @@ from app.security import (  # noqa: E402
     get_jwt_secret,
     hash_password,
     limiter,
+    reset_login_lockouts,
     sanitize_untrusted_text,
     wrap_untrusted_for_llm,
 )
@@ -122,12 +123,13 @@ def test_protected_routes_require_valid_jwt():
 
 def test_login_rbac_and_sensitive_403_guardrail(monkeypatch):
     limiter.reset()
+    reset_login_lockouts()
     pw_hash = hash_password("TestOfficer#123")
     admin_hash = hash_password("TestAdmin#123")
     monkeypatch.setenv("OFFICER_DEMO_EMAIL", "officer@nivaran.local")
-    monkeypatch.setenv("OFFICER_DEMO_PASSWORD_HASH", pw_hash)
+    monkeypatch.setenv("OFFICER_DEMO_PASSWORD_HASH", f"'{pw_hash}'")
     monkeypatch.setenv("ADMIN_DEMO_EMAIL", "admin@nivaran.local")
-    monkeypatch.setenv("ADMIN_DEMO_PASSWORD_HASH", admin_hash)
+    monkeypatch.setenv("ADMIN_DEMO_PASSWORD_HASH", f"'{admin_hash}'")
 
     with TestClient(app) as client:
         bad_login = client.post(
@@ -135,10 +137,19 @@ def test_login_rbac_and_sensitive_403_guardrail(monkeypatch):
             json={"email": "officer@nivaran.local", "password": "wrong-password"},
         )
         assert bad_login.status_code == 401
+        assert bad_login.json()["detail"] == "Invalid email or password."
+
+        # Unknown email also returns the exact same generic 401 error (no enumeration)
+        unknown_login = client.post(
+            "/api/auth/login",
+            json={"email": "unknown@nivaran.local", "password": "wrong-password"},
+        )
+        assert unknown_login.status_code == 401
+        assert unknown_login.json()["detail"] == "Invalid email or password."
 
         login_resp = client.post(
             "/api/auth/login",
-            json={"email": "officer@nivaran.local", "password": "TestOfficer#123"},
+            json={"email": "  Officer@Nivaran.local ", "password": "TestOfficer#123"},
         )
         assert login_resp.status_code == 200
         body = login_resp.json()
@@ -149,6 +160,23 @@ def test_login_rbac_and_sensitive_403_guardrail(monkeypatch):
         me_resp = client.get("/api/auth/me", headers=officer_headers)
         assert me_resp.status_code == 200
         assert me_resp.json()["user"]["email"] == "officer@nivaran.local"
+        assert me_resp.json()["role"] == "OFFICER"
+
+        # Valid Admin login + /api/auth/me verification
+        admin_login = client.post(
+            "/api/auth/login",
+            json={"email": "admin@nivaran.local", "password": "TestAdmin#123"},
+        )
+        assert admin_login.status_code == 200
+        admin_body = admin_login.json()
+        assert admin_body["user"]["role"] == "ADMIN"
+        admin_me = client.get(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {admin_body['access_token']}"},
+        )
+        assert admin_me.status_code == 200
+        assert admin_me.json()["user"]["email"] == "admin@nivaran.local"
+        assert admin_me.json()["role"] == "ADMIN"
 
         # Public citizen intake creates sensitive grievance without login (using active sensitive category)
         cats = client.get("/api/categories").json()["categories"]
@@ -238,17 +266,34 @@ def test_input_sanitization_and_production_jwt_secret_enforcement(monkeypatch):
 
 def test_rate_limit_returns_429(monkeypatch):
     limiter.reset()
+    reset_login_lockouts()
     pw_hash = hash_password("TestOfficer#123")
     monkeypatch.setenv("OFFICER_DEMO_EMAIL", "officer@nivaran.local")
-    monkeypatch.setenv("OFFICER_DEMO_PASSWORD_HASH", pw_hash)
+    monkeypatch.setenv("OFFICER_DEMO_PASSWORD_HASH", f"'{pw_hash}'")
+    monkeypatch.setenv("LOGIN_MAX_FAILED_ATTEMPTS", "5")
+    monkeypatch.setenv("LOGIN_LOCKOUT_SECONDS", "60")
     monkeypatch.setattr("app.routes.auth.record_audit_entry", lambda **_kwargs: {})
 
     with TestClient(app) as client:
-        statuses = []
-        for _ in range(12):
+        # 4 wrong passwords -> 401; 5th consecutive failure triggers 429 lockout with Retry-After
+        for _ in range(4):
             r = client.post(
                 "/api/auth/login",
                 json={"email": "officer@nivaran.local", "password": "wrong"},
             )
-            statuses.append(r.status_code)
-        assert 429 in statuses
+            assert r.status_code == 401
+
+        r5 = client.post(
+            "/api/auth/login",
+            json={"email": "officer@nivaran.local", "password": "wrong"},
+        )
+        assert r5.status_code == 429
+        assert int(r5.headers.get("Retry-After", "0")) >= 1
+
+        # Subsequent attempt even with right password stays blocked until lockout resets
+        r6 = client.post(
+            "/api/auth/login",
+            json={"email": "officer@nivaran.local", "password": "TestOfficer#123"},
+        )
+        assert r6.status_code == 429
+        reset_login_lockouts()

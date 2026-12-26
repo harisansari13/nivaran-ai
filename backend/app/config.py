@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     rate_limit_submit: str = "15/minute"
     rate_limit_login: str = "10/minute"
     rate_limit_upload: str = "5/minute"
+    login_max_failed_attempts: int = 5
+    login_lockout_seconds: int = 60
 
     # Day 2 Async Queue, Worker, Cache & DB Pool Settings
     worker_concurrency: int = 10

@@ -68,6 +68,7 @@ async function request(path, options = {}) {
     }
     const err = new Error(data.detail || `Request failed (${res.status})`);
     err.status = res.status;
+    err.retryAfter = Number(res.headers.get("Retry-After") || 0) || null;
     throw err;
   }
   return data;

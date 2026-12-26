@@ -4,8 +4,10 @@ import logging
 import os
 import re
 import secrets
+import threading
+import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 import bcrypt
 import jwt
@@ -24,8 +26,14 @@ settings = get_settings()
 bearer_scheme = HTTPBearer(auto_error=False)
 
 _TRANSIENT_DEV_JWT_SECRET: Optional[str] = None
+_ALLOWED_JWT_ALGORITHMS = {"HS256"}
+_BCRYPT_PREFIX_RE = re.compile(r"^\$2[aby]\$\d{2}\$")
 _GRIEVANCE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{3,47}$")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+_LOGIN_LOCK = threading.Lock()
+# Maps (client_ip, normalized_email) -> {"count": int, "window_start": float, "locked_until": float}
+_LOGIN_ATTEMPTS: Dict[Tuple[str, str], Dict[str, Any]] = {}
 
 limiter = Limiter(
     key_func=get_remote_address,
@@ -43,11 +51,25 @@ class AuthenticatedUser(BaseModel):
     department_id: Optional[str] = None
 
 
+def _strip_outer_quotes(raw: str) -> str:
+    val = (raw or "").strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in {"'", '"'}:
+        return val[1:-1].strip()
+    return val
+
+
 def _env_or_setting(env_key: str, setting_attr: str) -> str:
     env_val = os.environ.get(env_key)
     if env_val is not None:
-        return env_val.strip()
-    return str(getattr(get_settings(), setting_attr, "") or "").strip()
+        return _strip_outer_quotes(env_val)
+    return _strip_outer_quotes(str(getattr(get_settings(), setting_attr, "") or ""))
+
+
+def _get_jwt_algorithm() -> str:
+    algo = (_env_or_setting("JWT_ALGORITHM", "jwt_algorithm") or "HS256").upper()
+    if algo not in _ALLOWED_JWT_ALGORITHMS:
+        raise ValueError(f"Unsupported JWT algorithm '{algo}'. Allowed: {sorted(_ALLOWED_JWT_ALGORITHMS)}")
+    return algo
 
 
 def get_jwt_secret() -> str:
@@ -77,24 +99,79 @@ def get_jwt_secret() -> str:
 
 
 def hash_password(plain_password: str) -> str:
-    """Hash a plaintext password using bcrypt."""
+    """Hash a plaintext password using bcrypt (12 rounds)."""
     raw = (plain_password or "").encode("utf-8")
     if not raw or len(raw) > 72:
         raise ValueError("Password must be between 1 and 72 UTF-8 bytes.")
-    return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
+    return bcrypt.hashpw(raw, bcrypt.gensalt(rounds=12)).decode("utf-8")
 
 
 def verify_password(plain_password: str, password_hash: str) -> bool:
-    """Verify plaintext password against bcrypt hash safely."""
-    if not plain_password or not password_hash:
+    """Verify plaintext password strictly against a bcrypt hash in constant time."""
+    cleaned_hash = _strip_outer_quotes(password_hash)
+    if not plain_password or not _BCRYPT_PREFIX_RE.match(cleaned_hash):
         return False
     try:
         raw = plain_password.encode("utf-8")
         if len(raw) > 72:
             return False
-        return bcrypt.checkpw(raw, password_hash.encode("utf-8"))
+        return bcrypt.checkpw(raw, cleaned_hash.encode("utf-8"))
     except Exception:
         return False
+
+
+def _login_limits() -> Tuple[int, int]:
+    max_attempts = int(_env_or_setting("LOGIN_MAX_FAILED_ATTEMPTS", "login_max_failed_attempts") or 5)
+    lockout_sec = int(_env_or_setting("LOGIN_LOCKOUT_SECONDS", "login_lockout_seconds") or 60)
+    return max(1, max_attempts), max(5, lockout_sec)
+
+
+def reset_login_lockouts() -> None:
+    """Clear in-memory brute-force tracking state (used in automated tests)."""
+    with _LOGIN_LOCK:
+        _LOGIN_ATTEMPTS.clear()
+
+
+def check_login_lockout(client_ip: str, email: str) -> Optional[int]:
+    """Return remaining Retry-After seconds if (client_ip, email) is locked out, else None."""
+    key = ((client_ip or "unknown").strip(), (email or "").strip().lower())
+    now = time.monotonic()
+    with _LOGIN_LOCK:
+        entry = _LOGIN_ATTEMPTS.get(key)
+        if not entry:
+            return None
+        locked_until = float(entry.get("locked_until", 0.0))
+        if locked_until > now:
+            return max(1, int(locked_until - now + 0.999))
+        if locked_until > 0.0 and locked_until <= now:
+            _LOGIN_ATTEMPTS.pop(key, None)
+        return None
+
+
+def record_failed_login(client_ip: str, email: str) -> Optional[int]:
+    """Record a failed login; return Retry-After seconds if lockout threshold was reached."""
+    max_attempts, lockout_sec = _login_limits()
+    key = ((client_ip or "unknown").strip(), (email or "").strip().lower())
+    now = time.monotonic()
+    window_sec = max(lockout_sec * 3, 900)
+    with _LOGIN_LOCK:
+        entry = _LOGIN_ATTEMPTS.get(key)
+        if not entry or (now - float(entry.get("window_start", 0.0))) > window_sec:
+            entry = {"count": 0, "window_start": now, "locked_until": 0.0}
+        entry["count"] = int(entry["count"]) + 1
+        if entry["count"] >= max_attempts:
+            entry["locked_until"] = now + lockout_sec
+            _LOGIN_ATTEMPTS[key] = entry
+            return lockout_sec
+        _LOGIN_ATTEMPTS[key] = entry
+        return None
+
+
+def clear_login_failures(client_ip: str, email: str) -> None:
+    """Reset failed attempt counter upon successful authentication."""
+    key = ((client_ip or "unknown").strip(), (email or "").strip().lower())
+    with _LOGIN_LOCK:
+        _LOGIN_ATTEMPTS.pop(key, None)
 
 
 def create_access_token(
@@ -110,7 +187,7 @@ def create_access_token(
     ttl_min = expires_minutes or int(
         _env_or_setting("JWT_EXPIRE_MINUTES", "jwt_expire_minutes") or 480
     )
-    algorithm = _env_or_setting("JWT_ALGORITHM", "jwt_algorithm") or "HS256"
+    algorithm = _get_jwt_algorithm()
     payload = {
         "sub": email,
         "email": email,
@@ -125,7 +202,7 @@ def create_access_token(
 
 def decode_access_token(token: str) -> AuthenticatedUser:
     """Decode and validate a signed JWT bearer token."""
-    algorithm = _env_or_setting("JWT_ALGORITHM", "jwt_algorithm") or "HS256"
+    algorithm = _get_jwt_algorithm()
     try:
         payload = jwt.decode(
             token,
