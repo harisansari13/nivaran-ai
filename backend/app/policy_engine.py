@@ -393,8 +393,46 @@ class ActivePolicy(BaseModel):
     summary: str
 
 
-def get_active_policy() -> ActivePolicy:
+def _hydrate_policy_from_store_if_empty(db: Optional[object] = None) -> None:
+    """Hydrate V1 departments and categories from the live database when in-memory state is empty."""
+    if _policy_state.get("departments") and _policy_state.get("categories"):
+        return
+    if _policy_state.get("version") != "V1":
+        return
+    own_db = None
+    try:
+        from app.database import SessionLocal
+
+        session = db
+        if session is None and not get_settings().supabase_enabled:
+            own_db = SessionLocal()
+            session = own_db
+        store = DataStore(session)
+        if not _policy_state.get("departments"):
+            dept_rows = store.list_departments() or []
+            _policy_state["departments"] = {
+                str(d["department_id"]): str(d.get("department_name") or d["department_id"])
+                for d in dept_rows
+                if d.get("department_id")
+            }
+        if not _policy_state.get("categories"):
+            cat_rows = store.list_categories() or []
+            _policy_state["categories"] = {
+                str(c["category_id"]): dict(c)
+                for c in cat_rows
+                if c.get("category_id")
+            }
+    except Exception:
+        # Keep existing state if DB is temporarily unreachable
+        pass
+    finally:
+        if own_db is not None:
+            own_db.close()
+
+
+def get_active_policy(db: Optional[object] = None) -> ActivePolicy:
     """Return current active policy state as Pydantic model."""
+    _hydrate_policy_from_store_if_empty(db=db)
     fields_dict = _policy_state["fields"].get(_policy_state["version"], [])
     # Build a quick lookup: field_id -> field def
     fields_lookup: Dict[str, Dict] = {}

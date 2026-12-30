@@ -74,11 +74,12 @@ export default function AuthCard({
 
         {error && (
           <div
+            id="auth-form-error"
             role="alert"
             className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-semibold ${
               isLockedOut
                 ? "border-amber-300 bg-amber-50 text-[#92400E]"
-                : "border-rose-300 bg-rose-50 text-[#BE123C]"
+                : "border-rose-300 bg-rose-50 text-[#9F1239]"
             }`}
           >
             {isLockedOut && <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -97,6 +98,8 @@ export default function AuthCard({
             id="auth-email"
             type="email"
             autoComplete="off"
+            aria-invalid={Boolean(error && !email.trim())}
+            aria-describedby={error ? "auth-form-error" : undefined}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="officer@nivaran.local"
@@ -116,6 +119,8 @@ export default function AuthCard({
               id="auth-password"
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
+              aria-invalid={Boolean(error && !password)}
+              aria-describedby={error ? "auth-form-error" : undefined}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"

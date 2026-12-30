@@ -1,7 +1,11 @@
 """FastAPI entrypoint for NivaranAI: security headers, CORS lockdown, rate limiting, health checks, and routers."""
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
+
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware

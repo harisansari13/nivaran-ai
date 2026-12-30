@@ -161,34 +161,45 @@ export function DisplacementButton({
 }) {
   const variants = {
     primary:
-      "btn-sheen bg-[#0F2942] hover:bg-[#173B5E] text-white border border-[#0F2942] shadow-[0_2px_10px_rgba(15,41,66,0.20)] hover:shadow-[0_6px_18px_rgba(15,41,66,0.28)] font-semibold",
+      "bg-[#102B43] hover:bg-[#163A59] text-white border border-[#102B43] font-semibold",
     emerald:
-      "btn-sheen bg-[#0D7A5F] hover:bg-[#09614B] text-white border border-[#0D7A5F] shadow-[0_2px_10px_rgba(13,122,95,0.22)] hover:shadow-[0_6px_18px_rgba(13,122,95,0.30)] font-semibold",
+      "bg-[#0A6651] hover:bg-[#084F3F] text-white border border-[#0A6651] font-semibold",
+    accent:
+      "bg-[#0A6651] hover:bg-[#084F3F] text-white border border-[#0A6651] font-semibold",
     slate:
-      "btn-sheen bg-[#0F2942] hover:bg-[#173B5E] text-white border border-[#0F2942] shadow-sm hover:shadow-md font-semibold",
+      "bg-[#102B43] hover:bg-[#163A59] text-white border border-[#102B43] font-semibold",
     secondary:
-      "bg-white text-[#0F2942] border border-[#0F2942]/20 hover:border-[#0F2942]/40 hover:bg-[#F1F5F9] hover:shadow-[0_3px_10px_rgba(15,41,66,0.08)] font-semibold",
+      "bg-white text-[#102B43] border border-[#CBD5E1] hover:border-[#102B43]/50 hover:bg-[#F5F8FA] font-semibold",
     cyan:
-      "bg-[#DCEBF3]/30 text-[#0F2942] border border-[#94BCCF] hover:bg-[#DCEBF3]/50 hover:shadow-[0_3px_10px_rgba(120,186,198,0.22)] font-semibold",
+      "bg-[#F5F8FA] text-[#102B43] border border-[#CBD5E1] hover:bg-[#E2E8EE]/60 font-semibold",
     danger:
-      "btn-sheen bg-[#BE123C] text-white border border-[#BE123C] hover:bg-rose-800 shadow-sm hover:shadow-md font-semibold",
+      "bg-[#BE123C] text-white border border-[#BE123C] hover:bg-rose-800 font-semibold",
     dangerOutline:
-      "bg-rose-50 text-[#BE123C] border border-rose-300 hover:bg-rose-100 hover:border-rose-400 hover:shadow-[0_3px_10px_rgba(190,18,60,0.12)] font-semibold",
+      "bg-rose-50 text-[#BE123C] border border-rose-300 hover:bg-rose-100 hover:border-rose-400 font-semibold",
   };
 
   return (
-    <motion.button
-      whileHover={disabled ? undefined : { y: -1.5, scale: 1.01 }}
-      whileTap={disabled ? undefined : { scale: 0.965, y: 0 }}
-      transition={{ type: "spring", stiffness: 460, damping: 26, mass: 0.6 }}
+    <button
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-[background-color,border-color,box-shadow,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D7A5F]/45 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6651]/45 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
         variants[variant] || variants.primary
       } ${className}`}
       {...props}
     >
       {children}
-    </motion.button>
+    </button>
+  );
+}
+
+/**
+ * Calm neutral skeleton placeholder to prevent layout shift while data loads.
+ */
+export function SkeletonBlock({ className = "h-4 w-full" }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-md bg-[#E2E8EE]/70 ${className}`}
+    />
   );
 }
 
@@ -228,9 +239,19 @@ export function KineticLoader({ label = "Processing" }) {
  */
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
+  const formatStatusLabel = (raw) => {
+    const str = String(raw || "").replace(/_/g, " ").toLowerCase();
+    return str.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  };
   const labels = {
     PROPOSED_RESOLUTION: "AI Proposed Resolution",
     AUTO_RESOLVED: "AI Proposed Resolution",
+    HUMAN_REVIEW: "Human Review",
+    DISPUTED_REOPENED: "Disputed Reopened",
+    VERIFIED_RESOLVED: "Verified Resolved",
+    IN_PROGRESS: "In Progress",
+    SENSITIVE: "Sensitive",
+    "IDENTITY HIDDEN": "Identity Hidden",
   };
   const titles = {
     PROPOSED_RESOLUTION: "AI Proposed Resolution — Awaiting Verification",
@@ -272,7 +293,7 @@ export function StatusBadge({ status, icon: Icon }) {
   return (
     <span
       title={titles[s] || undefined}
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide tabular-nums ${
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold tracking-normal tabular-nums ${
         styles[s] || "border-[#0F2942]/20 bg-[#F1F5F9] text-[#0F2942]"
       }`}
     >
@@ -281,7 +302,7 @@ export function StatusBadge({ status, icon: Icon }) {
       ) : (
         <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-[#0F2942]/60"}`} />
       )}
-      {labels[s] || status}
+      {labels[s] || formatStatusLabel(status)}
     </span>
   );
 }

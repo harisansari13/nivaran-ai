@@ -193,6 +193,12 @@ async def invalidate_grievance_caches(include_metadata: bool = False) -> None:
     ]
     if include_metadata:
         keys.extend([CACHE_KEY_CATEGORIES, CACHE_KEY_DEPARTMENTS, "nivaran:meta:categories_map"])
+        try:
+            from app.database import invalidate_metadata_caches_sync
+
+            invalidate_metadata_caches_sync()
+        except Exception:
+            pass
     await cache_delete(*keys)
 
 

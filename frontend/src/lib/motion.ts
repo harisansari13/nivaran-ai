@@ -8,65 +8,57 @@ export const EASE_EXIT = [0.7, 0, 0.84, 0] as const;
 export const EASE_SMOOTH = EASE_SNAP;
 
 export const SPRING_SNAPPY = {
-  type: "spring" as const,
-  stiffness: 420,
-  damping: 32,
-  mass: 0.75,
+  duration: 0.18,
+  ease: EASE_SNAP,
 };
 
 export const SPRING_GENTLE = {
-  type: "spring" as const,
-  stiffness: 320,
-  damping: 28,
-  mass: 0.85,
+  duration: 0.2,
+  ease: EASE_SNAP,
 };
 
 export const SPRING_POP = {
-  type: "spring" as const,
-  stiffness: 460,
-  damping: 26,
-  mass: 0.65,
+  duration: 0.16,
+  ease: EASE_SNAP,
 };
 
 export const SPRING_MORPH = {
-  type: "spring" as const,
-  stiffness: 360,
-  damping: 28,
-  mass: 0.8,
+  duration: 0.2,
+  ease: EASE_SNAP,
 };
 
 export const TAB_PAGE_VARIANTS = {
-  initial: { opacity: 0, y: 8 },
+  initial: { opacity: 0, y: 4 },
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.22, ease: EASE_SNAP },
+    transition: { duration: 0.18, ease: EASE_SNAP },
   },
   exit: {
     opacity: 0,
-    y: -4,
+    y: -2,
     transition: { duration: 0.14, ease: EASE_EXIT },
   },
 };
 
 export const MODAL_BACKDROP_VARIANTS = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.18, ease: EASE_ENTER } },
+  animate: { opacity: 1, transition: { duration: 0.16, ease: EASE_ENTER } },
   exit: { opacity: 0, transition: { duration: 0.14, ease: EASE_EXIT } },
 };
 
 export const MODAL_PANEL_VARIANTS = {
-  initial: { opacity: 0, scale: 0.96, y: 10 },
+  initial: { opacity: 0, scale: 0.985, y: 6 },
   animate: {
     opacity: 1,
     scale: 1,
     y: 0,
-    transition: SPRING_SNAPPY,
+    transition: { duration: 0.18, ease: EASE_SNAP },
   },
   exit: {
     opacity: 0,
-    scale: 0.97,
-    y: 6,
+    scale: 0.99,
+    y: 4,
     transition: { duration: 0.14, ease: EASE_EXIT },
   },
 };

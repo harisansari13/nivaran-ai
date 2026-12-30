@@ -94,10 +94,16 @@ def evaluate_sla_intelligence(
             f"Historical avg resolution ({avg_duration}d across {len(sample)} cases) exceeds demo SLA ({sla_days}d)."
         )
     if chronic_recurrence:
-        reasons.append(
-            f"Chronic recurrence detected in {taluka} for {category_id} "
-            f"({len(open_same_area)} open active, {taluka_breaches}/{taluka_history_count} historical SLA breaches)."
-        )
+        if taluka_history_count > 0:
+            reasons.append(
+                f"Chronic recurrence detected in {taluka} for {category_id} "
+                f"({len(open_same_area)} open active, {taluka_breaches}/{taluka_history_count} historical SLA breaches)."
+            )
+        else:
+            reasons.append(
+                f"Chronic recurrence detected in {taluka} for {category_id} "
+                f"({len(open_same_area)} open active)."
+            )
     if not sla_breach_risk:
         reasons.append(
             f"On track: historical avg {avg_duration}d within demo SLA ({sla_days}d) across {len(sample)} cases."

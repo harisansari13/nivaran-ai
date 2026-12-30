@@ -1,6 +1,7 @@
 """Supabase + Google GenAI client initializers and SQLAlchemy local fallback store."""
 
 import threading
+import time
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, Dict, Generator, List, Optional
@@ -22,6 +23,22 @@ from sqlalchemy.orm import Session, declarative_base, sessionmaker
 from app.config import get_settings
 
 settings = get_settings()
+
+_META_CACHE_LOCK = threading.Lock()
+_META_CACHE_TTL_SECONDS = 300.0
+_META_DEPT_CACHE: Dict[str, Any] = {"ts": 0.0, "key": "", "rows": None, "map": None}
+_META_CAT_CACHE: Dict[str, Any] = {"ts": 0.0, "key": "", "rows": None, "map": None}
+
+
+def invalidate_metadata_caches_sync() -> None:
+    """Invalidate in-memory department_directory and grievance_category_master caches."""
+    with _META_CACHE_LOCK:
+        _META_DEPT_CACHE["ts"] = 0.0
+        _META_DEPT_CACHE["rows"] = None
+        _META_DEPT_CACHE["map"] = None
+        _META_CAT_CACHE["ts"] = 0.0
+        _META_CAT_CACHE["rows"] = None
+        _META_CAT_CACHE["map"] = None
 
 _db_url = (settings.database_url or "").strip()
 if _db_url.startswith("sqlite"):
@@ -318,29 +335,76 @@ class DataStore:
     def using_supabase(self) -> bool:
         return self.sb is not None
 
-    def list_categories(self) -> List[Dict[str, Any]]:
+    def _meta_cache_key(self) -> str:
         if self.sb:
-            return self.sb.table("grievance_category_master").select("*").order("category_id").execute().data or []
-        return [_row_to_dict(r) for r in self.db.query(CategoryMaster).order_by(CategoryMaster.category_id).all()]
+            return f"supabase:{(get_settings().supabase_url or '').strip()}"
+        return ""
+
+    def _load_categories_cached(self) -> tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+        if not self.sb:
+            rows = [_row_to_dict(r) for r in self.db.query(CategoryMaster).order_by(CategoryMaster.category_id).all()]
+            return rows, {str(r.get("category_id")): r for r in rows if r.get("category_id")}
+        key = self._meta_cache_key()
+        now = time.monotonic()
+        with _META_CACHE_LOCK:
+            if (
+                _META_CAT_CACHE["key"] == key
+                and _META_CAT_CACHE["rows"] is not None
+                and _META_CAT_CACHE["map"] is not None
+                and (now - _META_CAT_CACHE["ts"]) < _META_CACHE_TTL_SECONDS
+            ):
+                return list(_META_CAT_CACHE["rows"]), _META_CAT_CACHE["map"]
+        rows = self.sb.table("grievance_category_master").select("*").order("category_id").execute().data or []
+        mapping = {str(r.get("category_id")): r for r in rows if r.get("category_id")}
+        with _META_CACHE_LOCK:
+            _META_CAT_CACHE["key"] = key
+            _META_CAT_CACHE["ts"] = now
+            _META_CAT_CACHE["rows"] = rows
+            _META_CAT_CACHE["map"] = mapping
+        return list(rows), mapping
+
+    def _load_departments_cached(self) -> tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+        if not self.sb:
+            rows = [_row_to_dict(r) for r in self.db.query(DepartmentDirectory).order_by(DepartmentDirectory.department_id).all()]
+            return rows, {str(r.get("department_id")): r for r in rows if r.get("department_id")}
+        key = self._meta_cache_key()
+        now = time.monotonic()
+        with _META_CACHE_LOCK:
+            if (
+                _META_DEPT_CACHE["key"] == key
+                and _META_DEPT_CACHE["rows"] is not None
+                and _META_DEPT_CACHE["map"] is not None
+                and (now - _META_DEPT_CACHE["ts"]) < _META_CACHE_TTL_SECONDS
+            ):
+                return list(_META_DEPT_CACHE["rows"]), _META_DEPT_CACHE["map"]
+        rows = self.sb.table("department_directory").select("*").order("department_id").execute().data or []
+        mapping = {str(r.get("department_id")): r for r in rows if r.get("department_id")}
+        with _META_CACHE_LOCK:
+            _META_DEPT_CACHE["key"] = key
+            _META_DEPT_CACHE["ts"] = now
+            _META_DEPT_CACHE["rows"] = rows
+            _META_DEPT_CACHE["map"] = mapping
+        return list(rows), mapping
+
+    def list_categories(self) -> List[Dict[str, Any]]:
+        rows, _ = self._load_categories_cached()
+        return rows
 
     def get_category(self, category_id: str) -> Optional[Dict[str, Any]]:
-        if self.sb:
-            rows = self.sb.table("grievance_category_master").select("*").eq("category_id", category_id).limit(1).execute().data
-            return rows[0] if rows else None
-        row = self.db.query(CategoryMaster).filter(CategoryMaster.category_id == category_id).first()
-        return _row_to_dict(row) if row else None
+        if not category_id:
+            return None
+        _, mapping = self._load_categories_cached()
+        return mapping.get(str(category_id))
 
     def list_departments(self) -> List[Dict[str, Any]]:
-        if self.sb:
-            return self.sb.table("department_directory").select("*").order("department_id").execute().data or []
-        return [_row_to_dict(r) for r in self.db.query(DepartmentDirectory).order_by(DepartmentDirectory.department_id).all()]
+        rows, _ = self._load_departments_cached()
+        return rows
 
     def get_department(self, department_id: str) -> Optional[Dict[str, Any]]:
-        if self.sb:
-            rows = self.sb.table("department_directory").select("*").eq("department_id", department_id).limit(1).execute().data
-            return rows[0] if rows else None
-        row = self.db.query(DepartmentDirectory).filter(DepartmentDirectory.department_id == department_id).first()
-        return _row_to_dict(row) if row else None
+        if not department_id:
+            return None
+        _, mapping = self._load_departments_cached()
+        return mapping.get(str(department_id))
 
     def list_history(
         self,

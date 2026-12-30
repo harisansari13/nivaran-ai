@@ -40,7 +40,6 @@ import {
 } from "../lib/motion";
 import VelourBolster from "./VelourBolster";
 import LinkedTasksCard from "./LinkedTasksCard";
-import SimulatedClockBar from "./SimulatedClockBar";
 import {
   DisplacementButton,
   KineticLoader,
@@ -1066,7 +1065,7 @@ export default function CitizenPortal({
               <h3 className="font-display text-base font-semibold tracking-normal text-[#0F2942]">
                 Complaint Details
               </h3>
-              <span className="text-[11px] font-medium text-[#0F2942]/65">
+              <span className="text-xs font-medium text-[#475569]">
                 Language:{" "}
                 <strong className="font-semibold text-[#0F2942]">
                   {LANGUAGE_OPTIONS.find((o) => o.id === language)?.label || "Auto"}
@@ -1074,97 +1073,15 @@ export default function CitizenPortal({
               </span>
             </div>
 
-            {/* Sample Complaints (hidden when VITE_DEMO_MODE=false) */}
-            {IS_DEMO_MODE && (
-            <div className="mt-4">
-              <div className="mt-1 mb-3 text-xs font-semibold text-[#0F2942]/80">
-                Try a sample complaint
-              </div>
-              <motion.div
-                variants={STAGGER_CONTAINER}
-                initial="hidden"
-                animate="visible"
-                className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
-              >
-                <motion.button
-                  variants={STAGGER_ITEM}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ duration: 0.15, ease: EASE_SMOOTH }}
-                  type="button"
-                  onClick={() => applyDemoPreset("routine")}
-                  className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
-                    activeDemoPreset === "routine"
-                      ? "border-[#0D7A5F] bg-[#0D7A5F] text-white shadow-sm ring-2 ring-[#0D7A5F]/35 ring-offset-1"
-                      : "border-emerald-400 bg-emerald-50/90 text-emerald-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-emerald-500 hover:bg-emerald-100"
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "routine" ? "bg-emerald-200" : "bg-[#0D7A5F]"
-                    }`}
-                  />
-                  <span>1. Routine Case</span>
-                  {activeDemoPreset === "routine" && (
-                    <Check className="ml-auto h-3.5 w-3.5 shrink-0" />
-                  )}
-                </motion.button>
-
-                <motion.button
-                  variants={STAGGER_ITEM}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ duration: 0.15, ease: EASE_SMOOTH }}
-                  type="button"
-                  onClick={() => applyDemoPreset("sensitive")}
-                  className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
-                    activeDemoPreset === "sensitive"
-                      ? "border-[#BE123C] bg-[#BE123C] text-white shadow-sm ring-2 ring-[#BE123C]/35 ring-offset-1"
-                      : "border-rose-400 bg-rose-50/90 text-rose-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-rose-500 hover:bg-rose-100"
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "sensitive" ? "bg-rose-200" : "bg-[#BE123C]"
-                    }`}
-                  />
-                  <span>2. Sensitive &amp; Masked</span>
-                  {activeDemoPreset === "sensitive" && (
-                    <Check className="ml-auto h-3.5 w-3.5 shrink-0" />
-                  )}
-                </motion.button>
-
-                <motion.button
-                  variants={STAGGER_ITEM}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ duration: 0.15, ease: EASE_SMOOTH }}
-                  type="button"
-                  onClick={() => applyDemoPreset("sla_dup")}
-                  className={`flex items-center gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 ${
-                    activeDemoPreset === "sla_dup"
-                      ? "border-[#B45309] bg-[#B45309] text-white shadow-sm ring-2 ring-[#B45309]/35 ring-offset-1"
-                      : "border-amber-400 bg-amber-50/90 text-amber-950 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-amber-500 hover:bg-amber-100"
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      activeDemoPreset === "sla_dup" ? "bg-amber-200" : "bg-[#B45309]"
-                    }`}
-                  />
-                  <span>3. Marathi SLA Alert</span>
-                  {activeDemoPreset === "sla_dup" && (
-                    <Check className="ml-auto h-3.5 w-3.5 shrink-0" />
-                  )}
-                </motion.button>
-              </motion.div>
-            </div>
-            )}
-
-            <div className={IS_DEMO_MODE ? "mt-4 space-y-3.5" : "mt-5 space-y-4"}>
+            <div className="mt-5 space-y-4">
               {/* Airy Textarea + Toolbar (Counter, Clear, Labeled Voice Button) */}
               <div>
+                <label htmlFor="complaint-textarea" className="sr-only">
+                  Describe your civic complaint in Marathi, Hindi, or English
+                </label>
                 <textarea
+                  id="complaint-textarea"
+                  aria-label="Describe your civic complaint in Marathi, Hindi, or English"
                   rows={7}
                   maxLength={MAX_COMPLAINT_LENGTH}
                   value={complaintText}
@@ -1180,15 +1097,15 @@ export default function CitizenPortal({
                     }
                   }}
                   placeholder={LANGUAGE_PLACEHOLDERS[language] || LANGUAGE_PLACEHOLDERS.auto}
-                  className="min-h-[210px] w-full rounded-xl border-[1.5px] border-[#0F2942]/45 bg-[#FFFFFF] p-4 text-sm leading-relaxed text-[#0F2942] placeholder:text-[#0F2942]/50 hover:border-[#0F2942]/70 focus:border-[#0D7A5F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
+                  className="min-h-[210px] w-full rounded-xl border-[1.5px] border-[#64748B] bg-[#FFFFFF] p-4 text-sm leading-relaxed text-[#0F2942] placeholder:text-[#475569] hover:border-[#334155] focus:border-[#0A6651] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                 />
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span
-                    className={`font-mono text-[11px] font-medium tabular-nums ${
+                    className={`font-mono text-xs font-medium tabular-nums ${
                       complaintText.length >= MAX_COMPLAINT_LENGTH - 150
-                        ? "font-semibold text-[#B45309]"
-                        : "text-[#0F2942]/65"
+                        ? "font-semibold text-[#92400E]"
+                        : "text-[#475569]"
                     }`}
                   >
                     {complaintText.length} / {MAX_COMPLAINT_LENGTH}
@@ -1510,7 +1427,11 @@ export default function CitizenPortal({
                       Human-in-the-Loop Confirmation Gate
                     </span>
                     <h3 className="mt-1 font-display text-sm font-semibold leading-snug text-white">
-                      {draftResult.draft.confirmation_prompt}
+                      {/automated review fallback|unstructured\/unavailable|llm response|keyword fallback classifier/i.test(
+                        draftResult.draft.confirmation_prompt || ""
+                      )
+                        ? "Assigned for officer verification"
+                        : draftResult.draft.confirmation_prompt}
                     </h3>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
@@ -1906,7 +1827,7 @@ export default function CitizenPortal({
               <h4 className="font-display text-sm font-semibold tracking-normal text-[#0F2942]">
                 Recent Filed Tickets
               </h4>
-              <span className="text-[11px] font-medium text-[#0F2942]/65">
+              <span className="text-xs font-medium text-[#475569]">
                 This browser
               </span>
             </div>
@@ -1927,7 +1848,7 @@ export default function CitizenPortal({
                       <span className="font-mono font-bold tabular-nums text-[#0F2942]">
                         {item.grievance_id}
                       </span>
-                      <span className="truncate text-[11px] font-medium text-[#0F2942]/75">
+                      <span className="break-words text-xs font-medium text-[#475569]">
                         {item.category}
                       </span>
                       <StatusBadge status={item.status} />
@@ -1997,7 +1918,6 @@ export default function CitizenPortal({
               : "hidden"
           }
         >
-          <SimulatedClockBar />
           <motion.section variants={STAGGER_ITEM} ref={trackSectionRef} className={cardClass}>
             <div className="flex items-center gap-2.5 border-b border-[#0F2942]/[0.12] pb-4">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#DCEBF3]/45 text-[#0F2942]">
@@ -2104,7 +2024,11 @@ export default function CitizenPortal({
                   </div>
                   <div>
                     <span className="font-semibold text-[#0F2942]">Update:</span>{" "}
-                    {trackedGrievance.policy_gate_reason}
+                    {/automated review fallback|unstructured\/unavailable|llm response|keyword fallback classifier/i.test(
+                      trackedGrievance.policy_gate_reason || ""
+                    )
+                      ? "Assigned for officer verification"
+                      : trackedGrievance.policy_gate_reason}
                   </div>
                 </div>
 

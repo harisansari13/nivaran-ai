@@ -223,6 +223,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                         </button>
                       )}
                       <select
+                        aria-label={`Transfer destination department for ${t.task_id}`}
                         value={
                           transferTarget[t.task_id] ||
                           (t.department_id === "DEPT_WATER" ? "DEPT_ROADS" : "DEPT_WATER")

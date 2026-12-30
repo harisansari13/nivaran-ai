@@ -97,7 +97,7 @@ export default function LandingPage({ onStartComplaint, onOpenOfficer }) {
               return (
                 <span
                   key={pill.label}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8EE] bg-[#F5F8FA] px-2.5 py-1 text-[11px] font-medium text-[#667786]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F5F8FA] px-2.5 py-1 text-xs font-medium text-[#475569]"
                 >
                   <Icon className="h-3.5 w-3.5 text-[#10866B]" />
                   {pill.label}
@@ -112,14 +112,14 @@ export default function LandingPage({ onStartComplaint, onOpenOfficer }) {
       <section className="space-y-4">
         <div className="flex flex-col items-start justify-between gap-1 sm:flex-row sm:items-end">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#10866B]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0A6651]">
               4-Step Process
             </p>
             <h3 className="mt-0.5 font-display text-lg font-bold tracking-[-0.015em] text-[#102B43] sm:text-xl">
               How It Works
             </h3>
           </div>
-          <p className="text-xs text-[#667786]">
+          <p className="text-xs text-[#475569]">
             No login required for citizens · Marathi, Hindi, or English
           </p>
         </div>
@@ -143,14 +143,14 @@ export default function LandingPage({ onStartComplaint, onOpenOfficer }) {
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8EE] bg-[#F5F8FA]">
                       <Icon className="h-4 w-4 text-[#102B43]" />
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-[#667786] tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-[#475569] tabular-nums">
                       {step.num}
                     </span>
                   </div>
                   <h4 className="mt-4 font-display text-[15px] font-semibold text-[#172B3A]">
                     {step.title}
                   </h4>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#667786]">
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">
                     {step.desc}
                   </p>
                 </div>
@@ -178,7 +178,7 @@ export default function LandingPage({ onStartComplaint, onOpenOfficer }) {
         <button
           type="button"
           onClick={onOpenOfficer}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[#10866B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0C6B55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[#0A6651] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#084F3F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
           Officer Login
           <ArrowRight className="h-3.5 w-3.5" />

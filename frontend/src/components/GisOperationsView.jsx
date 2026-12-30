@@ -349,20 +349,33 @@ export default function GisOperationsView({
   }, [categories]);
 
   const gisCategoryOptions = useMemo(() => {
-    const ids = new Set();
+    const byLabel = new Map();
     markers.forEach((m) => {
-      if (m.category_id) ids.add(m.category_id);
+      if (!m.category_id) return;
+      const label = (categoryNameById[m.category_id] || m.category_id).trim();
+      const key = label.toLowerCase();
+      if (!byLabel.has(key)) {
+        byLabel.set(key, { id: key, label, ids: new Set([m.category_id]) });
+      } else {
+        byLabel.get(key).ids.add(m.category_id);
+      }
     });
-    return Array.from(ids).map((id) => ({
-      id,
-      label: categoryNameById[id] || id,
+    return Array.from(byLabel.values()).map((entry) => ({
+      id: entry.id,
+      label: entry.label,
+      ids: Array.from(entry.ids),
     }));
   }, [markers, categoryNameById]);
 
   const filteredMarkers = useMemo(() => {
     return markers.filter((m) => {
-      if (gisCategoryFilter !== "ALL" && m.category_id !== gisCategoryFilter) {
-        return false;
+      if (gisCategoryFilter !== "ALL") {
+        const selectedOpt = gisCategoryOptions.find((opt) => opt.id === gisCategoryFilter);
+        if (selectedOpt) {
+          if (!selectedOpt.ids.includes(m.category_id)) return false;
+        } else if (m.category_id !== gisCategoryFilter) {
+          return false;
+        }
       }
       if (gisSlaFilter === "SENSITIVE" && !m.sensitive) {
         return false;
@@ -375,7 +388,7 @@ export default function GisOperationsView({
       }
       return true;
     });
-  }, [markers, gisCategoryFilter, gisSlaFilter]);
+  }, [markers, gisCategoryFilter, gisCategoryOptions, gisSlaFilter]);
 
   const talukaGroups = useMemo(() => {
     const map = {};
@@ -1112,7 +1125,7 @@ export default function GisOperationsView({
                 Work-Orders
               </h3>
               <p className="text-xs text-[#667786]">
-                {filteredWorkOrders.length} of {workOrders.length} dispatched work-orders (Demo Webhook Sim)
+                {filteredWorkOrders.length} of {workOrders.length} dispatched work-orders
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

@@ -14,7 +14,8 @@ from app.policy_engine import (
     ValidationError,
     ActivePolicy,
 )
-from app.database import get_db, get_store
+from app.cache import invalidate_grievance_caches
+from app.database import get_db, get_store, invalidate_metadata_caches_sync
 from app.security import AuthenticatedUser, require_roles, enforce_department_scope, get_optional_user
 from app.config import get_settings
 from app.extensions.policy_rules import evaluate_policy_rules
@@ -35,7 +36,7 @@ async def policy_active(
     """Return current active policy state including version, departments,
     categories with SLA days & owner dept, dynamic intake fields, and local rules.
     Safe for public/frontend consumption (PII-masked where applicable)."""
-    policy = get_active_policy()
+    policy = get_active_policy(db=db)
     return policy
 
 
@@ -97,6 +98,8 @@ async def policy_apply(
             old_version=_policy_state["version"],
         )
         # Return success with migration summary
+        invalidate_metadata_caches_sync()
+        await invalidate_grievance_caches(include_metadata=True)
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content={
@@ -199,6 +202,8 @@ async def policy_apply(
             )
 
         # Migration already happened inside load_preset_pack
+        invalidate_metadata_caches_sync()
+        await invalidate_grievance_caches(include_metadata=True)
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content={

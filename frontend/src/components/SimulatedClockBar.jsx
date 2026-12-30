@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Clock, Play, RotateCcw, ShieldAlert } from "lucide-react";
+import { Bell, Clock, Play, RotateCcw, ShieldAlert } from "lucide-react";
 import { api } from "../api";
 import { IS_DEMO_MODE } from "../config";
 
@@ -159,17 +159,18 @@ export default function SimulatedClockBar({ onClockChange }) {
           type="button"
           disabled={busy}
           onClick={handleSilenceCheck}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#10866B]/30 bg-[#10866B]/10 px-2.5 text-[11px] font-semibold text-[#10866B] transition-colors hover:bg-[#10866B] hover:text-white disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] px-2.5 text-xs font-semibold text-[#102B43] transition-colors hover:border-[#10866B] hover:bg-white disabled:opacity-50"
         >
+          <Bell className="h-3.5 w-3.5 text-[#10866B]" />
           Check Silent Citizens
         </button>
         <button
           type="button"
           disabled={busy || !clock?.is_simulated}
           onClick={handleReset}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8EE] bg-white px-2.5 text-[11px] font-semibold text-[#667786] transition-colors hover:bg-[#F5F8FA] hover:text-[#102B43] disabled:opacity-40"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#102B43] transition-colors hover:border-[#102B43] hover:bg-[#F5F8FA] disabled:border-[#E2E8EE] disabled:text-[#667786] disabled:opacity-65"
         >
-          <RotateCcw className="h-3 w-3" />
+          <RotateCcw className="h-3.5 w-3.5" />
           Reset
         </button>
       </div>
