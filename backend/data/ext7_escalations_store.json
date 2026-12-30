@@ -699,5 +699,77 @@
         "reason": "Initial grievance filed and assigned to Duty Officer."
       }
     ]
+  },
+  "GRV-2026-13E42B": {
+    "grievance_id": "GRV-2026-13E42B",
+    "original_created_at": "2026-12-30T12:06:58.738066+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T12:06:58.738066+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-00AB28",
+        "type": "FILED",
+        "timestamp": "2026-12-30T12:06:58.738066+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T12:06:58.738066+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-2026-3E2313": {
+    "grievance_id": "GRV-2026-3E2313",
+    "original_created_at": "2026-12-30T12:07:06.048910+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-04T12:07:06.048910+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-E3C9AC",
+        "type": "FILED",
+        "timestamp": "2026-12-30T12:07:06.048910+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-04T12:07:06.048910+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-2026-5A97D6": {
+    "grievance_id": "GRV-2026-5A97D6",
+    "original_created_at": "2026-12-30T12:07:10.446065+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T12:07:10.446065+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-E4A265",
+        "type": "FILED",
+        "timestamp": "2026-12-30T12:07:10.446065+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T12:07:10.446065+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
   }
 }

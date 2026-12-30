@@ -12,15 +12,19 @@ import {
   Lock,
   Mic,
   MicOff,
+  PanelLeftOpen,
+  Paperclip,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldAlert,
   ShieldCheck,
   WifiOff,
+  X,
 } from "lucide-react";
 import { api } from "../api";
 import { IS_DEMO_MODE } from "../config";
+import CitizenSidebar from "./CitizenSidebar";
 import {
   drainOfflineOutbox,
   enqueueOfflineSubmission,
@@ -91,7 +95,11 @@ function loadRecentTickets() {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((t) => t && typeof t.grievance_id === "string" && t.grievance_id.trim())
-      .slice(0, 3);
+      .map((t) => ({
+        ...t,
+        createdAt: t.createdAt || t.saved_at || new Date().toISOString(),
+      }))
+      .slice(0, 50);
   } catch {
     return [];
   }
@@ -99,7 +107,7 @@ function loadRecentTickets() {
 
 function saveRecentTickets(items) {
   try {
-    localStorage.setItem(RECENT_TICKETS_STORAGE_KEY, JSON.stringify(items.slice(0, 3)));
+    localStorage.setItem(RECENT_TICKETS_STORAGE_KEY, JSON.stringify(items.slice(0, 50)));
   } catch {
     // Ignore storage quota errors
   }
@@ -212,6 +220,8 @@ export default function CitizenPortal({
   onOpenTrace,
   activeView = "complaint",
   onNavigateView,
+  initialTrackId = "",
+  onClearInitialTrackId,
 }) {
   const [language, setLanguage] = useState("auto");
   const [complaintText, setComplaintText] = useState("");
@@ -252,6 +262,60 @@ export default function CitizenPortal({
   const [copiedId, setCopiedId] = useState("");
   const [showInlineTrack, setShowInlineTrack] = useState(false);
   const [savedDraftPrompt, setSavedDraftPrompt] = useState(() => loadSavedDraft());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [beforePhotoFile, setBeforePhotoFile] = useState(null);
+  const [beforePhotoPreview, setBeforePhotoPreview] = useState("");
+  const composerRef = useRef(null);
+  const photoInputRef = useRef(null);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 84), 260)}px`;
+  }, [complaintText]);
+
+  const handleBeforePhotoChange = (file) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Photo must be 5 MB or smaller.");
+      return;
+    }
+    setBeforePhotoFile(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setBeforePhotoPreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearBeforePhoto = () => {
+    setBeforePhotoFile(null);
+    setBeforePhotoPreview("");
+    if (photoInputRef.current) photoInputRef.current.value = "";
+  };
+
+  const handleNewComplaintWorkspace = () => {
+    setDraftResult(null);
+    setSubmittedResult(null);
+    setShowInlineTrack(false);
+    setTrackedGrievance(null);
+    setTrackMsg("");
+    setError("");
+    setPollingTicketId("");
+    setTimeout(() => composerRef.current?.focus(), 60);
+  };
+
+  useEffect(() => {
+    const clean = (initialTrackId || "").trim().toUpperCase();
+    if (!clean || activeView !== "complaint") return;
+    setDraftResult(null);
+    setSubmittedResult(null);
+    handleTrackFromRecent(clean);
+    onClearInitialTrackId?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTrackId, activeView]);
 
   // Extension 05: Auto-save unfinished draft in localStorage
   useEffect(() => {
@@ -371,19 +435,23 @@ export default function CitizenPortal({
     };
   }, []);
 
-  const recordRecentTicket = (grievanceId, categoryLabel, statusLabel) => {
+  const recordRecentTicket = (grievanceId, categoryLabel, statusLabel, extra = {}) => {
     if (!grievanceId) return;
+    const nowIso = new Date().toISOString();
     setRecentTickets((prev) => {
       const nextEntry = {
         grievance_id: grievanceId,
         category: categoryLabel || "Civic Grievance",
+        summary: extra.summary || categoryLabel || "Civic Grievance",
+        taluka: extra.taluka || "Nanded",
         status: statusLabel || "QUEUED",
-        saved_at: new Date().toISOString(),
+        saved_at: nowIso,
+        createdAt: nowIso,
       };
       const updated = [
         nextEntry,
         ...prev.filter((item) => item.grievance_id !== grievanceId),
-      ].slice(0, 3);
+      ].slice(0, 50);
       saveRecentTickets(updated);
       return updated;
     });
@@ -722,8 +790,17 @@ export default function CitizenPortal({
       recordRecentTicket(
         ticketId,
         selectedCategoryObj?.category || initialGrievance.category || "Civic Grievance",
-        initialGrievance.status || data.status || "QUEUED"
+        initialGrievance.status || data.status || "QUEUED",
+        {
+          summary: confirmedSummary || complaintText.slice(0, 90),
+          taluka: confirmedTaluka || "Nanded",
+        }
       );
+
+      if (beforePhotoFile && ticketId) {
+        api.uploadMedia(beforePhotoFile, ticketId, "before").catch(() => {});
+        clearBeforePhoto();
+      }
 
       if (data.poll_url && ticketId) {
         setPollingTicketId(ticketId);
@@ -915,40 +992,97 @@ export default function CitizenPortal({
 
   const isSensitiveDraft = Boolean(hideIdentity || isCategorySensitive);
 
+  const isFreshComposer =
+    activeView === "complaint" && !draftResult && !submittedResult && !showInlineTrack;
+
   return (
-    <div className="space-y-6">
-      {/* Clean Page Heading + Interactive Segmented Language Switcher */}
+    <div className={activeView === "complaint" ? "flex items-start gap-5" : "space-y-6"}>
+      {activeView === "complaint" && (
+        <CitizenSidebar
+          isOpen={sidebarOpen}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+          onCollapseDesktop={() => setSidebarOpen(false)}
+          onNewComplaint={handleNewComplaintWorkspace}
+          recentTickets={recentTickets}
+          offlineOutbox={offlineOutbox}
+          activeTicketId={showInlineTrack ? trackId : submittedResult?.ticket_id || ""}
+          onSelectTicket={(gid) => {
+            setDraftResult(null);
+            setSubmittedResult(null);
+            handleTrackFromRecent(gid);
+          }}
+          hasDraft={Boolean(savedDraftPrompt || (complaintText.trim() && !submittedResult))}
+        />
+      )}
+
+      <div className="min-w-0 flex-1 space-y-5">
+      {/* Slim Top Workspace Header */}
       <motion.div
         key={`heading-${activeView}`}
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-        className={`mx-auto flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between ${
-          activeView === "track" ? "max-w-[760px]" : "max-w-4xl"
+        transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+        className={`mx-auto flex flex-wrap items-center justify-between gap-3 ${
+          activeView === "track" ? "max-w-[760px]" : "max-w-3xl"
         }`}
       >
-        <div>
-          <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-[#0F2942] sm:text-3xl">
-            {activeView === "track"
-              ? "Track Grievance Status"
-              : activeView === "how"
-              ? "How It Works"
-              : "Instant Complaint"}
-          </h2>
-          <p className="mt-1 text-sm text-[#0F2942]/70">
-            {activeView === "track"
-              ? "Enter your GRV reference ID to check live progress, SLA timelines, or reopen an issue."
-              : activeView === "how"
-              ? "A transparent, 4-step official redressal workflow for Nanded District."
-              : "Write or speak in Marathi, Hindi, or English — routed straight to the right department."}
-          </p>
+        <div className="flex items-center gap-2.5">
+          {activeView === "complaint" && (
+            <>
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open complaints history"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8EE] bg-white text-[#0F2942] transition-colors hover:bg-[#F5F8FA] lg:hidden"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+              {!sidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Expand complaints sidebar"
+                  className="hidden h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8EE] bg-white text-[#0F2942] transition-colors hover:bg-[#F5F8FA] lg:inline-flex"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </button>
+              )}
+            </>
+          )}
+          <div>
+            <h2
+              className={
+                activeView === "complaint"
+                  ? "font-display text-sm font-bold text-[#0F2942]"
+                  : "font-display text-2xl font-extrabold tracking-[-0.02em] text-[#0F2942] sm:text-3xl"
+              }
+            >
+              {activeView === "track"
+                ? "Track Grievance Status"
+                : activeView === "how"
+                ? "How It Works"
+                : showInlineTrack
+                ? "Grievance Details"
+                : draftResult
+                ? "Review & Confirm"
+                : "New Complaint"}
+            </h2>
+            {activeView !== "complaint" && (
+              <p className="mt-1 text-sm text-[#0F2942]/70">
+                {activeView === "track"
+                  ? "Enter your GRV reference ID to check live progress, SLA timelines, or reopen an issue."
+                  : "A transparent, 4-step official redressal workflow for Nanded District."}
+              </p>
+            )}
+          </div>
         </div>
 
         {activeView === "complaint" && (
         <div
           role="group"
           aria-label="Complaint Language"
-          className="relative inline-flex items-center gap-1 self-start rounded-full border border-[#94BCCF] bg-[#DCEBF3]/55 p-1 shadow-2xs sm:self-auto"
+          className="relative inline-flex items-center gap-1 rounded-full border border-[#E2E8EE] bg-[#F1F5F9] p-1"
         >
           {LANGUAGE_OPTIONS.map((opt) => {
             const active = language === opt.id;
@@ -1007,7 +1141,7 @@ export default function CitizenPortal({
         </div>
       )}
 
-      {/* Balanced 12-Col Grid */}
+      {/* Balanced Main Workspace Container */}
       <AnimatePresence initial={false}>
         {(!isOnline || offlineOutbox.length > 0 || offlineBannerMsg) && (
           <motion.div
@@ -1017,7 +1151,7 @@ export default function CitizenPortal({
             animate="animate"
             exit="exit"
             role="status"
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
+            className={`mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
               !isOnline || offlineOutbox.length > 0
                 ? "border-amber-300 bg-amber-50 text-[#92400E]"
                 : "border-[#0D7A5F]/35 bg-[#ECFDF5] text-[#0D7A5F]"
@@ -1052,37 +1186,74 @@ export default function CitizenPortal({
         )}
       </AnimatePresence>
 
-      <div className="mx-auto max-w-4xl">
-        {/* Section 1: Instant Complaint */}
+      <div className="mx-auto max-w-3xl">
+        {/* Section 1: Instant Complaint (ChatGPT-style Centered Civic Composer) */}
         <motion.div
           variants={STAGGER_CONTAINER}
           initial="hidden"
           animate="visible"
-          className={activeView === "complaint" ? "flex flex-col gap-6" : "hidden"}
+          className={activeView === "complaint" ? "flex flex-col gap-5" : "hidden"}
         >
-          <motion.section variants={STAGGER_ITEM} className={cardClass}>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0F2942]/[0.12] pb-4">
-              <h3 className="font-display text-base font-semibold tracking-normal text-[#0F2942]">
-                Complaint Details
-              </h3>
-              <span className="text-xs font-medium text-[#475569]">
-                Language:{" "}
-                <strong className="font-semibold text-[#0F2942]">
-                  {LANGUAGE_OPTIONS.find((o) => o.id === language)?.label || "Auto"}
-                </strong>
-              </span>
+          {/* Conversational citizen prompt bubble when reviewing/submitted */}
+          {(draftResult || submittedResult) && !showInlineTrack && complaintText.trim() && (
+            <div className="ml-auto max-w-xl rounded-2xl rounded-tr-sm border border-[#0F2942]/15 bg-[#0F2942] px-4 py-3 text-sm leading-relaxed text-white shadow-sm">
+              {complaintText}
             </div>
+          )}
 
-            <div className="mt-5 space-y-4">
-              {/* Airy Textarea + Toolbar (Counter, Clear, Labeled Voice Button) */}
-              <div>
+          <motion.section
+            variants={STAGGER_ITEM}
+            className={
+              isFreshComposer
+                ? "flex min-h-[calc(100vh-14.5rem)] flex-col items-center justify-center py-6"
+                : "hidden"
+            }
+          >
+            <div className="w-full max-w-2xl space-y-5">
+              {/* Calm Welcoming Civic Heading */}
+              <div className="text-center">
+                <h3 className="font-display text-2xl font-bold tracking-tight text-[#0F2942] [text-wrap:balance] sm:text-3xl">
+                  How can NivaranAI help you today?
+                </h3>
+                <p className="mt-2 text-sm text-[#475569]">
+                  Report Nanded District civic issues in Marathi, Hindi, or English — zero login required
+                </p>
+              </div>
+
+              {/* Elevated Rounded-2xl Civic Composer */}
+              <div className="rounded-2xl border border-[#CBD5E1] bg-white p-3 shadow-[0_8px_30px_-16px_rgba(15,41,66,0.18)] transition-colors duration-150 focus-within:border-[#10B981] focus-within:ring-2 focus-within:ring-[#10B981]/20">
                 <label htmlFor="complaint-textarea" className="sr-only">
-                  Describe your civic complaint in Marathi, Hindi, or English
+                  Describe your issue in Marathi, Hindi, or English
                 </label>
+
+                {beforePhotoPreview && (
+                  <div className="mb-2 flex items-center gap-2">
+                    <div className="relative inline-flex items-center gap-2 rounded-lg border border-[#E2E8EE] bg-[#F8FAFC] p-1.5 pr-7">
+                      <img
+                        src={beforePhotoPreview}
+                        alt="Attached before photo"
+                        className="h-10 w-10 rounded object-cover"
+                      />
+                      <span className="max-w-[160px] truncate text-xs font-medium text-[#0F2942]">
+                        {beforePhotoFile?.name || "Photo attached"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearBeforePhoto}
+                        aria-label="Remove attached photo"
+                        className="absolute right-1.5 top-1.5 rounded-full bg-white p-0.5 text-[#475569] shadow-sm hover:text-[#BE123C]"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <textarea
+                  ref={composerRef}
                   id="complaint-textarea"
-                  aria-label="Describe your civic complaint in Marathi, Hindi, or English"
-                  rows={7}
+                  aria-label="Describe your issue in Marathi, Hindi, or English"
+                  rows={3}
                   maxLength={MAX_COMPLAINT_LENGTH}
                   value={complaintText}
                   onChange={(e) => {
@@ -1096,140 +1267,128 @@ export default function CitizenPortal({
                       setActiveDemoPreset(null);
                     }
                   }}
-                  placeholder={LANGUAGE_PLACEHOLDERS[language] || LANGUAGE_PLACEHOLDERS.auto}
-                  className="min-h-[210px] w-full rounded-xl border-[1.5px] border-[#64748B] bg-[#FFFFFF] p-4 text-sm leading-relaxed text-[#0F2942] placeholder:text-[#475569] hover:border-[#334155] focus:border-[#0A6651] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
+                  placeholder={LANGUAGE_PLACEHOLDERS[language] || "Describe your issue in Marathi, Hindi, or English..."}
+                  className="max-h-[260px] min-h-[84px] w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-[#0F2942] placeholder:text-[#64748B] focus:outline-none"
                 />
 
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className={`font-mono text-xs font-medium tabular-nums ${
-                      complaintText.length >= MAX_COMPLAINT_LENGTH - 150
-                        ? "font-semibold text-[#92400E]"
-                        : "text-[#475569]"
-                    }`}
-                  >
-                    {complaintText.length} / {MAX_COMPLAINT_LENGTH}
-                  </span>
+                {/* Integrated Bottom Action Bar */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp"
+                      onChange={(e) => handleBeforePhotoChange(e.target.files?.[0])}
+                      className="sr-only"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      title="Attach before photo (max 5 MB)"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E2E8EE] bg-[#F8FAFC] px-3 text-xs font-medium text-[#0F2942] transition-colors hover:border-[#CBD5E1] hover:bg-white"
+                    >
+                      <Paperclip className="h-3.5 w-3.5 text-[#475569]" />
+                      <span>Photo</span>
+                    </button>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <motion.button
-                      whileTap={speechSupported ? { scale: 0.97 } : undefined}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={hideIdentity}
+                      aria-label="Hide Identity — DPDP Privacy Mode"
+                      onClick={() => setHideIdentity((v) => !v)}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                        hideIdentity
+                          ? "border-[#10B981] bg-[#ECFDF5] text-[#047857]"
+                          : "border-[#E2E8EE] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1] hover:bg-white"
+                      }`}
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                      <span>{hideIdentity ? "Identity Hidden" : "Hide Identity"}</span>
+                    </button>
+
+                    <span
+                      className={`ml-1 font-mono text-xs tabular-nums ${
+                        complaintText.length >= MAX_COMPLAINT_LENGTH - 150
+                          ? "font-semibold text-[#92400E]"
+                          : "text-[#64748B]"
+                      }`}
+                    >
+                      {complaintText.length}/{MAX_COMPLAINT_LENGTH}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {complaintText.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearComplaint}
+                        aria-label="Clear complaint text"
+                        className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F2942]"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Clear</span>
+                      </button>
+                    )}
+
+                    <button
                       type="button"
                       disabled={!speechSupported}
                       onClick={toggleVoiceInput}
                       title={
                         speechSupported
-                          ? "Voice Intake (Web Speech API)"
+                          ? "Speak (MR / HI / EN)"
                           : "Voice input requires Chrome or Edge"
                       }
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
                         !speechSupported
-                          ? "cursor-not-allowed border-[#0F2942]/20 bg-[#F1F5F9] text-[#0F2942]/45"
+                          ? "cursor-not-allowed border-[#E2E8EE] bg-[#F1F5F9] text-[#94A3B8]"
                           : listening
-                          ? "animate-pulse border-[#BE123C] bg-[#BE123C] text-white shadow-sm"
-                          : "border-[#0F2942]/30 bg-white text-[#0F2942] hover:border-[#0F2942]/65 hover:bg-[#DCEBF3]/25"
+                          ? "border-[#BE123C] bg-[#BE123C] text-white"
+                          : "border-[#E2E8EE] bg-[#F8FAFC] text-[#0F2942] hover:border-[#CBD5E1] hover:bg-white"
                       }`}
                     >
                       {listening ? (
                         <>
-                          <span className="relative flex h-2 w-2 shrink-0">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
-                            <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
-                          </span>
+                          <span className="h-2 w-2 animate-ping rounded-full bg-white" />
                           <MicOff className="h-3.5 w-3.5" />
-                          <span>Listening... Stop</span>
+                          <span>Stop</span>
                         </>
                       ) : (
                         <>
-                          <Mic className="h-3.5 w-3.5 text-[#0D7A5F]" />
-                          <span>
-                            {speechSupported ? "Speak (MR / HI / EN)" : "Voice Unsupported"}
-                          </span>
+                          <Mic className="h-3.5 w-3.5 text-[#10B981]" />
+                          <span className="hidden sm:inline">Speak</span>
                         </>
                       )}
-                    </motion.button>
+                    </button>
 
-                    {complaintText.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleClearComplaint}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#0F2942]/25 bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-[#0F2942]/80 transition-colors duration-150 hover:border-[#0F2942]/50 hover:bg-white hover:text-[#0F2942]"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>Clear</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={extracting || !complaintText.trim()}
+                      onClick={() => handleExtract()}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0F2942] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#173B5E] disabled:cursor-not-allowed disabled:bg-[#CBD5E1] disabled:text-[#64748B]"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>{extracting ? "Analyzing..." : "Submit"}</span>
+                    </button>
                   </div>
                 </div>
-              </div>
-
-              {/* Hide My Identity — DPDP Privacy Mode Toggle */}
-              <div className="flex flex-col gap-2 rounded-xl border border-[#0F2942]/15 bg-[#F1F5F9] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#0F2942]">
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#0D7A5F]" />
-                    <span>Hide My Identity — Privacy Mode</span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-[#0F2942]/70">
-                    Protects name and contact info in public views (DPDP aligned).
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={hideIdentity}
-                  aria-label="Hide My Identity — Privacy Mode"
-                  onClick={() => setHideIdentity((v) => !v)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F2942] focus-visible:ring-offset-1 ${
-                    hideIdentity
-                      ? "border-[#0D7A5F] bg-[#0D7A5F]"
-                      : "border-[#0F2942]/30 bg-slate-200"
-                  }`}
-                >
-                  <motion.span
-                    layout
-                    transition={SPRING_POP}
-                    className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm ${
-                      hideIdentity ? "translate-x-5" : "translate-x-1"
-                    }`}
-                  />
-                </button>
               </div>
 
               {error && (
-                <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-[#BE123C]">
+                <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-[#BE123C]">
                   {error}
                 </div>
               )}
 
-              {/* Tight Proportional Bottom Action Bar: 260x64 VelourBolster + Collapsed Demo Controls */}
-              <div className="overflow-visible pt-1">
-                <div className="flex flex-col gap-4 overflow-visible pt-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-col items-center gap-1.5 overflow-visible sm:items-start">
-                    <div
-                      className="w-full max-w-[260px] overflow-visible"
-                      style={{ background: "transparent", border: "none", boxShadow: "none" }}
-                    >
-                      <VelourBolster
-                        text={extracting ? "ANALYZING..." : "REVIEW & SUBMIT"}
-                        fabric="#0D7A5F"
-                        textColor="#FFFFFF"
-                        width={260}
-                        height={64}
-                        radius={32}
-                        loading={extracting}
-                        disabled={extracting}
-                        onClick={() => handleExtract()}
-                      />
-                    </div>
-                    <span className="text-[11px] font-medium text-[#0F2942]/65">
-                      Reviewed before final filing
-                    </span>
-                  </div>
+              {/* Subtle 1-line Trust Footer + Discreet Demo Controls Toggle */}
+              <div className="space-y-3 text-center">
+                <p className="text-xs text-[#64748B]">
+                  Offline safe · AI-assisted routing · Final verification by you
+                </p>
 
-                  {IS_DEMO_MODE && (
-                  <div className="flex flex-col items-start sm:items-end">
+                {IS_DEMO_MODE && (
+                  <div className="flex flex-col items-center">
                     <button
                       type="button"
                       onClick={() => setShowDemoControls((v) => !v)}
@@ -1358,7 +1517,6 @@ export default function CitizenPortal({
                   )}
                 </AnimatePresence>
                 )}
-              </div>
             </div>
           </motion.section>
 
@@ -2330,6 +2488,7 @@ export default function CitizenPortal({
             </ol>
           </motion.section>
         </motion.div>
+      </div>
       </div>
     </div>
   );

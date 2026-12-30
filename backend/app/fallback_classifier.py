@@ -61,6 +61,56 @@ HINGLISH_CUES = {
 
 _DEVANAGARI_DIGITS_MAP = str.maketrans("०१२३४५६७८९", "0123456789")
 
+# Comprehensive MR / HI / EN / Hinglish sensitive-case cues (single source of truth).
+# Used by policy_gate_node alongside Category Master `sensitive` flags and AI uncertainty.
+SENSITIVE_TEXT_KEYWORDS: Tuple[str, ...] = (
+    # English
+    "domestic violence", "women safety", "harassment", "harass", "sexual", "rape",
+    "molest", "stalking", "dowry", "child abuse", "child safety", "child labour",
+    "minor girl", "minor boy", "death threat", "threat", "assault", "attacked",
+    "weapon", "knife", "gun", "extortion", "blackmail", "bribe", "corruption",
+    "suicide", "self-harm", "mental health", "hiv", "medical privacy", "confidential medical",
+    "caste abuse", "atrocity", "beating my wife", "beating me", "unsafe for women",
+    # Marathi (Devanagari)
+    "घरगुती हिंसाचार", "छळ", "मारहाण", "महिला सुरक्षा", "अत्याचार", "विनयभंग",
+    "बलात्कार", "धमकी", "लाच", "भ्रष्टाचार", "बालकामगार", "बाल सुरक्षा",
+    "आत्महत्या", "मारण्याची", "जीवे मारण्याची", "गोपनीय वैद्यकीय", "लैंगिक",
+    "जातीय", "खंडणी", "ब्लॅकमेल", "शोषण",
+    # Hindi (Devanagari)
+    "घरेलू हिंसा", "प्रताड़ना", "छेड़छाड़", "बलात्कार", "यौन", "शोषण",
+    "धमकी", "जान से मारने", "रिश्वत", "भ्रष्टाचार", "दहेज", "नाबालिग",
+    "बाल श्रम", "आत्महत्या", "गोपनीय चिकित्सा", "जातिगत", "रंगदारी", "ब्लैकमेल",
+    "मारपीट", "महिला सुरक्षित नहीं",
+    # Hinglish / Romanized MR & HI
+    "gharelu hinsa", "gharguti hinsa", "chede", "chedchad", "cherkhani", "balatkar",
+    "rishwat", "laach", "dhamki", "marne ki", "maarpeet", "marhan", "gunda",
+    "atmahatya", "youn", "shoshan", "dahej", "bal kamgar", "chhal", "atyachar",
+)
+
+
+def detect_sensitive_content(text: str) -> Tuple[bool, List[str]]:
+    """Detect sensitive civic/safety cues in EN, MR, HI, Hinglish, or mixed text."""
+    lowered = (text or "").strip().lower()
+    if not lowered:
+        return False, []
+    matched: List[str] = []
+    for kw in SENSITIVE_TEXT_KEYWORDS:
+        if kw.isascii():
+            # Exact word boundaries for short terms (e.g. "hiv" never matches "Shivaji");
+            # allow suffixes on longer roots (e.g. "harass" matches "harassed").
+            pattern = (
+                rf"\b{re.escape(kw)}\b"
+                if len(kw) <= 5
+                else rf"\b{re.escape(kw)}"
+            )
+            if re.search(pattern, lowered):
+                matched.append(kw)
+        elif kw in lowered:
+            matched.append(kw)
+        if len(matched) >= 4:
+            break
+    return bool(matched), matched
+
 
 def normalize_devanagari_digits(text: str) -> str:
     """Convert Devanagari numerals (०-९) to ASCII digits (0-9) for reliable numeric parsing."""

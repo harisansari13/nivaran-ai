@@ -755,11 +755,17 @@ async def assign_grievance(
         "department_id": req.department_id,
         "assigned_officer": clean_officer,
     }
+    cat_note = ""
     if req.category_id:
         cat_override = store.get_category(req.category_id)
         if not cat_override:
             raise HTTPException(status_code=400, detail=f"Unknown category_id '{req.category_id}'.")
         updates["category_id"] = req.category_id
+        if req.category_id != prev_cat:
+            cat_note = f" Category changed {prev_cat} -> {req.category_id}."
+            if cat_override.get("sensitive"):
+                updates["sensitive"] = True
+                updates["identity_hiding"] = bool(cat_override.get("identity_hiding"))
     if req.urgency:
         updates["urgency"] = sanitize_untrusted_text(req.urgency, max_length=24)
 
@@ -799,7 +805,7 @@ async def assign_grievance(
         policy_rule_applied="HUMAN_ASSIGNMENT_OVERRIDE",
         reasoning=(
             f"Reassigned from {prev_dept} ({prev_officer}) to {req.department_id} "
-            f"({clean_officer}). {note_clean}".strip()
+            f"({clean_officer}).{cat_note} {note_clean}".strip()
         ),
     )
     await invalidate_grievance_caches(include_metadata=False)

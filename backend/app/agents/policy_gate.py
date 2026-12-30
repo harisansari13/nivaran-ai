@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 from app.config import get_settings
 from app.database import DataStore
 from app.extensions.policy_rules import evaluate_policy_rules
+from app.fallback_classifier import detect_sensitive_content
 from app.utils import TraceRecorder, mask_pii
 
 settings = get_settings()
@@ -84,12 +85,23 @@ def policy_gate_node(
     department_name = dept_row["department_name"] if dept_row else dept_id
 
     sla_days = int(cat_row["sla_days"])
-    sensitive = bool(cat_row["sensitive"])
-    identity_hiding = bool(cat_row["identity_hiding"])
+    cat_sensitive = bool(cat_row["sensitive"])
+    cat_identity_hiding = bool(cat_row["identity_hiding"])
     auto_resolution_allowed = bool(cat_row["auto_resolution_allowed"])
     default_priority = cat_row.get("default_priority", "Medium")
     default_assignee = cat_row.get("default_assignee", "Department Nodal Officer")
     confidence = float(state.get("ai_confidence", 0.0))
+    fallback_used = bool(state.get("fallback_used", False))
+
+    text_sensitive, text_sensitive_hits = detect_sensitive_content(
+        f"{state.get('complaint_text', '')} {state.get('ai_summary', '')}"
+    )
+    ai_uncertain = fallback_used or (confidence < settings.confidence_review_threshold)
+    # Fail-safe classification:
+    # Sensitive if Category Master says so OR multilingual text contains sensitive cues
+    # OR AI is uncertain / failed back to deterministic mode.
+    sensitive = cat_sensitive or text_sensitive or ai_uncertain
+    identity_hiding = cat_identity_hiding or text_sensitive
 
     priority_score = compute_holistic_priority_score(
         urgency=state.get("urgency", "Medium"),
@@ -103,15 +115,22 @@ def policy_gate_node(
     # - NEVER auto-reject a grievance or assign legal liability.
     # - If sensitive OR not auto_resolution_allowed OR fallback_used OR confidence < 0.85 -> HUMAN_REVIEW.
     reasons: List[str] = []
-    fallback_used = bool(state.get("fallback_used", False))
     if sensitive or (not auto_resolution_allowed) or fallback_used or (confidence < settings.confidence_review_threshold):
         requires_human_review = True
         status = "HUMAN_REVIEW"
         resolution_text = None
 
-        if sensitive:
+        if cat_sensitive:
             reasons.append(
                 f"Guardrail triggered: {cat_row['category_id']} has sensitive=true in Category Master; auto-closure prohibited."
+            )
+        if text_sensitive:
+            reasons.append(
+                f"Sensitive content detected in complaint text ({', '.join(text_sensitive_hits)}); marked Sensitive and PII-masked."
+            )
+        if ai_uncertain and not cat_sensitive and not text_sensitive:
+            reasons.append(
+                "AI classification uncertain or fallback active; marked Sensitive for mandatory human review."
             )
         if not auto_resolution_allowed:
             reasons.append(

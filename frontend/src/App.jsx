@@ -19,6 +19,7 @@ import { EASE_SMOOTH, TAB_PAGE_VARIANTS } from "./lib/motion";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("home");
+  const [initialTrackId, setInitialTrackId] = useState("");
   const [folderAnimKey, setFolderAnimKey] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authUser, setAuthUser] = useState(() => getStoredUser());
@@ -214,7 +215,7 @@ export default function App() {
               />
             </div>
 
-            {/* Far Right (Desktop >= md): Dedicated Separate Officer Login / Panel Control */}
+            {/* Far Right (Desktop >= md): Balanced Officer Login / Panel Control */}
             <div className="hidden shrink-0 items-center md:flex">
               {activeTab === "officer" ? (
                 <div
@@ -237,7 +238,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleSelectTab("officer")}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#102B43] px-4 py-2 text-xs font-semibold tracking-tight text-white transition-colors duration-150 hover:bg-[#163A59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6651]/50 focus-visible:ring-offset-2"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#102B43] px-4 text-xs font-semibold tracking-tight text-white transition-colors duration-150 hover:bg-[#163A59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6651]/50 focus-visible:ring-offset-2"
                 >
                   {authUser ? (
                     <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-[#DCEBF3]" />
@@ -358,7 +359,15 @@ export default function App() {
                 exit="exit"
               >
                 <LandingPage
-                  onStartComplaint={() => handleSelectTab("citizen")}
+                  authUser={authUser}
+                  onStartComplaint={() => {
+                    setInitialTrackId("");
+                    handleSelectTab("citizen");
+                  }}
+                  onTrackTicket={(tid) => {
+                    setInitialTrackId(tid);
+                    handleSelectTab("citizen");
+                  }}
                   onOpenOfficer={() => handleSelectTab("officer")}
                 />
               </motion.div>
@@ -377,6 +386,8 @@ export default function App() {
                   onSubmitted={refreshAll}
                   onOpenTrace={handleOpenTrace}
                   activeView="complaint"
+                  initialTrackId={initialTrackId}
+                  onClearInitialTrackId={() => setInitialTrackId("")}
                 />
               </motion.div>
             )}
@@ -411,18 +422,18 @@ export default function App() {
         </main>
 
         <footer className="w-full border-t border-[#E2E8EE] bg-white">
-          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-2 px-4 py-4 text-xs font-medium text-[#667786] sm:flex-row sm:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-2 px-4 py-4 text-xs font-medium text-[#475569] sm:flex-row sm:px-6 lg:px-8">
             <div className="flex items-center gap-2">
               <img
                 src="/nivaran-logo-icon.png"
                 alt="NivaranAI"
                 className="h-5 w-5 object-contain"
               />
-              <span className="font-semibold text-[#172B3A]">NivaranAI</span>
-              <span>· Nanded District Civic Redressal</span>
+              <span className="font-semibold text-[#0F2942]">NivaranAI</span>
+              <span>· Nanded District Civic Redressal Prototype</span>
             </div>
-            <span className="text-[11px] text-[#667786]">
-              Marathi · Hindi · English · Tamper-Evident Ledger
+            <span className="text-xs text-[#475569]">
+              Citizen-First AI Governance
             </span>
           </div>
         </footer>
