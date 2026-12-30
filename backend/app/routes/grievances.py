@@ -517,6 +517,33 @@ async def submit_grievance(
         "detected_language": det_lang or clean_lang,
     }
     store.insert_grievance(queued_record)
+
+    # Extension 03: Automatically decompose multi-department grievances into linked DAG tasks
+    try:
+        from app.ext3_tasks import decompose_grievance_tasks
+
+        decompose_grievance_tasks(
+            grievance_id,
+            clean_text,
+            base_deadline_days=int(cat_row["sla_days"]) if cat_row else 3,
+            store=store,
+        )
+    except Exception:
+        pass
+
+    # Extension 07: Initialize escalation tracking preserving original filing timestamp
+    try:
+        from app.ext7_escalations import ensure_case_initialized
+
+        ensure_case_initialized(
+            grievance_id,
+            created_at=sub_dt.isoformat(),
+            initial_deadline=(sub_dt + timedelta(days=int(cat_row["sla_days"]) if cat_row else 7)).isoformat(),
+            status="QUEUED",
+        )
+    except Exception:
+        pass
+
     if idem_key:
         store.save_idempotency_record(idem_key, grievance_id, payload_hash)
 
@@ -823,6 +850,19 @@ async def update_grievance_status(
 
     if req.resolution_text is not None:
         clean_res = mask_pii(sanitize_untrusted_text(req.resolution_text, max_length=2000))
+
+    if normalized_status in {"RESOLVED", "VERIFIED_RESOLVED", "CLOSED"}:
+        from app.ext3_tasks import get_incomplete_tasks
+
+        incomplete_tasks = get_incomplete_tasks(gid)
+        if incomplete_tasks:
+            summary = ", ".join(
+                f"{t['task_id']} ({t['title']} - {t['status']})" for t in incomplete_tasks
+            )
+            raise HTTPException(
+                status_code=409,
+                detail=f"Cannot close grievance '{gid}': incomplete linked task(s) remain: {summary}",
+            )
 
     if normalized_status == "RESOLVED":
         effective_note = clean_action_note or (clean_res or "")
@@ -1131,6 +1171,21 @@ async def dispute_grievance(
             f"and created ESCALATION work-order {esc_wo['work_order_id']}."
         ),
     )
+
+    # Extension 07: Step up escalation ladder idempotently under the SAME GRV ID
+    try:
+        from app.ext7_escalations import escalate_on_dispute
+
+        escalate_on_dispute(
+            gid,
+            dispute_id=esc_wo.get("work_order_id"),
+            reason=safe_reason,
+            created_at=str(existing.get("created_at") or existing.get("submission_date") or "") or None,
+            initial_deadline=str(existing.get("sla_deadline") or "") or None,
+            store=store,
+        )
+    except Exception:
+        pass
 
     await invalidate_grievance_caches(include_metadata=False)
 

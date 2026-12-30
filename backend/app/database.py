@@ -1,5 +1,6 @@
 """Supabase + Google GenAI client initializers and SQLAlchemy local fallback store."""
 
+import threading
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any, Dict, Generator, List, Optional
@@ -30,10 +31,16 @@ if _db_url.startswith("sqlite"):
         pool_pre_ping=True,
     )
 else:
+    # SQLAlchemy 2.1 defaults bare postgresql:// to psycopg3, while requirements.txt installs psycopg2-binary.
+    if _db_url.startswith("postgres://"):
+        _db_url = "postgresql+psycopg2://" + _db_url[len("postgres://"):]
+    elif _db_url.startswith("postgresql://"):
+        _db_url = "postgresql+psycopg2://" + _db_url[len("postgresql://"):]
+
     # Postgres / Supabase Transaction Pooler (PgBouncer port 6543):
     # Disable prepared statements for psycopg3 when transaction pooling is used.
     pg_connect_args: Dict[str, Any] = {}
-    if "+psycopg" in _db_url and ":6543" in _db_url:
+    if "+psycopg" in _db_url and "+psycopg2" not in _db_url and ":6543" in _db_url:
         pg_connect_args["prepare_threshold"] = None
     engine = create_engine(
         _db_url,
@@ -51,24 +58,50 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-@lru_cache
+_SUPABASE_TLS = threading.local()
+
+
 def get_supabase_client():
-    """Return initialized Supabase client when SUPABASE_URL & SUPABASE_SERVICE_KEY are set."""
+    """Return a thread-local Supabase client to avoid Windows [WinError 10035] socket contention."""
     if not settings.supabase_enabled:
         return None
-    from supabase import create_client
+    client = getattr(_SUPABASE_TLS, "client", None)
+    if client is None:
+        from supabase import create_client
 
-    return create_client(settings.supabase_url.strip(), settings.supabase_service_key.strip())
+        client = create_client(
+            settings.supabase_url.strip(),
+            settings.supabase_service_key.strip(),
+        )
+        _SUPABASE_TLS.client = client
+    return client
 
 
 @lru_cache
 def get_genai_client():
-    """Return initialized Google GenAI client when GEMINI_API_KEY is set."""
-    if not settings.gemini_enabled:
-        return None
-    from google import genai
+    """Return initialized Google GenAI client bypassing any injected localhost proxy (e.g. agy-byom :24180)."""
+    import os
 
-    return genai.Client(api_key=settings.gemini_api_key.strip())
+    # Clear injected localhost base URL overrides (e.g. agy-byom's http://127.0.0.1:24180)
+    for env_key in ("GOOGLE_GEMINI_BASE_URL", "GOOGLE_VERTEX_BASE_URL"):
+        val = (os.environ.get(env_key) or "").strip().lower()
+        if "127.0.0.1" in val or "localhost" in val:
+            os.environ.pop(env_key, None)
+
+    api_key = (settings.gemini_api_key or "").strip()
+    if not api_key or api_key.lower() == "agy-byom-local":
+        return None
+
+    from google import genai
+    from google.genai import types
+
+    if api_key.startswith("AQ."):
+        return genai.Client(vertexai=True, api_key=api_key)
+
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(base_url="https://generativelanguage.googleapis.com"),
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -12,7 +12,16 @@ import asyncio
 import json
 import logging
 import signal
+import sys
+import threading
 import time
+
+_WIN_SOCKET_LOCK = threading.Lock()
+
+
+def _effective_concurrency(configured: int) -> int:
+    val = max(1, int(configured or 1))
+    return min(val, 2) if sys.platform == "win32" else val
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Set
@@ -220,7 +229,7 @@ class AsyncWorkerRuntime:
                 if job is None:
                     continue
                 if self.semaphore is None:
-                    self.semaphore = asyncio.Semaphore(max(1, get_settings().worker_concurrency))
+                    self.semaphore = asyncio.Semaphore(_effective_concurrency(get_settings().worker_concurrency))
                 await self.semaphore.acquire()
                 task = asyncio.create_task(self._run_guarded(job))
                 self.in_flight.add(task)
@@ -272,12 +281,18 @@ class AsyncWorkerRuntime:
                 db.close()
 
         def _execute_pipeline() -> Dict[str, Any]:
-            db = SessionLocal()
-            try:
-                store = get_store(db)
-                return run_grievance_pipeline(payload=payload, store=store)
-            finally:
-                db.close()
+            def _run() -> Dict[str, Any]:
+                db = SessionLocal()
+                try:
+                    store = get_store(db)
+                    return run_grievance_pipeline(payload=payload, store=store)
+                finally:
+                    db.close()
+
+            if sys.platform == "win32" and settings.supabase_enabled:
+                with _WIN_SOCKET_LOCK:
+                    return _run()
+            return _run()
 
         try:
             await asyncio.to_thread(_mark_processing)

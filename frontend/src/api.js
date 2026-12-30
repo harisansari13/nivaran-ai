@@ -50,15 +50,59 @@ export function clearAuthSession() {
   }
 }
 
+export function formatApiError(errOrDetail, fallback = "Request failed.") {
+  if (!errOrDetail) return fallback;
+  if (typeof errOrDetail === "string") return errOrDetail.trim() || fallback;
+  if (errOrDetail instanceof Error) {
+    return formatApiError(errOrDetail.message, fallback);
+  }
+  if (Array.isArray(errOrDetail)) {
+    const parts = errOrDetail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") {
+          const loc = Array.isArray(item.loc)
+            ? item.loc.map((p) => String(p)).join(".")
+            : "";
+          const msg = item.msg || item.message || item.error || "";
+          if (loc && msg) return `${loc}: ${msg}`;
+          if (msg) return String(msg);
+        }
+        return "";
+      })
+      .filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : fallback;
+  }
+  if (typeof errOrDetail === "object") {
+    const head =
+      errOrDetail.message ||
+      errOrDetail.error ||
+      errOrDetail.detail ||
+      "";
+    const extras = [];
+    if (Array.isArray(errOrDetail.missing_fields) && errOrDetail.missing_fields.length > 0) {
+      extras.push(`Missing: ${errOrDetail.missing_fields.join(", ")}`);
+    }
+    if (Array.isArray(errOrDetail.reasons) && errOrDetail.reasons.length > 0) {
+      extras.push(errOrDetail.reasons.map((r) => (typeof r === "string" ? r : JSON.stringify(r))).join("; "));
+    }
+    const combined = [head, ...extras].filter(Boolean).join(" — ");
+    return combined || fallback;
+  }
+  return String(errOrDetail);
+}
+
 async function request(path, options = {}) {
   const token = getAuthToken();
+  const { headers: optionHeaders, ...restOptions } = options;
+  const mergedHeaders = {
+    ...(restOptions.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(optionHeaders || {}),
+  };
   const res = await fetch(`${API_BASE_URL}${path}`, {
-    headers: {
-      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-    ...options,
+    ...restOptions,
+    headers: mergedHeaders,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -66,8 +110,13 @@ async function request(path, options = {}) {
       clearAuthSession();
       unauthorizedHandler?.();
     }
-    const err = new Error(data.detail || `Request failed (${res.status})`);
+    const errMessage = formatApiError(
+      data.detail ?? data.message ?? data.error,
+      `Request failed (${res.status})`
+    );
+    const err = new Error(errMessage);
     err.status = res.status;
+    err.detail = data.detail;
     err.retryAfter = Number(res.headers.get("Retry-After") || 0) || null;
     throw err;
   }
@@ -164,4 +213,88 @@ export const api = {
       body: formData,
     });
   },
+  // Extension 07: Simulated Clock & Idempotent Escalation Ladder
+  getClock: () => request("/api/clock"),
+  advanceClock: (payload) =>
+    request("/api/clock/advance", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  resetClock: () =>
+    request("/api/clock/reset", {
+      method: "POST",
+    }),
+  runEscalationsCheck: () =>
+    request("/api/escalations/check", {
+      method: "POST",
+    }),
+  getGrievanceTimeline: (ticketId) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/timeline`),
+  reopenEscalateGrievance: (ticketId, payload) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/reopen-escalate`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  // Extension 03: Linked Multi-Dept Tasks DAG & Hand-Off Loop Detector
+  listGrievanceTasks: (ticketId) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/tasks`),
+  createOrDecomposeTasks: (ticketId, payload) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/tasks`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateTask: (taskId, payload) =>
+    request(`/api/tasks/${encodeURIComponent(taskId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  transferTask: (taskId, payload) =>
+    request(`/api/tasks/${encodeURIComponent(taskId)}/transfer`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  checkDagClosure: (ticketId) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/closure-check-dag`, {
+      method: "POST",
+    }),
+  // Extension 04: Field Verification & Anti-Spoofing
+  uploadMedia: (file, grievanceId = "", role = "evidence") => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (grievanceId) formData.append("grievance_id", grievanceId);
+    formData.append("role", role);
+    return request("/api/media/upload", {
+      method: "POST",
+      body: formData,
+    });
+  },
+  getEvidence: (ticketId) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/evidence`),
+  verifyEvidence: (ticketId, payload) =>
+    request(`/api/grievances/${encodeURIComponent(ticketId)}/verify-evidence`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  // Extension 05: Silent Citizens
+  checkSilentCitizens: (thresholdHours = 24) =>
+    request(`/api/citizens/check-silence?threshold_hours=${encodeURIComponent(thresholdHours)}`, {
+      method: "POST",
+    }),
+  // Extension 06: Recurring Hotspots & Root Causes
+  getHotspots: () => request("/api/analytics/hotspots"),
+  approveHotspotInspection: (hotspotId) =>
+    request(`/api/hotspots/${encodeURIComponent(hotspotId)}/approve-inspection`, {
+      method: "POST",
+    }),
+  // Extension 01: Live Policy Manager
+  getActivePolicy: () => request("/api/policy/active"),
+  getPolicyVersions: () => request("/api/policy/versions"),
+  applyPolicyPreset: (preset) =>
+    request(`/api/policy/apply?preset=${encodeURIComponent(preset)}`, {
+      method: "POST",
+    }),
+  reapplyPolicy: () =>
+    request("/api/policy/reapply", {
+      method: "POST",
+    }),
 };

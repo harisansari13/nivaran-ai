@@ -1,0 +1,271 @@
+{
+  "GRV-2026-195116": {
+    "grievance_id": "GRV-2026-195116",
+    "original_created_at": "2026-12-30T00:45:05.092895+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T00:45:05.092895+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-0D9F0A",
+        "type": "FILED",
+        "timestamp": "2026-12-30T00:45:05.092895+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T00:45:05.092895+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-2026-BAEF72": {
+    "grievance_id": "GRV-2026-BAEF72",
+    "original_created_at": "2026-12-30T00:52:57.551600+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T00:52:57.551600+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-F458DE",
+        "type": "FILED",
+        "timestamp": "2026-12-30T00:52:57.551600+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T00:52:57.551600+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-2026-D519F9": {
+    "grievance_id": "GRV-2026-D519F9",
+    "original_created_at": "2026-12-30T00:55:22.389340+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T00:55:22.389340+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-F30DAA",
+        "type": "FILED",
+        "timestamp": "2026-12-30T00:55:22.389340+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T00:55:22.389340+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-2026-E1DE9D": {
+    "grievance_id": "GRV-2026-E1DE9D",
+    "original_created_at": "2026-12-30T01:01:52.911175+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T01:01:52.911175+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-0D507F",
+        "type": "FILED",
+        "timestamp": "2026-12-30T01:01:52.911175+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T01:01:52.911175+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-2026-8CD194": {
+    "grievance_id": "GRV-2026-8CD194",
+    "original_created_at": "2026-12-30T01:13:02.564886+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-02T01:13:02.564886+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-5DC4D6",
+        "type": "FILED",
+        "timestamp": "2026-12-30T01:13:02.564886+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-02T01:13:02.564886+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  },
+  "GRV-EXT5-URGENT-01": {
+    "grievance_id": "GRV-EXT5-URGENT-01",
+    "original_created_at": "2026-12-29T23:40:05.802275+00:00",
+    "status": "PROPOSED_RESOLUTION",
+    "escalation_level": 1,
+    "current_owner_role": "Supervisor",
+    "current_deadline": "2027-01-02T01:57:30.664921+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [
+      "sla_breach:L0:2026-12-31T23:40:05.802275+00:00"
+    ],
+    "timeline": [
+      {
+        "event_id": "EVT-4B7CE0",
+        "type": "FILED",
+        "timestamp": "2026-12-29T23:40:05.802275+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2026-12-31T23:40:05.802275+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      },
+      {
+        "event_id": "REM-1",
+        "type": "CITIZEN_REMINDER_SENT",
+        "timestamp": "2026-12-31T07:40:05.803226+00:00",
+        "owner_role": "HUMAN_REVIEW",
+        "notification_sent": true,
+        "reason": "Citizen silent for 32.0h. Awaiting Citizen Confirmation \u2014 Silence never counts as agreement that the problem is fixed. Flagged for Urgent Human Attention."
+      },
+      {
+        "event_id": "EVT-1F99AB",
+        "type": "SLA_DEADLINE_MISSED",
+        "timestamp": "2027-01-01T01:57:30.664980+00:00",
+        "from_level": 0,
+        "to_level": 1,
+        "owner_role": "Supervisor",
+        "previous_deadline": "2026-12-31T23:40:05.802275+00:00",
+        "deadline": "2027-01-02T01:57:30.664921+00:00",
+        "notification_sent": true,
+        "trigger_key": "sla_breach:L0:2026-12-31T23:40:05.802275+00:00",
+        "reason": "Duty Officer missed deadline 2026-12-31T23:40:05.802275+00:00 (checked at simulated clock 2027-01-01T01:57:30.664796+00:00)."
+      }
+    ]
+  },
+  "GRV-EXT5-NORM-02": {
+    "grievance_id": "GRV-EXT5-NORM-02",
+    "original_created_at": "2026-12-29T23:40:05.802275+00:00",
+    "status": "OPEN",
+    "escalation_level": 1,
+    "current_owner_role": "Supervisor",
+    "current_deadline": "2027-01-02T01:57:30.964284+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [
+      "sla_breach:L0:2026-12-31T23:40:05.802275+00:00"
+    ],
+    "timeline": [
+      {
+        "event_id": "EVT-932BBE",
+        "type": "FILED",
+        "timestamp": "2026-12-29T23:40:05.802275+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2026-12-31T23:40:05.802275+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      },
+      {
+        "event_id": "EVT-BE65C5",
+        "type": "SLA_DEADLINE_MISSED",
+        "timestamp": "2027-01-01T01:57:30.964314+00:00",
+        "from_level": 0,
+        "to_level": 1,
+        "owner_role": "Supervisor",
+        "previous_deadline": "2026-12-31T23:40:05.802275+00:00",
+        "deadline": "2027-01-02T01:57:30.964284+00:00",
+        "notification_sent": true,
+        "trigger_key": "sla_breach:L0:2026-12-31T23:40:05.802275+00:00",
+        "reason": "Duty Officer missed deadline 2026-12-31T23:40:05.802275+00:00 (checked at simulated clock 2027-01-01T01:57:30.664796+00:00)."
+      }
+    ]
+  },
+  "GRV-2026-4740FB": {
+    "grievance_id": "GRV-2026-4740FB",
+    "original_created_at": "2026-12-30T02:15:33.200901+00:00",
+    "status": "QUEUED",
+    "escalation_level": 1,
+    "current_owner_role": "Supervisor",
+    "current_deadline": "2027-01-01T02:52:17.476595+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [
+      "sla_breach:L0:2026-12-31T02:15:33.200901+00:00"
+    ],
+    "timeline": [
+      {
+        "event_id": "EVT-CFDB83",
+        "type": "FILED",
+        "timestamp": "2026-12-30T02:15:33.200901+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2026-12-31T02:15:33.200901+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      },
+      {
+        "event_id": "EVT-06EE7D",
+        "type": "SLA_DEADLINE_MISSED",
+        "timestamp": "2026-12-31T02:52:17.476627+00:00",
+        "from_level": 0,
+        "to_level": 1,
+        "owner_role": "Supervisor",
+        "previous_deadline": "2026-12-31T02:15:33.200901+00:00",
+        "deadline": "2027-01-01T02:52:17.476595+00:00",
+        "notification_sent": true,
+        "trigger_key": "sla_breach:L0:2026-12-31T02:15:33.200901+00:00",
+        "reason": "Duty Officer missed deadline 2026-12-31T02:15:33.200901+00:00 (checked at simulated clock 2026-12-31T02:52:17.476530+00:00)."
+      }
+    ]
+  },
+  "GRV-2026-3029F8": {
+    "grievance_id": "GRV-2026-3029F8",
+    "original_created_at": "2026-12-30T02:52:15.604590+00:00",
+    "status": "QUEUED",
+    "escalation_level": 0,
+    "current_owner_role": "Duty Officer",
+    "current_deadline": "2027-01-06T02:52:15.604590+00:00",
+    "human_intervention_required": false,
+    "processed_triggers": [],
+    "timeline": [
+      {
+        "event_id": "EVT-9414A1",
+        "type": "FILED",
+        "timestamp": "2026-12-30T02:52:15.604590+00:00",
+        "from_level": null,
+        "to_level": 0,
+        "owner_role": "Duty Officer",
+        "deadline": "2027-01-06T02:52:15.604590+00:00",
+        "previous_deadline": null,
+        "notification_sent": false,
+        "reason": "Initial grievance filed and assigned to Duty Officer."
+      }
+    ]
+  }
+}

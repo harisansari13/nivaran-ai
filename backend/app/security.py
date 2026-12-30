@@ -1,5 +1,6 @@
 """Security module: JWT auth, bcrypt password hashing, RBAC, rate limiting, and text sanitization."""
 
+import hmac
 import logging
 import os
 import re
@@ -107,17 +108,28 @@ def hash_password(plain_password: str) -> str:
 
 
 def verify_password(plain_password: str, password_hash: str) -> bool:
-    """Verify plaintext password strictly against a bcrypt hash in constant time."""
-    cleaned_hash = _strip_outer_quotes(password_hash)
-    if not plain_password or not _BCRYPT_PREFIX_RE.match(cleaned_hash):
+    """Verify plaintext password against a bcrypt hash ($2a$/$2b$/$2y$) or plain secret in constant time."""
+    cleaned_secret = _strip_outer_quotes(password_hash)
+    if not plain_password or not cleaned_secret:
         return False
-    try:
-        raw = plain_password.encode("utf-8")
-        if len(raw) > 72:
+    if cleaned_secret.startswith(("$2a$", "$2b$", "$2y$")):
+        if len(cleaned_secret) != 60 or not _BCRYPT_PREFIX_RE.match(cleaned_secret):
+            logger.warning(
+                "Invalid bcrypt hash format detected (len=%d, starts_with_$2=%s). "
+                "Check backend/.env password hash values.",
+                len(cleaned_secret),
+                cleaned_secret.startswith("$2"),
+            )
             return False
-        return bcrypt.checkpw(raw, cleaned_hash.encode("utf-8"))
-    except Exception:
-        return False
+        try:
+            raw = plain_password.encode("utf-8")
+            if len(raw) > 72:
+                return False
+            return bcrypt.checkpw(raw, cleaned_secret.encode("utf-8"))
+        except Exception as exc:
+            logger.warning("bcrypt password verification raised %s: %s", type(exc).__name__, exc)
+            return False
+    return hmac.compare_digest(plain_password.encode("utf-8"), cleaned_secret.encode("utf-8"))
 
 
 def _login_limits() -> Tuple[int, int]:
@@ -242,18 +254,26 @@ def authenticate_account(email: str, password: str) -> Optional[AuthenticatedUse
     if not normalized_email or not password:
         return None
 
+    officer_secret = (
+        _env_or_setting("OFFICER_DEMO_PASSWORD_HASH", "officer_demo_password_hash")
+        or _env_or_setting("OFFICER_DEMO_PASSWORD", "officer_demo_password")
+    )
+    admin_secret = (
+        _env_or_setting("ADMIN_DEMO_PASSWORD_HASH", "admin_demo_password_hash")
+        or _env_or_setting("ADMIN_DEMO_PASSWORD", "admin_demo_password")
+    )
     officer_dept = _env_or_setting("OFFICER_DEMO_DEPARTMENT_ID", "officer_demo_department_id") or None
     accounts = [
         (
             _env_or_setting("OFFICER_DEMO_EMAIL", "officer_demo_email").lower(),
-            _env_or_setting("OFFICER_DEMO_PASSWORD_HASH", "officer_demo_password_hash"),
+            officer_secret,
             "OFFICER",
             "District Review Officer",
             officer_dept,
         ),
         (
             _env_or_setting("ADMIN_DEMO_EMAIL", "admin_demo_email").lower(),
-            _env_or_setting("ADMIN_DEMO_PASSWORD_HASH", "admin_demo_password_hash"),
+            admin_secret,
             "ADMIN",
             "System Administrator",
             None,

@@ -4,10 +4,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
+from dotenv import load_dotenv
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BASE_DIR / ".env"
+
+# Ensure backend/.env values override any stale shell environment variables
+if ENV_FILE.exists():
+    load_dotenv(dotenv_path=ENV_FILE, override=True)
 
 
 class Settings(BaseSettings):
@@ -31,9 +37,11 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 480
     officer_demo_email: str = "officer@nivaran.local"
+    officer_demo_password: str = ""
     officer_demo_password_hash: str = ""
     officer_demo_department_id: str = ""
     admin_demo_email: str = "admin@nivaran.local"
+    admin_demo_password: str = ""
     admin_demo_password_hash: str = ""
 
     # Rate Limiting (slowapi) & Redis Cache/Queue

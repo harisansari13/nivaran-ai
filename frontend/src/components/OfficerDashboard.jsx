@@ -7,14 +7,19 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Database,
+  FileSearch,
   GitMerge,
+  History,
   Lock,
   LogOut,
+  MapPin,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   Upload,
   UserCheck,
   Wrench,
@@ -30,6 +35,13 @@ import {
   STAGGER_ITEM,
 } from "../lib/motion";
 import AuthCard from "./AuthCard";
+import CitizenPortal from "./CitizenPortal";
+import FieldVerificationCard from "./FieldVerificationCard";
+import GisOperationsView from "./GisOperationsView";
+import HotspotsView from "./HotspotsView";
+import PolicyManagerView from "./PolicyManagerView";
+import LinkedTasksCard from "./LinkedTasksCard";
+import SimulatedClockBar from "./SimulatedClockBar";
 import {
   DisplacementButton,
   DynamicIslandStatus,
@@ -38,7 +50,7 @@ import {
 } from "./ui/Primitives";
 
 const cardClass =
-  "rounded-2xl border border-[#36415A]/20 bg-white shadow-[0_1px_2px_rgba(54,65,90,0.04),0_12px_28px_-14px_rgba(54,65,90,0.12)]";
+  "rounded-xl border border-[#E2E8EE] bg-white shadow-[0_1px_2px_rgba(16,43,67,0.04)]";
 
 const PENDING_STATUSES = new Set([
   "OPEN",
@@ -74,9 +86,14 @@ export default function OfficerDashboard({
   departments,
   incidents,
   analytics,
+  workOrders = [],
+  auditLogs = [],
+  categories = [],
   onRefresh,
   onOpenTrace,
 }) {
+  const [panelSection, setPanelSection] = useState("queue");
+  const [railExpanded, setRailExpanded] = useState(false);
   const [filterPolicy, setFilterPolicy] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [actionBanner, setActionBanner] = useState(null);
@@ -85,6 +102,8 @@ export default function OfficerDashboard({
   const [resolveDrafts, setResolveDrafts] = useState({});
   const [draftingReplyId, setDraftingReplyId] = useState("");
   const [checkingClosureId, setCheckingClosureId] = useState("");
+  const [expandedTaskIds, setExpandedTaskIds] = useState({});
+  const [clockRefreshSignal, setClockRefreshSignal] = useState(0);
 
   const isDeptScopedOfficer = Boolean(
     authUser && authUser.role !== "ADMIN" && authUser.department_id
@@ -454,9 +473,9 @@ export default function OfficerDashboard({
       val: pendingReviewCount,
       sub: `${grievances.length} total live tickets`,
       icon: ClipboardList,
-      iconClass: "bg-[#9ED3DC]/40 text-[#36415A]",
-      valColor: "text-[#36415A]",
-      topBar: "bg-[#36415A]",
+      iconClass: "bg-[#DCEBF3]/40 text-[#0F2942]",
+      valColor: "text-[#0F2942]",
+      topBar: "bg-[#0F2942]",
     },
     {
       label: "SLA At Risk / Breached",
@@ -481,9 +500,9 @@ export default function OfficerDashboard({
       val: duplicateClusterCount,
       sub: `${kpis.incident_clusters_count ?? incidents.length} total cluster groups`,
       icon: GitMerge,
-      iconClass: "bg-[#2A835F]/12 text-[#2A835F]",
-      valColor: "text-[#2A835F]",
-      topBar: "bg-[#2A835F]",
+      iconClass: "bg-[#0D7A5F]/12 text-[#0D7A5F]",
+      valColor: "text-[#0D7A5F]",
+      topBar: "bg-[#0D7A5F]",
     },
   ];
 
@@ -527,7 +546,7 @@ export default function OfficerDashboard({
             className={`sticky top-20 z-20 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold shadow-md ${
               actionBanner.type === "blocked"
                 ? "border-rose-300 bg-rose-50 text-[#BE123C]"
-                : "border-[#2A835F]/40 bg-[#ECFDF5] text-[#2A835F]"
+                : "border-[#0D7A5F]/40 bg-[#ECFDF5] text-[#0D7A5F]"
             }`}
           >
             <div className="flex items-center gap-2.5">
@@ -542,7 +561,7 @@ export default function OfficerDashboard({
               type="button"
               onClick={() => setActionBanner(null)}
               aria-label="Dismiss alert"
-              className="inline-flex items-center gap-1 rounded-md border border-[#36415A]/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:bg-[#9ED3DC]/25"
+              className="inline-flex items-center gap-1 rounded-md border border-[#0F2942]/25 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2942] transition-colors duration-150 hover:bg-[#DCEBF3]/25"
             >
               <X className="h-3.5 w-3.5" /> Dismiss
             </button>
@@ -562,11 +581,11 @@ export default function OfficerDashboard({
             />
             {authUser && (
               <>
-                <span className="rounded-full border border-[#36415A]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#36415A] shadow-[0_1px_2px_rgba(54,65,90,0.04)]">
+                <span className="rounded-full border border-[#0F2942]/20 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] shadow-[0_1px_2px_rgba(15,41,66,0.04)]">
                   {authUser.name} ·{" "}
-                  <span className="font-mono text-[#2A835F]">{authUser.role}</span>
+                  <span className="font-mono text-[#0D7A5F]">{authUser.role}</span>
                 </span>
-                <span className="rounded-full border border-[#78BAC6] bg-[#9ED3DC]/30 px-3 py-1.5 font-mono text-[11px] font-bold text-[#36415A]">
+                <span className="rounded-full border border-[#94BCCF] bg-[#DCEBF3]/30 px-3 py-1.5 font-mono text-[11px] font-bold text-[#0F2942]">
                   {isDeptScopedOfficer
                     ? `Scope: ${scopedDepartmentName}`
                     : "Scope: District-Wide (Admin)"}
@@ -584,77 +603,349 @@ export default function OfficerDashboard({
       />
 
       {!authUser ? (
-        <div className="py-4">
+        <motion.div
+          key="officer-auth-gate"
+          initial={{ opacity: 0, y: 14, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.28, ease: EASE_SMOOTH }}
+          className="py-6"
+        >
           <AuthCard
             title="Officer Panel Sign-In"
-            subtitle="Sign in with Officer or Admin credentials to review grievances, confirm incident clusters, and dispatch department work-orders."
+            subtitle="Sign in with Officer or Admin credentials to access the Review Queue, GIS District Map, Work-Orders, Audit Logs, and Dataset Manager."
             onAuthenticated={onAuthenticated}
           />
-        </div>
+        </motion.div>
       ) : (
-        <>
-          {/* 4-Card KPI Summary Strip */}
-          <motion.div
-            variants={STAGGER_CONTAINER}
-            initial="hidden"
-            animate="visible"
-            className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        <motion.div
+          key="officer-command-center"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+          className="relative flex flex-col gap-5 lg:flex-row lg:items-start"
+        >
+          {/* Hover-Expandable Spatial Side Rail (60fps CSS transition, zero layout lag) */}
+          <aside
+            aria-label="Officer Command Sidebar"
+            onMouseEnter={() => setRailExpanded(true)}
+            onMouseLeave={() => setRailExpanded(false)}
+            style={{ width: railExpanded ? 236 : 68 }}
+            className="officer-rail-smooth sticky top-[84px] z-20 hidden min-h-[calc(100vh-7.5rem)] shrink-0 flex-col justify-between overflow-hidden rounded-xl border border-[#E2E8EE] bg-white p-2 shadow-[0_1px_2px_rgba(16,43,67,0.04)] lg:flex"
           >
-            {kpiCards.map((tile) => {
-              const Icon = tile.icon;
+              <div className="space-y-1">
+                <div className="mb-2 flex h-9 items-center gap-2.5 border-b border-[#E2E8EE] px-2 pb-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#102B43] text-[10px] font-bold tracking-tight text-white">
+                    OP
+                  </span>
+                  <div
+                    className={`officer-rail-label min-w-0 whitespace-nowrap ${
+                      railExpanded ? "translate-x-0 opacity-100" : "-translate-x-1.5 opacity-0"
+                    }`}
+                  >
+                    <p className="text-[11px] font-semibold tracking-tight text-[#102B43]">
+                      Command Center
+                    </p>
+                    <p className="text-[10px] font-medium text-[#667786]">
+                      Nanded District
+                    </p>
+                  </div>
+                </div>
+
+                {[
+                  {
+                    id: "queue",
+                    label: "Review Queue",
+                    icon: ClipboardList,
+                    group: "Operations",
+                  },
+                  {
+                    id: "track",
+                    label: "Track Status",
+                    icon: FileSearch,
+                    group: "Operations",
+                  },
+                  {
+                    id: "gis",
+                    label: "GIS District Map",
+                    icon: MapPin,
+                    group: "Maps & Logs",
+                  },
+                  {
+                    id: "workorders",
+                    label: "Work-Orders",
+                    icon: Wrench,
+                    group: "Maps & Logs",
+                  },
+                  {
+                    id: "audit",
+                    label: "Audit Logs",
+                    icon: History,
+                    group: "Maps & Logs",
+                  },
+                  {
+                    id: "datasets",
+                    label: "Datasets & RAG",
+                    icon: Database,
+                    group: "Maps & Logs",
+                  },
+                  {
+                    id: "hotspots",
+                    label: "Hotspots & Causes",
+                    icon: TrendingUp,
+                    group: "Maps & Logs",
+                  },
+                  {
+                    id: "policy",
+                    label: "Policy Manager",
+                    icon: ShieldCheck,
+                    group: "Maps & Logs",
+                  },
+                ].map((item, idx, arr) => {
+                  const Icon = item.icon;
+                  const active = panelSection === item.id;
+                  const showDivider = idx > 0 && item.group !== arr[idx - 1].group;
+                  return (
+                    <React.Fragment key={item.id}>
+                      {showDivider && (
+                        <div className="my-2 border-t border-[#E2E8EE] pt-2">
+                          <p
+                            className={`officer-rail-label h-4 overflow-hidden whitespace-nowrap px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#667786] ${
+                              railExpanded ? "opacity-100" : "opacity-0"
+                            }`}
+                          >
+                            Maps &amp; Logs
+                          </p>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPanelSection(item.id)}
+                        title={railExpanded ? undefined : item.label}
+                        className={`relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10866B]/40 ${
+                          active
+                            ? "bg-[#102B43] text-white"
+                            : "text-[#667786] hover:bg-[#F5F8FA] hover:text-[#102B43]"
+                        }`}
+                      >
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-[#10866B]"
+                          />
+                        )}
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            active ? "text-white" : "text-[#667786]"
+                          }`}
+                        />
+                        <span
+                          className={`officer-rail-label overflow-hidden whitespace-nowrap ${
+                            railExpanded ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0"
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 border-t border-[#0F2942]/10 pt-3">
+                <div className="flex items-center gap-2.5 px-1.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0D7A5F]/30 bg-[#0D7A5F]/10 font-mono text-[11px] font-bold text-[#0D7A5F]">
+                    {(authUser.name || "O").slice(0, 1).toUpperCase()}
+                  </span>
+                  <div
+                    className={`officer-rail-label min-w-0 flex-1 overflow-hidden whitespace-nowrap ${
+                      railExpanded ? "translate-x-0 opacity-100" : "-translate-x-1.5 opacity-0"
+                    }`}
+                  >
+                    <p className="truncate text-[11px] font-bold text-[#0F2942]">
+                      {authUser.name}
+                    </p>
+                    <p className="font-mono text-[10px] font-semibold text-[#0D7A5F]">
+                      {authUser.role}
+                    </p>
+                  </div>
+                </div>
+              </div>
+          </aside>
+
+          {/* Mobile / Tablet Compact Switcher (< lg) */}
+          <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#0F2942]/15 bg-white p-1.5 shadow-sm lg:hidden">
+            {[
+              { id: "queue", label: "Review Queue", icon: ClipboardList },
+              { id: "track", label: "Track Status", icon: FileSearch },
+              { id: "gis", label: "GIS Map", icon: MapPin },
+              { id: "workorders", label: `Work-Orders (${workOrders.length})`, icon: Wrench },
+              { id: "audit", label: `Audit Logs (${auditLogs.length})`, icon: History },
+              { id: "datasets", label: "Datasets & RAG", icon: Database },
+              { id: "hotspots", label: "Hotspots", icon: TrendingUp },
+              { id: "policy", label: "Policy", icon: ShieldCheck },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = panelSection === item.id;
               return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPanelSection(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-[#0F2942] text-white"
+                      : "text-[#0F2942]/80 hover:bg-[#DCEBF3]/25"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Main Active Panel Content */}
+          <div className="min-w-0 flex-1 space-y-6">
+            <AnimatePresence mode="wait">
+              {panelSection === "track" ? (
                 <motion.div
+                  key="panel-track"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                  className="spatial-pane rounded-[1.75rem] p-5 sm:p-6"
+                >
+                  <CitizenPortal
+                    categories={categories}
+                    onSubmitted={onRefresh}
+                    onOpenTrace={onOpenTrace}
+                    activeView="track"
+                  />
+                </motion.div>
+              ) : panelSection === "policy" ? (
+                <motion.div
+                  key="panel-policy"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                >
+                  <PolicyManagerView />
+                </motion.div>
+              ) : panelSection === "hotspots" ? (
+                <motion.div
+                  key="panel-hotspots"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                >
+                  <HotspotsView />
+                </motion.div>
+              ) : panelSection !== "queue" ? (
+                <motion.div
+                  key={`panel-${panelSection}`}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                >
+                  <GisOperationsView
+                    embedded
+                    controlledSubTab={panelSection}
+                    onSubTabChange={(next) => setPanelSection(next)}
+                    authUser={authUser}
+                    onAuthenticated={onAuthenticated}
+                    onSignOut={onSignOut}
+                    analytics={analytics}
+                    workOrders={workOrders}
+                    auditLogs={auditLogs}
+                    categories={categories}
+                    departments={departments}
+                    onRefresh={onRefresh}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="panel-queue"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                  className="space-y-6"
+                >
+          {/* Extension 07: Simulated Clock Bar (Demo Mode) */}
+          <SimulatedClockBar
+            onClockChange={() => {
+              setClockRefreshSignal((n) => n + 1);
+              onRefresh?.();
+            }}
+          />
+
+          {/* Enterprise KPI Overview — 4 Consistent Scannable StatCards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {kpiCards.map((tile, i) => {
+              const Icon = tile.icon;
+              const filterTarget =
+                i === 0 ? "PENDING" : i === 1 ? "SLA_ALERT" : i === 2 ? "SENSITIVE" : "CLUSTERS";
+              const isSelected = filterPolicy === filterTarget;
+              return (
+                <button
                   key={tile.label}
-                  variants={STAGGER_ITEM}
-                  whileHover={{ y: -2 }}
-                  transition={{ duration: 0.16, ease: EASE_SMOOTH }}
-                  className={`relative flex flex-col justify-between overflow-hidden p-5 pt-6 ${cardClass}`}
+                  type="button"
+                  onClick={() => setFilterPolicy(filterTarget)}
+                  className={`relative flex flex-col justify-between overflow-hidden rounded-xl border bg-white p-5 text-left transition-colors duration-150 ${
+                    isSelected
+                      ? "border-[#102B43] ring-1 ring-[#102B43]/15"
+                      : "border-[#E2E8EE] hover:border-[#10866B]/45"
+                  }`}
                 >
                   <div
                     aria-hidden="true"
-                    className={`absolute inset-x-0 top-0 h-1 ${tile.topBar}`}
+                    className={`absolute inset-x-0 top-0 h-0.5 ${tile.topBar}`}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#36415A]/80">
+                    <span className="text-xs font-medium text-[#667786]">
                       {tile.label}
                     </span>
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tile.iconClass}`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tile.iconClass}`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-4 w-4" />
                     </span>
                   </div>
                   <div
-                    className={`mt-3 font-mono text-3xl font-extrabold tracking-normal tabular-nums ${tile.valColor}`}
+                    className={`mt-3 font-mono text-3xl font-bold tracking-tight tabular-nums ${tile.valColor}`}
                   >
                     {tile.val}
                   </div>
-                  <div className="mt-1.5 text-[11px] font-medium text-[#36415A]/65">
+                  <div className="mt-1 text-xs text-[#667786]">
                     {tile.sub}
                   </div>
-                </motion.div>
+                </button>
               );
             })}
-          </motion.div>
+          </div>
 
           {/* AI Governance & Language Accuracy Panel */}
           {governance && (
             <section className={`p-5 ${cardClass}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#36415A]/15 pb-3.5">
-                <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#36415A]">
-                  <ShieldCheck className="h-4 w-4 text-[#2A835F]" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0F2942]/15 pb-3.5">
+                <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#0F2942]">
+                  <ShieldCheck className="h-4 w-4 text-[#0D7A5F]" />
                   AI Governance &amp; Language Accuracy
                 </h3>
                 <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
-                  <span className="rounded-md border border-[#36415A]/20 bg-[#F7FAFB] px-2.5 py-1 font-semibold text-[#36415A]">
+                  <span className="rounded-md border border-[#0F2942]/20 bg-[#F1F5F9] px-2.5 py-1 font-semibold text-[#0F2942]">
                     Administrative Disposal Rate:{" "}
-                    <strong className="font-mono text-[#36415A]">
+                    <strong className="font-mono text-[#0F2942]">
                       {governance.outcome_metrics?.administrative_disposal_rate_pct ?? 0}%
                     </strong>{" "}
                     ({governance.outcome_metrics?.administrative_disposal_count ?? 0}/
                     {governance.outcome_metrics?.total_grievances ?? 0})
                   </span>
-                  <span className="rounded-md border border-[#2A835F]/35 bg-[#ECFDF5] px-2.5 py-1 font-semibold text-[#2A835F]">
+                  <span className="rounded-md border border-[#0D7A5F]/35 bg-[#ECFDF5] px-2.5 py-1 font-semibold text-[#0D7A5F]">
                     Citizen-Verified Outcome Rate:{" "}
                     <strong className="font-mono">
                       {governance.outcome_metrics?.citizen_verified_rate_pct ?? 0}%
@@ -684,23 +975,23 @@ export default function OfficerDashboard({
                   return (
                     <div
                       key={langCode}
-                      className="rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] p-3 text-xs"
+                      className="rounded-xl border border-[#0F2942]/15 bg-[#F1F5F9] p-3 text-xs"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#36415A]">{langLabel}</span>
-                        <span className="font-mono text-[11px] font-bold tabular-nums text-[#36415A]/75">
+                        <span className="font-semibold text-[#0F2942]">{langLabel}</span>
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-[#0F2942]/75">
                           {row.total_cases} case{row.total_cases === 1 ? "" : "s"}
                         </span>
                       </div>
                       <div className="mt-2 flex items-center justify-between font-mono text-[11px] tabular-nums">
-                        <span className="font-semibold text-[#2A835F]">
+                        <span className="font-semibold text-[#0D7A5F]">
                           AI Agree: {row.ai_agreement_rate_pct}%
                         </span>
                         <span className="font-semibold text-[#B45309]">
                           Override: {row.human_override_rate_pct}%
                         </span>
                       </div>
-                      <div className="mt-1 text-[11px] font-mono tabular-nums text-[#36415A]/70">
+                      <div className="mt-1 text-[11px] font-mono tabular-nums text-[#0F2942]/70">
                         Avg Conf: {(Number(row.avg_confidence || 0) * 100).toFixed(0)}%
                       </div>
                     </div>
@@ -760,8 +1051,8 @@ export default function OfficerDashboard({
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               {slaAlerts.length > 0 && (
                 <section className={`p-5 ${cardClass}`}>
-                  <div className="border-b border-[#36415A]/15 pb-3.5">
-                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#36415A]">
+                  <div className="border-b border-[#0F2942]/15 pb-3.5">
+                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#0F2942]">
                       <AlertOctagon className="h-4 w-4 text-[#B45309]" />
                       SLA Breach Alerts ({slaAlerts.length})
                     </h3>
@@ -770,17 +1061,17 @@ export default function OfficerDashboard({
                     {slaAlerts.slice(0, 4).map((a) => (
                       <div
                         key={a.grievance_id}
-                        className="rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] p-3.5 text-xs"
+                        className="rounded-xl border border-[#0F2942]/15 bg-[#F1F5F9] p-3.5 text-xs"
                       >
                         <div className="flex items-center justify-between gap-2 font-semibold">
-                          <span className="font-mono tabular-nums text-[#36415A]">
+                          <span className="font-mono tabular-nums text-[#0F2942]">
                             {a.grievance_id} · {a.taluka}
                           </span>
                           <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-[#B45309]">
                             SLA Risk
                           </span>
                         </div>
-                        <p className="mt-1.5 leading-relaxed text-[#36415A]/80">
+                        <p className="mt-1.5 leading-relaxed text-[#0F2942]/80">
                           {a.sla_alert_reason}
                         </p>
                       </div>
@@ -795,9 +1086,9 @@ export default function OfficerDashboard({
                     slaAlerts.length === 0 ? "lg:col-span-2" : ""
                   }`}
                 >
-                  <div className="border-b border-[#36415A]/15 pb-3.5">
-                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#36415A]">
-                      <GitMerge className="h-4 w-4 text-[#2A835F]" />
+                  <div className="border-b border-[#0F2942]/15 pb-3.5">
+                    <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-normal text-[#0F2942]">
+                      <GitMerge className="h-4 w-4 text-[#0D7A5F]" />
                       Incident Clusters
                     </h3>
                   </div>
@@ -805,10 +1096,10 @@ export default function OfficerDashboard({
                     {multiClusters.slice(0, 4).map((cl) => (
                       <div
                         key={cl.incident_id}
-                        className="rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] p-3.5 text-xs"
+                        className="rounded-xl border border-[#0F2942]/15 bg-[#F1F5F9] p-3.5 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono font-bold tabular-nums text-[#36415A]">
+                          <span className="font-mono font-bold tabular-nums text-[#0F2942]">
                             {cl.incident_id} · {cl.broad_location_taluka} ({cl.ticket_count}{" "}
                             ticket{cl.ticket_count === 1 ? "" : "s"})
                           </span>
@@ -822,7 +1113,7 @@ export default function OfficerDashboard({
                               Confirm Cluster
                             </DisplacementButton>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[#2A835F]/35 bg-[#2A835F]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#2A835F]">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#0D7A5F]/35 bg-[#0D7A5F]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#0D7A5F]">
                               Confirmed
                             </span>
                           )}
@@ -831,7 +1122,7 @@ export default function OfficerDashboard({
                           {(cl.linked_grievances || []).map((m) => (
                             <span
                               key={m.grievance_id}
-                              className="rounded-md border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#36415A]"
+                              className="rounded-md border border-[#DCEBF3] bg-[#DCEBF3]/30 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#0F2942]"
                             >
                               {m.grievance_id}
                             </span>
@@ -846,7 +1137,7 @@ export default function OfficerDashboard({
           )}
 
           {/* Search & Sliding Pill Filter Bar */}
-          <div className="flex flex-col gap-3 rounded-xl border border-[#36415A]/20 bg-white px-4 py-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-[#0F2942]/20 bg-white px-4 py-3 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-1.5">
               {filterOptions.map(([key, label]) => {
                 const active = filterPolicy === key;
@@ -856,14 +1147,14 @@ export default function OfficerDashboard({
                     type="button"
                     onClick={() => setFilterPolicy(key)}
                     className={`relative z-10 rounded-lg px-3 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
-                      active ? "text-white" : "text-[#36415A]/80 hover:bg-[#9ED3DC]/25 hover:text-[#36415A]"
+                      active ? "text-white" : "text-[#0F2942]/80 hover:bg-[#DCEBF3]/25 hover:text-[#0F2942]"
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="queue-filter-pill"
                         transition={SPRING_SNAPPY}
-                        className="absolute inset-0 -z-10 rounded-lg bg-[#36415A] shadow-2xs"
+                        className="absolute inset-0 -z-10 rounded-lg bg-[#0F2942] shadow-2xs"
                       />
                     )}
                     {label}
@@ -874,27 +1165,27 @@ export default function OfficerDashboard({
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-[240px] flex-1 sm:w-72 sm:flex-none">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#36415A]/55" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#0F2942]/55" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search GRV-2026-..., category, dept, locality..."
-                  className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] py-1.5 pl-8 pr-8 text-xs text-[#36415A] placeholder:text-[#36415A]/45 hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                  className="w-full rounded-lg border-[1.5px] border-[#0F2942]/45 bg-[#FFFFFF] py-1.5 pl-8 pr-8 text-xs text-[#0F2942] placeholder:text-[#0F2942]/45 hover:border-[#0F2942]/70 focus:border-[#0D7A5F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Clear queue search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#36415A]/60 hover:bg-[#9ED3DC]/30 hover:text-[#36415A]"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#0F2942]/60 hover:bg-[#DCEBF3]/30 hover:text-[#0F2942]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
 
-              <span className="font-mono text-[11px] font-semibold text-[#36415A]/70 tabular-nums">
+              <span className="font-mono text-[11px] font-semibold text-[#0F2942]/70 tabular-nums">
                 Showing {filtered.length} of {grievances.length}
               </span>
             </div>
@@ -902,8 +1193,8 @@ export default function OfficerDashboard({
 
           {/* Grievance Review Cards */}
           {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#36415A]/30 bg-white p-10 text-center">
-              <p className="text-sm font-semibold text-[#36415A]">
+            <div className="rounded-2xl border border-dashed border-[#0F2942]/30 bg-white p-10 text-center">
+              <p className="text-sm font-semibold text-[#0F2942]">
                 {grievances.length === 0
                   ? "No grievances filed in the queue yet."
                   : "No grievances match the current filter or search query."}
@@ -915,7 +1206,7 @@ export default function OfficerDashboard({
                     setFilterPolicy("ALL");
                     setSearchQuery("");
                   }}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#36415A]/25 bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A] hover:bg-[#9ED3DC]/30"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#0F2942]/25 bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-[#0F2942] hover:bg-[#DCEBF3]/30"
                 >
                   Reset Filters
                 </button>
@@ -949,8 +1240,8 @@ export default function OfficerDashboard({
                     : g.sla_breach_risk
                     ? "bg-[#B45309]"
                     : isResolved
-                    ? "bg-[#2A835F]"
-                    : "bg-[#36415A]";
+                    ? "bg-[#0D7A5F]"
+                    : "bg-[#0F2942]";
 
                 return (
                   <article
@@ -966,29 +1257,29 @@ export default function OfficerDashboard({
                       className={`absolute inset-y-0 left-0 w-1 ${railClass}`}
                     />
 
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#36415A]/15 pb-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#0F2942]/15 pb-3.5">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold tabular-nums text-[#36415A]">
+                          <span className="font-mono text-sm font-bold tabular-nums text-[#0F2942]">
                             {g.grievance_id}
                           </span>
                           <StatusBadge status={g.status} />
-                          <span className="rounded-md border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#36415A]">
+                          <span className="rounded-md border border-[#DCEBF3] bg-[#DCEBF3]/30 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#0F2942]">
                             Priority {g.priority_score}
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                               g.sla_breach_risk
                                 ? "border-amber-300 bg-amber-50 text-[#B45309]"
-                                : "border-[#2A835F]/30 bg-[#2A835F]/10 text-[#2A835F]"
+                                : "border-[#0D7A5F]/30 bg-[#0D7A5F]/10 text-[#0D7A5F]"
                             }`}
                           >
                             <Clock className="h-3 w-3" />
                             {formatSlaAge(g.submission_date)} · SLA {g.sla_days}d
                           </span>
                           {duplicateCount > 1 && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-[#78BAC6] bg-[#9ED3DC]/35 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#36415A]">
-                              <GitMerge className="h-3 w-3 text-[#2A835F]" />
+                            <span className="inline-flex items-center gap-1 rounded-md border border-[#94BCCF] bg-[#DCEBF3]/35 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#0F2942]">
+                              <GitMerge className="h-3 w-3 text-[#0D7A5F]" />
                               {duplicateCount} in cluster
                             </span>
                           )}
@@ -1011,15 +1302,15 @@ export default function OfficerDashboard({
                           {g.human_overridden && (
                             <span
                               title={`Overridden via ${g.override_source || "Human Review"}`}
-                              className="rounded-md border border-[#78BAC6] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[10px] font-bold text-[#36415A]"
+                              className="rounded-md border border-[#94BCCF] bg-[#DCEBF3]/30 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0F2942]"
                             >
                               Human Override ({(g.override_fields || []).join(", ") || "routed"})
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-2 text-xs text-[#36415A]/75">
-                          <span className="font-semibold text-[#36415A]">
+                        <div className="mt-2 text-xs text-[#0F2942]/75">
+                          <span className="font-semibold text-[#0F2942]">
                             {g.category} — {g.subcategory}
                           </span>{" "}
                           · {g.department_name || g.department_id} ·{" "}
@@ -1031,9 +1322,9 @@ export default function OfficerDashboard({
                         whileTap={{ scale: 0.985 }}
                         type="button"
                         onClick={() => onOpenTrace(g.grievance_id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#36415A]/25 bg-[#F7FAFB] px-3 py-1.5 text-xs font-semibold text-[#36415A] transition-colors duration-150 hover:border-[#9ED3DC] hover:bg-[#9ED3DC]/30"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#0F2942]/25 bg-[#F1F5F9] px-3 py-1.5 text-xs font-semibold text-[#0F2942] transition-colors duration-150 hover:border-[#DCEBF3] hover:bg-[#DCEBF3]/30"
                       >
-                        <Activity className="h-3.5 w-3.5 text-[#2A835F]" />
+                        <Activity className="h-3.5 w-3.5 text-[#0D7A5F]" />
                         Inspect Trace
                       </motion.button>
                     </div>
@@ -1041,25 +1332,25 @@ export default function OfficerDashboard({
                     <div className="mt-4 grid gap-5 lg:grid-cols-12">
                       {/* Left: AI Evidence & Policy Gate */}
                       <div className="space-y-3 lg:col-span-7">
-                        <div className="rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] p-3.5 text-xs text-[#36415A]/85">
-                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#36415A]/65">
+                        <div className="rounded-xl border border-[#0F2942]/15 bg-[#F1F5F9] p-3.5 text-xs text-[#0F2942]/85">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#0F2942]/65">
                             <span>AI-generated summary — verify before final action</span>
                             <span>
                               Sentiment:{" "}
-                              <span className="font-semibold text-[#36415A]">
+                              <span className="font-semibold text-[#0F2942]">
                                 {g.sentiment}
                               </span>
                             </span>
                           </div>
-                          <p className="leading-relaxed text-[#36415A]">
+                          <p className="leading-relaxed text-[#0F2942]">
                             {g.ai_summary}
                           </p>
-                          <p className="mt-2.5 border-t border-[#36415A]/15 pt-2.5 text-[#36415A]/85">
-                            <b className="text-[#36415A]">Complaint:</b>{" "}
+                          <p className="mt-2.5 border-t border-[#0F2942]/15 pt-2.5 text-[#0F2942]/85">
+                            <b className="text-[#0F2942]">Complaint:</b>{" "}
                             {g.complaint_text}
                           </p>
                           {(g.corrective_action_note || g.resolution_text) && (
-                            <div className="mt-2.5 space-y-1 rounded-lg border border-[#2A835F]/35 bg-[#2A835F]/10 p-2.5 text-[#2A835F]">
+                            <div className="mt-2.5 space-y-1 rounded-lg border border-[#0D7A5F]/35 bg-[#0D7A5F]/10 p-2.5 text-[#0D7A5F]">
                               <div>
                                 <b>
                                   {g.status === "PROPOSED_RESOLUTION" ||
@@ -1070,19 +1361,19 @@ export default function OfficerDashboard({
                                 {g.corrective_action_note || g.resolution_text}
                               </div>
                               {(g.resolved_by || g.work_order_ref) && (
-                                <div className="text-[11px] text-[#36415A]/80">
+                                <div className="text-[11px] text-[#0F2942]/80">
                                   {g.resolved_by ? `By ${g.resolved_by}` : ""}{" "}
                                   {g.work_order_ref ? `· Ref: ${g.work_order_ref}` : ""}
                                 </div>
                               )}
                               {g.proof_photo_url && (
-                                <div className="mt-1.5 flex items-center gap-2 rounded-md border border-[#2A835F]/25 bg-white p-1.5">
+                                <div className="mt-1.5 flex items-center gap-2 rounded-md border border-[#0D7A5F]/25 bg-white p-1.5">
                                   <img
                                     src={g.proof_photo_url}
                                     alt="Officer after-work proof"
                                     className="h-10 w-10 rounded object-cover"
                                   />
-                                  <span className="text-[11px] font-medium text-[#36415A]">
+                                  <span className="text-[11px] font-medium text-[#0F2942]">
                                     After-Work Proof Photo attached
                                   </span>
                                 </div>
@@ -1091,33 +1382,33 @@ export default function OfficerDashboard({
                           )}
                         </div>
 
-                        <div className="rounded-xl border border-[#36415A]/20 bg-white p-3.5 text-xs">
-                          <div className="flex items-center justify-between font-semibold text-[#36415A]">
+                        <div className="rounded-xl border border-[#0F2942]/20 bg-white p-3.5 text-xs">
+                          <div className="flex items-center justify-between font-semibold text-[#0F2942]">
                             <span className="flex items-center gap-1.5">
-                              <ShieldCheck className="h-4 w-4 text-[#2A835F]" />
+                              <ShieldCheck className="h-4 w-4 text-[#0D7A5F]" />
                               Policy Gate Reason
                             </span>
-                            <span className="font-mono text-xs font-bold tabular-nums text-[#36415A]">
+                            <span className="font-mono text-xs font-bold tabular-nums text-[#0F2942]">
                               {(conf * 100).toFixed(0)}% conf
                             </span>
                           </div>
-                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#36415A]/15">
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#0F2942]/15">
                             <motion.div
                               initial={{ scaleX: 0 }}
                               animate={{ scaleX: confRatio }}
                               transition={{ duration: 0.45, ease: EASE_SMOOTH }}
                               className={`h-full w-full origin-left rounded-full ${
-                                conf >= 0.85 ? "bg-[#2A835F]" : "bg-[#B45309]"
+                                conf >= 0.85 ? "bg-[#0D7A5F]" : "bg-[#B45309]"
                               }`}
                             />
                           </div>
-                          <p className="mt-2 leading-relaxed text-[#36415A]/75">
+                          <p className="mt-2 leading-relaxed text-[#0F2942]/75">
                             {g.policy_gate_reason}
                           </p>
                         </div>
 
                         {(g.retrieved_case_ids || []).length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#36415A]/75">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#0F2942]/75">
                             <span className="font-semibold">RAG Precedents:</span>
                             {g.retrieved_case_ids.map((cid) => (
                               <button
@@ -1125,7 +1416,7 @@ export default function OfficerDashboard({
                                 type="button"
                                 onClick={() => onOpenTrace(g.grievance_id)}
                                 title="Inspect trace with retrieved precedent ID"
-                                className="rounded-md border border-[#9ED3DC] bg-[#9ED3DC]/25 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#36415A] transition-colors duration-150 hover:bg-[#9ED3DC]/45"
+                                className="rounded-md border border-[#DCEBF3] bg-[#DCEBF3]/25 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#0F2942] transition-colors duration-150 hover:bg-[#DCEBF3]/45"
                               >
                                 {cid}
                               </button>
@@ -1135,13 +1426,13 @@ export default function OfficerDashboard({
                       </div>
 
                       {/* Right: Officer Controls & Routing */}
-                      <div className="flex flex-col justify-between space-y-3.5 rounded-xl border border-[#36415A]/15 bg-[#F7FAFB] p-4 text-xs lg:col-span-5">
+                      <div className="flex flex-col justify-between space-y-3.5 rounded-xl border border-[#0F2942]/15 bg-[#F1F5F9] p-4 text-xs lg:col-span-5">
                         <div className="space-y-2.5">
-                          <div className="text-[11px] font-bold uppercase tracking-wide text-[#36415A]/75">
+                          <div className="text-[11px] font-bold uppercase tracking-wide text-[#0F2942]/75">
                             Officer Controls
                           </div>
                           {isDeptScopedOfficer ? (
-                            <div className="rounded-lg border border-[#36415A]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#36415A]">
+                            <div className="rounded-lg border border-[#0F2942]/20 bg-white px-2.5 py-2 text-xs font-semibold text-[#0F2942]">
                               Department: {scopedDepartmentName}
                             </div>
                           ) : (
@@ -1156,7 +1447,7 @@ export default function OfficerDashboard({
                                   },
                                 })
                               }
-                              className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-2.5 py-2 text-xs text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                              className="w-full rounded-lg border-[1.5px] border-[#0F2942]/45 bg-[#FFFFFF] px-2.5 py-2 text-xs text-[#0F2942] hover:border-[#0F2942]/70 focus:border-[#0D7A5F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                             >
                               {departments.map((d) => (
                                 <option key={d.department_id} value={d.department_id}>
@@ -1178,7 +1469,7 @@ export default function OfficerDashboard({
                                   },
                                 })
                               }
-                              className="flex-1 rounded-lg border-[1.5px] border-[#36415A]/45 bg-[#FCFEFE] px-2.5 py-2 text-xs text-[#36415A] hover:border-[#36415A]/70 focus:border-[#2A835F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                              className="flex-1 rounded-lg border-[1.5px] border-[#0F2942]/45 bg-[#FFFFFF] px-2.5 py-2 text-xs text-[#0F2942] hover:border-[#0F2942]/70 focus:border-[#0D7A5F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                             />
                             <DisplacementButton
                               type="button"
@@ -1190,18 +1481,18 @@ export default function OfficerDashboard({
                           </div>
                         </div>
 
-                        <div className="space-y-2 border-t border-[#36415A]/15 pt-3">
+                        <div className="space-y-2 border-t border-[#0F2942]/15 pt-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <label className="block text-[11px] font-semibold text-[#36415A]">
+                            <label className="block text-[11px] font-semibold text-[#0F2942]">
                               Corrective Action Taken (required to resolve)
                             </label>
                             <button
                               type="button"
                               disabled={draftingReplyId === g.grievance_id}
                               onClick={() => handleDraftReply(g.grievance_id)}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#78BAC6] bg-[#9ED3DC]/30 px-2 py-1 text-[11px] font-semibold text-[#36415A] transition-colors hover:bg-[#9ED3DC]/50 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#94BCCF] bg-[#DCEBF3]/30 px-2 py-1 text-[11px] font-semibold text-[#0F2942] transition-colors hover:bg-[#DCEBF3]/50 disabled:opacity-60"
                             >
-                              <Sparkles className="h-3 w-3 text-[#2A835F]" />
+                              <Sparkles className="h-3 w-3 text-[#0D7A5F]" />
                               {draftingReplyId === g.grievance_id
                                 ? "Drafting..."
                                 : "Generate Draft Reply"}
@@ -1215,7 +1506,7 @@ export default function OfficerDashboard({
                                 initial="initial"
                                 animate="animate"
                                 exit="exit"
-                                className="rounded-md border border-[#78BAC6] bg-[#9ED3DC]/25 px-2.5 py-1 text-[10px] font-semibold text-[#36415A]"
+                                className="rounded-md border border-[#94BCCF] bg-[#DCEBF3]/25 px-2.5 py-1 text-[10px] font-semibold text-[#0F2942]"
                               >
                                 {resolveDrafts[g.grievance_id].draftDisclaimer}
                               </motion.div>
@@ -1239,7 +1530,7 @@ export default function OfficerDashboard({
                               })
                             }
                             placeholder="Document field action taken (min 5 chars)..."
-                            className="w-full rounded-lg border-[1.5px] border-[#36415A]/45 bg-white px-2.5 py-1.5 text-xs text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                            className="w-full rounded-lg border-[1.5px] border-[#0F2942]/45 bg-white px-2.5 py-1.5 text-xs text-[#0F2942] placeholder:text-[#0F2942]/45 focus:border-[#0D7A5F] focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                           />
                           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                             <input
@@ -1256,7 +1547,7 @@ export default function OfficerDashboard({
                                 })
                               }
                               placeholder="Work-Order Ref (e.g. WO-1234)"
-                              className="w-full rounded-lg border-[1.5px] border-[#36415A]/35 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                              className="w-full rounded-lg border-[1.5px] border-[#0F2942]/35 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#0F2942] placeholder:text-[#0F2942]/45 focus:border-[#0D7A5F] focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                             />
                             <div className="flex items-center gap-1.5">
                               <input
@@ -1274,11 +1565,11 @@ export default function OfficerDashboard({
                                   })
                                 }
                                 placeholder="After-Work Proof Photo URL"
-                                className="w-full rounded-lg border-[1.5px] border-[#36415A]/35 bg-white px-2.5 py-1.5 text-[11px] text-[#36415A] placeholder:text-[#36415A]/45 focus:border-[#2A835F] focus:outline-none focus:ring-2 focus:ring-[#9ED3DC]/70"
+                                className="w-full rounded-lg border-[1.5px] border-[#0F2942]/35 bg-white px-2.5 py-1.5 text-[11px] text-[#0F2942] placeholder:text-[#0F2942]/45 focus:border-[#0D7A5F] focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
                               />
                               <label
                                 title="Upload proof photo (max 250 KB)"
-                                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#36415A]/30 bg-white p-1.5 text-[#36415A] hover:bg-[#9ED3DC]/30"
+                                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#0F2942]/30 bg-white p-1.5 text-[#0F2942] hover:bg-[#DCEBF3]/30"
                               >
                                 <Upload className="h-3.5 w-3.5" />
                                 <input
@@ -1296,13 +1587,13 @@ export default function OfficerDashboard({
                             </div>
                           </div>
                           {resolveDrafts[g.grievance_id]?.proof_photo_url && (
-                            <div className="flex items-center gap-2 rounded-lg border border-[#2A835F]/30 bg-white p-1.5">
+                            <div className="flex items-center gap-2 rounded-lg border border-[#0D7A5F]/30 bg-white p-1.5">
                               <img
                                 src={resolveDrafts[g.grievance_id].proof_photo_url}
                                 alt="Proof preview"
                                 className="h-10 w-10 rounded object-cover"
                               />
-                              <span className="text-[11px] font-medium text-[#2A835F]">
+                              <span className="text-[11px] font-medium text-[#0D7A5F]">
                                 After-Work Proof Photo ready
                               </span>
                             </div>
@@ -1347,7 +1638,7 @@ export default function OfficerDashboard({
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-2 border-t border-[#36415A]/15 pt-3">
+                        <div className="flex flex-wrap gap-2 border-t border-[#0F2942]/15 pt-3">
                           <DisplacementButton
                             type="button"
                             variant="secondary"
@@ -1392,7 +1683,33 @@ export default function OfficerDashboard({
                               <ShieldAlert className="h-3.5 w-3.5" /> Test AI Auto-Close Block
                             </DisplacementButton>
                           )}
+                          <DisplacementButton
+                            type="button"
+                            variant="secondary"
+                            onClick={() =>
+                              setExpandedTaskIds((prev) => ({
+                                ...prev,
+                                [g.grievance_id]: !prev[g.grievance_id],
+                              }))
+                            }
+                          >
+                            <GitMerge className="h-3.5 w-3.5" />
+                            {expandedTaskIds[g.grievance_id]
+                              ? "Hide Tasks & Timeline"
+                              : "Tasks & Timeline"}
+                          </DisplacementButton>
                         </div>
+                        {expandedTaskIds[g.grievance_id] && (
+                          <div className="mt-4 space-y-4 border-t border-[#E2E8EE] pt-4">
+                            <LinkedTasksCard
+                              grievanceId={g.grievance_id}
+                              sourceText={g.raw_text || g.summary || ""}
+                              canEdit
+                              refreshSignal={clockRefreshSignal}
+                            />
+                            <FieldVerificationCard grievanceId={g.grievance_id} />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -1400,7 +1717,11 @@ export default function OfficerDashboard({
               })}
             </div>
           )}
-        </>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
       )}
     </div>
   );

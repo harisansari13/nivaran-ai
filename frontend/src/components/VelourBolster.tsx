@@ -297,7 +297,7 @@ function shouldUseLiteButton(): boolean {
 
 export default function VelourBolster({
   text,
-  fabric = "#2A835F",
+  fabric = "#0D7A5F",
   textColor = "#FFFFFF",
   width = 260,
   height = 64,
@@ -1077,9 +1077,9 @@ export default function VelourBolster({
                 cursor: isBusy ? "wait" : "pointer",
               }
         }
-        className={`relative z-10 flex items-center justify-center gap-2.5 font-display text-[15px] uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-[#36415A] focus-visible:ring-offset-4 ${
+        className={`relative z-10 flex items-center justify-center gap-2.5 font-display text-[15px] uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F2942] focus-visible:ring-offset-4 ${
           !webglReady
-            ? "w-full max-w-[260px] h-[64px] rounded-full bg-[#2A835F] hover:bg-[#236f50] active:scale-[0.98] text-white font-extrabold tracking-wide shadow-md transition-all"
+            ? "w-full max-w-[260px] h-[64px] rounded-full bg-[#0D7A5F] hover:bg-[#236f50] active:scale-[0.98] text-white font-extrabold tracking-wide shadow-md transition-all"
             : isPressed
             ? "w-full tracking-[0.03em] font-extrabold translate-y-[1px]"
             : "w-full tracking-[0.03em] font-extrabold"

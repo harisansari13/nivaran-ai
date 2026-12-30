@@ -141,7 +141,7 @@ def extract_grievance_draft(
         gen_candidates = (
             [_RESOLVED_GEN_MODEL]
             if _RESOLVED_GEN_MODEL
-            else list(dict.fromkeys([settings.gemini_model, "gemini-3.5-flash", "gemini-3.5-flash-lite"]))
+            else [settings.gemini_model]
         )
         for gen_model in gen_candidates:
             try:

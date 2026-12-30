@@ -1,10 +1,12 @@
 """FastAPI entrypoint for NivaranAI: security headers, CORS lockdown, rate limiting, health checks, and routers."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -12,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.cache import check_redis_ping, close_async_redis
 from app.config import enforce_production_benchmark_guard, get_settings
 from app.database import SessionLocal, get_db, get_store, init_db
-from app.routes import auth, datasets, grievances, operations
+from app.routes import auth, datasets, ext3_ext7_routes, ext4_media_routes, ext5_ext6_routes, grievances, operations, policy_routes
 from app.security import get_jwt_secret, limiter
 from app.worker import worker_runtime
 from scripts.ingest_csv import ensure_seeded
@@ -93,6 +95,14 @@ app.include_router(auth.router)
 app.include_router(datasets.router)
 app.include_router(grievances.router)
 app.include_router(operations.router)
+app.include_router(ext3_ext7_routes.router)
+app.include_router(ext4_media_routes.router)
+app.include_router(ext5_ext6_routes.router)
+app.include_router(policy_routes.router)
+
+_UPLOADS_DIR = Path(__file__).resolve().parent.parent / "uploads"
+_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(_UPLOADS_DIR)), name="uploads")
 
 
 @app.get("/")

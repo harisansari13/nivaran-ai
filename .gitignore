@@ -23,3 +23,13 @@ load_tests/last_summary.json
 backend/evaluation/last_eval_results.json
 ui-animation-skill/
 .DS_Store
+
+backend/.venv_old/
+**/.venv*/
+backend/.env
+frontend/.env
+
+backend/.venv_old/
+**/.venv*/
+backend/.env
+frontend/.env

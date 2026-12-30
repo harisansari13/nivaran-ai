@@ -47,11 +47,11 @@ function CollapsiblePayload({ title, data }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-lg border border-[#36415A]/20 bg-[#F7FAFB]">
+    <div className="rounded-lg border border-[#0F2942]/20 bg-[#F1F5F9]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-[#36415A] transition-colors duration-150 hover:bg-[#9ED3DC]/20"
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-semibold text-[#0F2942] transition-colors duration-150 hover:bg-[#DCEBF3]/20"
       >
         <span>{title}</span>
         {open ? (
@@ -67,9 +67,9 @@ function CollapsiblePayload({ title, data }) {
             initial="initial"
             animate="animate"
             exit="exit"
-            className="border-t border-[#36415A]/15"
+            className="border-t border-[#0F2942]/15"
           >
-            <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-[#36415A]">
+            <pre className="overflow-x-auto bg-white p-3 font-mono text-[11px] leading-relaxed text-[#0F2942]">
               {JSON.stringify(data, null, 2)}
             </pre>
           </motion.div>
@@ -134,7 +134,7 @@ export default function TraceModal({ trace, onClose }) {
           animate="animate"
           exit="exit"
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#36415A]/45 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2942]/45 p-4 backdrop-blur-sm"
         >
           <motion.div
             key="trace-dialog"
@@ -146,13 +146,13 @@ export default function TraceModal({ trace, onClose }) {
             animate="animate"
             exit="exit"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#36415A]/20 bg-white shadow-2xl"
+            className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-[#0F2942]/20 bg-white shadow-2xl"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#36415A]/20 bg-[#36415A] px-6 py-4 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0F2942]/20 bg-[#0F2942] px-6 py-4 text-white">
               <div className="min-w-0">
                 <div
                   id="trace-modal-title"
-                  className="flex items-center gap-2 text-xs font-semibold text-[#9ED3DC]"
+                  className="flex items-center gap-2 text-xs font-semibold text-[#DCEBF3]"
                 >
                   <Activity className="h-3.5 w-3.5" />
                   5-Agent LangGraph Execution Trace
@@ -166,7 +166,7 @@ export default function TraceModal({ trace, onClose }) {
                   >
                     <span>{trace.grievance_id}</span>
                     {copiedKey === "gid" ? (
-                      <Check className="h-3 w-3 text-[#9ED3DC]" />
+                      <Check className="h-3 w-3 text-[#DCEBF3]" />
                     ) : (
                       <Copy className="h-3 w-3 text-white/80" />
                     )}
@@ -176,13 +176,13 @@ export default function TraceModal({ trace, onClose }) {
                       type="button"
                       onClick={() => handleCopy("tid", trace.trace_id)}
                       title="Copy Trace ID"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#9ED3DC] transition-colors duration-150 hover:bg-white/20"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#DCEBF3] transition-colors duration-150 hover:bg-white/20"
                     >
                       <span>trace: {trace.trace_id}</span>
                       {copiedKey === "tid" ? (
-                        <Check className="h-3 w-3 text-[#9ED3DC]" />
+                        <Check className="h-3 w-3 text-[#DCEBF3]" />
                       ) : (
-                        <Copy className="h-3 w-3 text-[#9ED3DC]/80" />
+                        <Copy className="h-3 w-3 text-[#DCEBF3]/80" />
                       )}
                     </button>
                   )}
@@ -205,18 +205,18 @@ export default function TraceModal({ trace, onClose }) {
                   type="button"
                   onClick={onClose}
                   aria-label="Close trace modal"
-                  className="rounded-lg border border-white/25 bg-white/15 p-1.5 text-white transition-colors duration-150 hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED3DC]"
+                  className="rounded-lg border border-white/25 bg-white/15 p-1.5 text-white transition-colors duration-150 hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#DCEBF3]"
                 >
                   <X className="h-4.5 w-4.5" />
                 </button>
               </div>
             </div>
 
-            <div className="max-h-[72vh] overflow-y-auto bg-[#FCFEFE] p-6">
+            <div className="max-h-[72vh] overflow-y-auto bg-[#FFFFFF] p-6">
               {(trace.spans || []).length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#36415A]/25 bg-white p-8 text-center text-xs text-[#36415A]/75">
+                <div className="rounded-xl border border-dashed border-[#0F2942]/25 bg-white p-8 text-center text-xs text-[#0F2942]/75">
                   No agent spans recorded yet for{" "}
-                  <span className="font-mono font-bold text-[#36415A]">
+                  <span className="font-mono font-bold text-[#0F2942]">
                     {trace.grievance_id}
                   </span>
                   . If this ticket was just queued, refresh shortly.
@@ -228,7 +228,7 @@ export default function TraceModal({ trace, onClose }) {
                   initial={{ scaleY: 0 }}
                   animate={{ scaleY: 1 }}
                   transition={{ duration: 0.28, ease: EASE_SNAP }}
-                  className="absolute bottom-5 left-3 top-5 w-0.5 origin-top bg-[#36415A]/20"
+                  className="absolute bottom-5 left-3 top-5 w-0.5 origin-top bg-[#0F2942]/20"
                 />
 
                 {(trace.spans || []).map((span, idx) => {
@@ -253,7 +253,7 @@ export default function TraceModal({ trace, onClose }) {
                         duration: 0.22,
                         ease: EASE_SNAP,
                       }}
-                      className="relative rounded-xl border border-[#36415A]/20 bg-white p-4 shadow-2xs"
+                      className="relative rounded-xl border border-[#0F2942]/20 bg-white p-4 shadow-2xs"
                     >
                       <motion.span
                         initial={{ scale: 0.75, opacity: 0 }}
@@ -262,7 +262,7 @@ export default function TraceModal({ trace, onClose }) {
                         className={`absolute -left-8 top-4 flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-bold tabular-nums ${
                           isAlert
                             ? "border-amber-300 bg-amber-50 text-[#B45309]"
-                            : "border-[#36415A] bg-[#36415A] text-white"
+                            : "border-[#0F2942] bg-[#0F2942] text-white"
                         }`}
                       >
                         {idx + 1}
@@ -270,13 +270,13 @@ export default function TraceModal({ trace, onClose }) {
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-[#36415A] px-2 py-0.5 text-[11px] font-bold text-white">
+                          <span className="rounded-md bg-[#0F2942] px-2 py-0.5 text-[11px] font-bold text-white">
                             {stageLabel}
                           </span>
-                          <span className="font-mono text-xs font-semibold text-[#36415A]">
+                          <span className="font-mono text-xs font-semibold text-[#0F2942]">
                             {span.agent}
                           </span>
-                          <span className="rounded border border-[#9ED3DC] bg-[#9ED3DC]/30 px-2 py-0.5 font-mono text-[11px] font-medium text-[#36415A]">
+                          <span className="rounded border border-[#DCEBF3] bg-[#DCEBF3]/30 px-2 py-0.5 font-mono text-[11px] font-medium text-[#0F2942]">
                             {span.tool_action}
                           </span>
                         </div>
@@ -286,7 +286,7 @@ export default function TraceModal({ trace, onClose }) {
                             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                               isAlert
                                 ? "border-amber-300 bg-amber-50 text-[#B45309]"
-                                : "border-[#2A835F]/35 bg-[#2A835F]/10 text-[#2A835F]"
+                                : "border-[#0D7A5F]/35 bg-[#0D7A5F]/10 text-[#0D7A5F]"
                             }`}
                           >
                             {isAlert ? (
@@ -298,21 +298,21 @@ export default function TraceModal({ trace, onClose }) {
                           </span>
 
                           {span.confidence !== null && span.confidence !== undefined && (
-                            <span className="rounded border border-[#36415A]/20 bg-[#F7FAFB] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#36415A]">
+                            <span className="rounded border border-[#0F2942]/20 bg-[#F1F5F9] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#0F2942]">
                               conf {Number(span.confidence).toFixed(2)}
                             </span>
                           )}
 
-                          <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[#36415A]/70">
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[#0F2942]/70">
                             <Clock className="h-3 w-3" /> {span.duration_ms}ms
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#36415A]/75">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[#0F2942]/75">
                         <span>
                           Policy:{" "}
-                          <span className="font-mono font-semibold text-[#36415A]">
+                          <span className="font-mono font-semibold text-[#0F2942]">
                             {span.policy_rule}
                           </span>
                         </span>
@@ -322,7 +322,7 @@ export default function TraceModal({ trace, onClose }) {
                             {precedents.map((pid) => (
                               <span
                                 key={pid}
-                                className="rounded border border-[#9ED3DC] bg-[#9ED3DC]/25 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#36415A]"
+                                className="rounded border border-[#DCEBF3] bg-[#DCEBF3]/25 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#0F2942]"
                               >
                                 {pid}
                               </span>
