@@ -88,11 +88,11 @@ export default function FieldVerificationCard({ grievanceId }) {
   const baseUrl = API_BASE_URL || "http://127.0.0.1:8000";
 
   return (
-    <div className="rounded-xl border border-[#E2E8EE] bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8EE] pb-3">
+    <div className="rounded-xl border border-white/[0.08] bg-[#0E0F21] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
         <div className="flex items-center gap-2">
-          <Camera className="h-4 w-4 text-[#10866B]" />
-          <h4 className="font-display text-sm font-semibold text-[#102B43]">
+          <Camera className="h-4 w-4 text-emerald-300" />
+          <h4 className="font-display text-sm font-semibold text-white">
             Field Verification &amp; Anti-Spoofing
           </h4>
         </div>
@@ -100,7 +100,7 @@ export default function FieldVerificationCard({ grievanceId }) {
           type="button"
           disabled={busy || !selectedAfterId}
           onClick={handleVerify}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#102B43] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#163A59] disabled:opacity-45"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-violet-600 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-45"
         >
           <ShieldCheck className="h-3.5 w-3.5" />
           Verify Field Evidence
@@ -109,9 +109,9 @@ export default function FieldVerificationCard({ grievanceId }) {
 
       {/* Upload Controls */}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-[#CBD5E1] bg-[#F5F8FA] px-3 py-2.5 text-xs transition-colors hover:border-[#10866B] hover:bg-white">
-          <span className="flex items-center gap-2 font-medium text-[#172B3A]">
-            <Upload className="h-3.5 w-3.5 text-[#102B43]" />
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-white/12 bg-[#111226] px-3 py-2.5 text-xs transition-colors hover:border-emerald-500/50 hover:bg-[#1B1E3B]">
+          <span className="flex items-center gap-2 font-medium text-slate-200">
+            <Upload className="h-3.5 w-3.5 text-white" />
             {beforePhoto ? `Before: ${beforePhoto.photo_id}` : "Upload Before Photo"}
           </span>
           <input
@@ -123,9 +123,9 @@ export default function FieldVerificationCard({ grievanceId }) {
           />
         </label>
 
-        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-[#CBD5E1] bg-[#F5F8FA] px-3 py-2.5 text-xs transition-colors hover:border-[#10866B] hover:bg-white">
-          <span className="flex items-center gap-2 font-medium text-[#172B3A]">
-            <Upload className="h-3.5 w-3.5 text-[#10866B]" />
+        <label className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-white/12 bg-[#111226] px-3 py-2.5 text-xs transition-colors hover:border-emerald-500/50 hover:bg-[#1B1E3B]">
+          <span className="flex items-center gap-2 font-medium text-slate-200">
+            <Upload className="h-3.5 w-3.5 text-emerald-300" />
             {afterPhoto ? `After: ${afterPhoto.photo_id}` : "Upload Repair Photo (After)"}
           </span>
           <input
@@ -141,8 +141,8 @@ export default function FieldVerificationCard({ grievanceId }) {
       {/* Side-by-side Preview */}
       {(beforePhoto || afterPhoto) && (
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="overflow-hidden rounded-lg border border-[#E2E8EE] bg-[#F5F8FA]">
-            <div className="border-b border-[#E2E8EE] px-2.5 py-1 text-[10px] font-semibold uppercase text-[#667786]">
+          <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#111226]">
+            <div className="border-b border-white/[0.08] px-2.5 py-1 text-[10px] font-semibold uppercase text-slate-400">
               Before Photo
             </div>
             {beforePhoto ? (
@@ -152,13 +152,13 @@ export default function FieldVerificationCard({ grievanceId }) {
                 className="h-36 w-full object-cover"
               />
             ) : (
-              <div className="flex h-36 items-center justify-center text-xs text-[#667786]">
+              <div className="flex h-36 items-center justify-center text-xs text-slate-400">
                 Not attached
               </div>
             )}
           </div>
-          <div className="overflow-hidden rounded-lg border border-[#E2E8EE] bg-[#F5F8FA]">
-            <div className="border-b border-[#E2E8EE] px-2.5 py-1 text-[10px] font-semibold uppercase text-[#667786]">
+          <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#111226]">
+            <div className="border-b border-white/[0.08] px-2.5 py-1 text-[10px] font-semibold uppercase text-slate-400">
               After Repair Photo
             </div>
             {afterPhoto ? (
@@ -168,7 +168,7 @@ export default function FieldVerificationCard({ grievanceId }) {
                 className="h-36 w-full object-cover"
               />
             ) : (
-              <div className="flex h-36 items-center justify-center text-xs text-[#667786]">
+              <div className="flex h-36 items-center justify-center text-xs text-slate-400">
                 Not uploaded yet
               </div>
             )}
@@ -179,7 +179,7 @@ export default function FieldVerificationCard({ grievanceId }) {
       {msg.text && (
         <p
           className={`mt-3 text-xs font-medium ${
-            msg.type === "err" ? "text-[#C6284B]" : "text-[#10866B]"
+            msg.type === "err" ? "text-rose-300" : "text-emerald-300"
           }`}
         >
           {msg.text}
@@ -188,68 +188,68 @@ export default function FieldVerificationCard({ grievanceId }) {
 
       {/* 3-Bucket Field Verification Report */}
       {report && (
-        <div className="mt-4 space-y-3 border-t border-[#E2E8EE] pt-3">
+        <div className="mt-4 space-y-3 border-t border-white/[0.08] pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#102B43]">
+            <span className="text-xs font-semibold text-white">
               Verdict:{" "}
               <span
                 className={`ml-1 rounded border px-2 py-0.5 font-mono text-[10px] ${
                   report.verdict === "FLAGGED_FOR_HUMAN_REVIEW"
-                    ? "border-rose-300 bg-rose-50 text-[#C6284B]"
+                    ? "border-rose-500/35 bg-rose-500/15 text-rose-300"
                     : report.verdict === "NEEDS_MORE_EVIDENCE"
-                    ? "border-amber-300 bg-amber-50 text-[#D97706]"
-                    : "border-[#10866B]/30 bg-[#10866B]/10 text-[#10866B]"
+                    ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                    : "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
                 }`}
               >
                 {report.verdict}
               </span>
             </span>
-            <span className="text-[11px] text-[#667786]">{report.change_summary}</span>
+            <span className="text-[11px] text-slate-400">{report.change_summary}</span>
           </div>
 
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-            <div className="rounded-lg border border-[#10866B]/25 bg-[#10866B]/5 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#10866B]">
+            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
                 <CheckCircle2 className="h-3.5 w-3.5" /> What Matched
               </div>
-              <ul className="mt-1.5 space-y-1 text-[11px] text-[#172B3A]">
+              <ul className="mt-1.5 space-y-1 text-[11px] text-slate-200">
                 {(report.matched || []).length > 0 ? (
                   report.matched.map((item, i) => <li key={i}>• {item}</li>)
                 ) : (
-                  <li className="text-[#667786]">None recorded</li>
+                  <li className="text-slate-400">None recorded</li>
                 )}
               </ul>
             </div>
 
-            <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#C6284B]">
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/15 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-300">
                 <ShieldAlert className="h-3.5 w-3.5" /> What Looks Suspicious
               </div>
-              <ul className="mt-1.5 space-y-1 text-[11px] text-[#172B3A]">
+              <ul className="mt-1.5 space-y-1 text-[11px] text-slate-200">
                 {(report.suspicious || []).length > 0 ? (
                   report.suspicious.map((item, i) => <li key={i}>• {item}</li>)
                 ) : (
-                  <li className="text-[#667786]">No spoofing flags</li>
+                  <li className="text-slate-400">No spoofing flags</li>
                 )}
               </ul>
             </div>
 
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#D97706]">
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/15 p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
                 <HelpCircle className="h-3.5 w-3.5" /> What Remains Uncertain
               </div>
-              <ul className="mt-1.5 space-y-1 text-[11px] text-[#172B3A]">
+              <ul className="mt-1.5 space-y-1 text-[11px] text-slate-200">
                 {(report.uncertain || []).length > 0 ? (
                   report.uncertain.map((item, i) => <li key={i}>• {item}</li>)
                 ) : (
-                  <li className="text-[#667786]">All key signals present</li>
+                  <li className="text-slate-400">All key signals present</li>
                 )}
               </ul>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] px-3 py-2 text-[11px] font-medium text-[#172B3A]">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+          <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111226] px-3 py-2 text-[11px] font-medium text-slate-200">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span>
               Advisory AI check only — an AI assessment alone cannot prove a repair happened. Human reviewer decision required.
             </span>
@@ -264,7 +264,7 @@ export default function FieldVerificationCard({ grievanceId }) {
                   text: "Routed to Human Evidence Reviewer queue (EVIDENCE_HUMAN_REVIEW).",
                 })
               }
-              className="rounded-lg border border-[#102B43] bg-[#102B43] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#163A59]"
+              className="rounded-lg border border-purple-400/50 bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500"
             >
               Send to Human Evidence Reviewer
             </button>
@@ -276,7 +276,7 @@ export default function FieldVerificationCard({ grievanceId }) {
                   text: "Requested additional daylight/geotagged evidence from field team.",
                 })
               }
-              className="rounded-lg border border-[#E2E8EE] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#102B43] hover:bg-[#F5F8FA]"
+              className="rounded-lg border border-white/[0.08] bg-[#0E0F21] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#111226]"
             >
               Request More Evidence
             </button>

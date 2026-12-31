@@ -51,18 +51,18 @@ export default function AuthCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-      className="mx-auto max-w-md overflow-hidden rounded-2xl border border-[#0F2942]/20 bg-white shadow-[0_1px_2px_rgba(15,41,66,0.04),0_12px_28px_-14px_rgba(15,41,66,0.14)]"
+      className="mx-auto max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#0E0F21] shadow-[0_1px_2px_rgba(15,41,66,0.04),0_12px_28px_-14px_rgba(15,41,66,0.14)]"
     >
-      <div className="border-b border-[#0F2942]/20 bg-[#0F2942] px-6 py-4 text-white">
+      <div className="border-b border-white/10 bg-[#14162E] px-6 py-4 text-white">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.10]">
             <Lock className="h-4 w-4" />
           </div>
           <div>
             <h3 className="font-display text-base font-bold tracking-normal text-white">
               {title}
             </h3>
-            <p className="text-[11px] text-[#DCEBF3]">
+            <p className="text-[11px] text-violet-200">
               JWT Role-Based Access Control
             </p>
           </div>
@@ -70,7 +70,7 @@ export default function AuthCard({
       </div>
 
       <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4 p-6">
-        <p className="text-xs leading-relaxed text-[#0F2942]/80">{subtitle}</p>
+        <p className="text-xs leading-relaxed text-slate-300">{subtitle}</p>
 
         {error && (
           <div
@@ -78,8 +78,8 @@ export default function AuthCard({
             role="alert"
             className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-semibold ${
               isLockedOut
-                ? "border-amber-300 bg-amber-50 text-[#92400E]"
-                : "border-rose-300 bg-rose-50 text-[#9F1239]"
+                ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                : "border-rose-500/35 bg-rose-500/15 text-rose-300"
             }`}
           >
             {isLockedOut && <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -90,7 +90,7 @@ export default function AuthCard({
         <div>
           <label
             htmlFor="auth-email"
-            className="mb-1.5 block text-[11px] font-semibold text-[#0F2942]"
+            className="mb-1.5 block text-[11px] font-semibold text-slate-100"
           >
             Official Email
           </label>
@@ -103,14 +103,14 @@ export default function AuthCard({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="officer@nivaran.local"
-            className="w-full rounded-lg border-[1.5px] border-[#0F2942]/45 bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#0F2942] placeholder:text-[#0F2942]/45 hover:border-[#0F2942]/70 focus:border-[#0D7A5F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
+            className="w-full rounded-lg border-[1.5px] border-white/15 bg-[#0B0C1C] px-3.5 py-2.5 text-xs text-slate-100 placeholder:text-slate-500 hover:border-purple-400/50/70 focus:border-emerald-500/50 focus:bg-[#111226] focus:outline-none focus:ring-2 focus:ring-purple-500/20"
           />
         </div>
 
         <div>
           <label
             htmlFor="auth-password"
-            className="mb-1.5 block text-[11px] font-semibold text-[#0F2942]"
+            className="mb-1.5 block text-[11px] font-semibold text-slate-100"
           >
             Password
           </label>
@@ -124,14 +124,14 @@ export default function AuthCard({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="w-full rounded-lg border-[1.5px] border-[#0F2942]/45 bg-[#FFFFFF] py-2.5 pl-3.5 pr-10 text-xs text-[#0F2942] placeholder:text-[#0F2942]/45 hover:border-[#0F2942]/70 focus:border-[#0D7A5F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DCEBF3]/70"
+              className="w-full rounded-lg border-[1.5px] border-white/15 bg-[#0B0C1C] py-2.5 pl-3.5 pr-10 text-xs text-slate-100 placeholder:text-slate-500 hover:border-purple-400/50/70 focus:border-emerald-500/50 focus:bg-[#111226] focus:outline-none focus:ring-2 focus:ring-purple-500/20"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#0F2942]/65 transition-colors hover:bg-[#DCEBF3]/25 hover:text-[#0F2942] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F2942]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-colors hover:bg-violet-500/10 hover:text-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F2942]"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" />
@@ -158,8 +158,8 @@ export default function AuthCard({
           )}
         </DisplacementButton>
 
-        <div className="flex items-center gap-2 rounded-lg border border-[#DCEBF3] bg-[#DCEBF3]/30 px-3 py-2 text-[11px] font-medium text-[#0F2942]">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#0D7A5F]" />
+        <div className="flex items-center gap-2 rounded-lg border border-white/12 bg-violet-500/10 px-3 py-2 text-[11px] font-medium text-slate-100">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
           <span>Citizen intake &amp; tracking remain open without login.</span>
         </div>
       </form>

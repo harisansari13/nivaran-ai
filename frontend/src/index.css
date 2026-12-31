@@ -3,18 +3,22 @@
 @tailwind utilities;
 
 :root {
-  --nv-navy: #102b43;
-  --nv-navy-hover: #163a59;
-  --nv-green: #10866b;
-  --nv-green-hover: #0c6b55;
-  --nv-bg: #f5f8fa;
-  --nv-surface: #ffffff;
-  --nv-text: #172b3a;
-  --nv-muted: #667786;
-  --nv-border: #e2e8ee;
-  --nv-warning: #d97706;
-  --nv-danger: #c6284b;
-  --nv-success: #13866b;
+  --nv-navy: #0f1023;
+  --nv-navy-hover: #171834;
+  --nv-green: #10b981;
+  --nv-green-hover: #059669;
+  --nv-bg: #060611;
+  --nv-bg-secondary: #0a0a1a;
+  --nv-surface: #0e0f21;
+  --nv-glass: rgba(15, 16, 35, 0.75);
+  --nv-text: #f8fafc;
+  --nv-muted: #94a3b8;
+  --nv-subtle: #64748b;
+  --nv-border: rgba(255, 255, 255, 0.08);
+  --nv-gradient: linear-gradient(90deg, #a855f7 0%, #ec4899 52%, #fdba74 100%);
+  --nv-warning: #f59e0b;
+  --nv-danger: #f43f5e;
+  --nv-success: #10b981;
 }
 
 @layer base {
@@ -36,7 +40,7 @@
 
   html {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    color-scheme: light;
+    color-scheme: dark;
     scroll-padding-top: 84px;
   }
 
@@ -45,28 +49,248 @@
   select {
     @apply transition-colors duration-150;
   }
+
+  select option {
+    background-color: #0e0f21;
+    color: #f8fafc;
+  }
 }
 
 .civic-canvas-bg {
-  background-color: var(--nv-bg);
+  background-color: #060611;
+  background-image:
+    radial-gradient(ellipse 65% 40% at 50% -10%, rgba(168, 85, 247, 0.14), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 85% 20%, rgba(236, 72, 153, 0.08), transparent 65%),
+    radial-gradient(ellipse 40% 35% at 15% 45%, rgba(253, 186, 116, 0.04), transparent 65%);
+}
+
+.cosmic-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.cosmic-gradient-text {
+  background: linear-gradient(90deg, #a855f7 0%, #ec4899 52%, #fdba74 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cosmic-gradient-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #a855f7 0%, #ec4899 52%, #fdba74 100%);
+  color: #ffffff;
+  box-shadow: 0 0 24px rgba(236, 72, 153, 0.28);
+}
+
+.cosmic-gradient-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 48%,
+    transparent 100%
+  );
+  transform: translateX(-180%);
+  animation: cosmic-cta-sheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.cosmic-gradient-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 0 32px rgba(236, 72, 153, 0.42);
+}
+
+.cosmic-gradient-btn:disabled::after {
+  display: none;
+}
+
+.cosmic-glass {
+  position: relative;
+  background: rgba(15, 16, 35, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cosmic-glass:hover {
+  border-color: rgba(168, 85, 247, 0.35);
+}
+
+/* Mouse-tracking radial spotlight glow on bento/feature cards */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    320px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(168, 85, 247, 0.14),
+    rgba(236, 72, 153, 0.05) 38%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Drifting starfield / micro-dot texture */
+@keyframes cosmic-star-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-48px, -48px, 0);
+  }
+}
+
+.cosmic-starfield {
+  background-image:
+    radial-gradient(1px 1px at 14px 22px, rgba(255, 255, 255, 0.28), transparent),
+    radial-gradient(1px 1px at 68px 54px, rgba(168, 85, 247, 0.32), transparent),
+    radial-gradient(1.2px 1.2px at 112px 18px, rgba(253, 186, 116, 0.22), transparent),
+    radial-gradient(1px 1px at 42px 86px, rgba(255, 255, 255, 0.2), transparent);
+  background-size: 144px 120px;
+  animation: cosmic-star-drift 48s linear infinite;
+  will-change: transform;
+}
+
+@keyframes cosmic-horizon-breathe {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 0.38;
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+.cosmic-horizon-glow {
+  animation: cosmic-horizon-breathe 6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+@keyframes cosmic-cta-sheen {
+  0%,
+  65% {
+    transform: translateX(-180%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+@keyframes cosmic-badge-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.cosmic-badge-beam {
+  position: relative;
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.5), rgba(236, 72, 153, 0.5), rgba(253, 186, 116, 0.45), rgba(168, 85, 247, 0.5));
+  background-size: 200% 100%;
+  animation: cosmic-badge-shimmer 5s linear infinite;
+  padding: 1px;
+}
+
+@keyframes cosmic-beam-flow {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.cosmic-beam-pulse {
+  animation: cosmic-beam-flow 2.4s linear infinite;
+  will-change: transform;
+}
+
+@keyframes orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-ccw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.orbit-ring-inner {
+  animation: orbit-cw 24s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-inner-item {
+  animation: orbit-ccw 24s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-mid {
+  animation: orbit-ccw 34s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-mid-item {
+  animation: orbit-cw 34s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-outer {
+  animation: orbit-cw 46s linear infinite;
+  will-change: transform;
+}
+
+.orbit-ring-outer-item {
+  animation: orbit-ccw 46s linear infinite;
+  will-change: transform;
 }
 
 .tabular-metrics {
   font-variant-numeric: tabular-nums;
 }
 
+/* Dark-themed Leaflet Map overrides */
 .leaflet-container {
   font-family: "Inter", system-ui, sans-serif;
   z-index: 1;
-  background-color: #f1f5f9;
+  background-color: #0b0c1c;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background-color: #ffffff !important;
-  color: #0f2942 !important;
-  border: 1px solid rgba(15, 41, 66, 0.2);
-  box-shadow: 0 8px 24px -10px rgba(15, 41, 66, 0.16) !important;
+  background-color: #0e0f21 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.7) !important;
 }
 
 .taluka-count-tooltip {
@@ -85,6 +309,25 @@
   display: none !important;
 }
 
+/* Smooth Dark Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #060611;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.45);
+}
+
 .officer-rail-smooth {
   transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
   will-change: width;
@@ -94,7 +337,42 @@
   transition: opacity 150ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+@keyframes nivaran-letter-rise {
+  0% {
+    transform: translateY(115%) rotate(var(--start-tilt, -6deg));
+  }
+  100% {
+    transform: translateY(0%) rotate(0deg);
+  }
+}
+
+.entrance-letter {
+  transform: translateY(115%) rotate(var(--start-tilt, -6deg));
+  animation: nivaran-letter-rise 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .cosmic-starfield,
+  .cosmic-horizon-glow,
+  .cosmic-gradient-btn::after,
+  .cosmic-badge-beam,
+  .cosmic-beam-pulse,
+  .orbit-ring-inner,
+  .orbit-ring-inner-item,
+  .orbit-ring-mid,
+  .orbit-ring-mid-item,
+  .orbit-ring-outer,
+  .orbit-ring-outer-item {
+    animation: none !important;
+  }
+  .entrance-letter {
+    transform: none !important;
+    animation: none !important;
+  }
+  .entrance-tile {
+    transition: none !important;
+  }
   .officer-rail-smooth,
   .officer-rail-label {
     transition: none !important;

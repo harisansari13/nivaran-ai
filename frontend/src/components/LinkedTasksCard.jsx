@@ -14,23 +14,23 @@ import { api } from "../api";
 const STATUS_META = {
   READY: {
     label: "READY (Can Start)",
-    cls: "border-[#10866B]/30 bg-[#10866B]/10 text-[#10866B]",
+    cls: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
   },
   BLOCKED: {
     label: "BLOCKED",
-    cls: "border-amber-300 bg-amber-50 text-[#D97706]",
+    cls: "border-amber-500/35 bg-amber-500/15 text-amber-300",
   },
   IN_PROGRESS: {
     label: "IN PROGRESS",
-    cls: "border-[#CBD5E1] bg-[#F5F8FA] text-[#102B43]",
+    cls: "border-white/12 bg-[#111226] text-white",
   },
   COMPLETED: {
     label: "COMPLETED",
-    cls: "border-[#10866B] bg-[#10866B] text-white",
+    cls: "border-emerald-500/50 bg-emerald-600 text-white",
   },
   LOOP_ESCALATED: {
     label: "LOOP STOPPED → Senior Officer",
-    cls: "border-rose-300 bg-rose-50 text-[#C6284B]",
+    cls: "border-rose-500/35 bg-rose-500/15 text-rose-300",
   },
 };
 
@@ -125,15 +125,15 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
   return (
     <div className="space-y-4">
       {/* Multi-Department Linked Tasks DAG */}
-      <div className="rounded-xl border border-[#E2E8EE] bg-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8EE] pb-3">
+      <div className="rounded-xl border border-white/[0.08] bg-[#0E0F21] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2">
-            <GitBranch className="h-4 w-4 text-[#10866B]" />
-            <h4 className="font-display text-sm font-semibold text-[#102B43]">
+            <GitBranch className="h-4 w-4 text-emerald-300" />
+            <h4 className="font-display text-sm font-semibold text-white">
               Linked Tasks &amp; Dependencies
             </h4>
             {tasks.length > 0 && incompleteCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-[#D97706]">
+              <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                 <Lock className="h-3 w-3" />
                 Parent Close Locked ({incompleteCount} open)
               </span>
@@ -143,7 +143,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
             type="button"
             disabled={busyId === "decompose"}
             onClick={handleDecomposeDemo}
-            className="rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] px-2.5 py-1 text-[11px] font-semibold text-[#102B43] transition-colors hover:border-[#10866B] hover:bg-white disabled:opacity-50"
+            className="rounded-lg border border-white/[0.08] bg-[#111226] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:border-emerald-500/50 hover:bg-[#1B1E3B] disabled:opacity-50"
           >
             {tasks.length === 0 ? "Decompose Multi-Dept Demo" : "Refresh Tasks"}
           </button>
@@ -153,8 +153,8 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
           <div
             className={`mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
               msg.type === "err"
-                ? "border-rose-200 bg-rose-50 text-[#C6284B]"
-                : "border-[#10866B]/30 bg-[#10866B]/10 text-[#10866B]"
+                ? "border-rose-500/30 bg-rose-500/15 text-rose-300"
+                : "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
             }`}
           >
             {msg.type === "err" ? (
@@ -167,7 +167,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
         )}
 
         {tasks.length === 0 ? (
-          <p className="mt-3 text-xs text-[#667786]">
+          <p className="mt-3 text-xs text-slate-400">
             No multi-department subtasks linked yet. Click &quot;Decompose Multi-Dept Demo&quot; to simulate burst pipe + streetlight + road repair dependencies.
           </p>
         ) : (
@@ -178,13 +178,13 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
               return (
                 <div
                   key={t.task_id}
-                  className="rounded-lg border border-[#E2E8EE] bg-[#F5F8FA]/60 p-3 text-xs"
+                  className="rounded-lg border border-white/[0.08] bg-white/[0.04] p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-semibold text-[#102B43]">{t.task_id}</span>
-                      <span className="font-semibold text-[#172B3A]">{t.title}</span>
-                      <span className="rounded border border-[#E2E8EE] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#667786]">
+                      <span className="font-mono font-semibold text-white">{t.task_id}</span>
+                      <span className="font-semibold text-slate-200">{t.title}</span>
+                      <span className="rounded border border-white/[0.08] bg-[#0E0F21] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
                         {t.department_id}
                       </span>
                     </div>
@@ -195,7 +195,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                   </div>
 
                   {t.responsible_senior_officer && (
-                    <p className="mt-1.5 text-[11px] font-semibold text-[#C6284B]">
+                    <p className="mt-1.5 text-[11px] font-semibold text-rose-300">
                       Escalated Owner: {t.responsible_senior_officer} (Transfers frozen)
                     </p>
                   )}
@@ -207,7 +207,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                           type="button"
                           disabled={busyId === t.task_id}
                           onClick={() => handleStatus(t.task_id, "COMPLETED")}
-                          className="inline-flex items-center gap-1 rounded-md bg-[#10866B] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0C6B55] disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-3 w-3" /> Complete
                         </button>
@@ -217,7 +217,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                           type="button"
                           disabled={busyId === t.task_id}
                           onClick={() => handleStatus(t.task_id, "IN_PROGRESS")}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#E2E8EE] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#102B43] hover:bg-[#F5F8FA] disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0E0F21] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#111226] disabled:opacity-50"
                         >
                           <PlayCircle className="h-3 w-3" /> Start
                         </button>
@@ -231,7 +231,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                         onChange={(e) =>
                           setTransferTarget((prev) => ({ ...prev, [t.task_id]: e.target.value }))
                         }
-                        className="h-7 rounded-md border border-[#E2E8EE] bg-white px-2 font-mono text-[10px] text-[#172B3A]"
+                        className="h-7 rounded-md border border-white/[0.08] bg-[#0E0F21] px-2 font-mono text-[10px] text-slate-200"
                       >
                         <option value="DEPT_WATER">DEPT_WATER</option>
                         <option value="DEPT_ROADS">DEPT_ROADS</option>
@@ -241,7 +241,7 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                         type="button"
                         disabled={busyId === t.task_id}
                         onClick={() => handleTransfer(t)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#E2E8EE] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#102B43] hover:border-[#102B43] disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#0E0F21] px-2.5 py-1 text-[11px] font-semibold text-white hover:border-purple-400/50 disabled:opacity-50"
                       >
                         <ArrowRightLeft className="h-3 w-3" /> Transfer
                       </button>
@@ -249,8 +249,8 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
                   )}
 
                   {(t.transfer_history || []).length > 0 && (
-                    <div className="mt-2 border-t border-[#E2E8EE] pt-2 text-[11px] text-[#667786]">
-                      <span className="font-semibold text-[#172B3A]">Transfer History: </span>
+                    <div className="mt-2 border-t border-white/[0.08] pt-2 text-[11px] text-slate-400">
+                      <span className="font-semibold text-slate-200">Transfer History: </span>
                       {t.transfer_history
                         .map(
                           (h) =>
@@ -268,20 +268,20 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
 
       {/* Unified Extension 07 Case Timeline */}
       {timelineData && (timelineData.timeline || []).length > 0 && (
-        <div className="rounded-xl border border-[#E2E8EE] bg-white p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8EE] pb-2.5">
+        <div className="rounded-xl border border-white/[0.08] bg-[#0E0F21] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
             <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-[#102B43]" />
-              <h4 className="font-display text-sm font-semibold text-[#102B43]">
+              <Clock className="h-4 w-4 text-white" />
+              <h4 className="font-display text-sm font-semibold text-white">
                 Escalation Timeline
               </h4>
             </div>
             <div className="flex items-center gap-2 text-[11px]">
-              <span className="rounded border border-[#E2E8EE] bg-[#F5F8FA] px-2 py-0.5 font-mono font-semibold text-[#102B43]">
+              <span className="rounded border border-white/[0.08] bg-[#111226] px-2 py-0.5 font-mono font-semibold text-white">
                 L{timelineData.escalation_level} · {timelineData.current_owner_role}
               </span>
               {timelineData.human_intervention_required && (
-                <span className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-0.5 font-semibold text-[#C6284B]">
+                <span className="inline-flex items-center gap-1 rounded border border-rose-500/35 bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-300">
                   <AlertTriangle className="h-3 w-3" />
                   HUMAN_INTERVENTION_REQUIRED
                 </span>
@@ -292,15 +292,15 @@ export default function LinkedTasksCard({ grievanceId, sourceText = "", canEdit 
             {timelineData.timeline.map((evt) => (
               <li
                 key={evt.event_id}
-                className="rounded-lg border border-[#E2E8EE] bg-[#F5F8FA]/60 px-3 py-2 text-xs"
+                className="rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[#102B43]">{evt.type}</span>
-                  <span className="font-mono text-[10px] text-[#667786]">
+                  <span className="font-semibold text-white">{evt.type}</span>
+                  <span className="font-mono text-[10px] text-slate-400">
                     {new Date(evt.timestamp).toLocaleString()}
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-[#172B3A]">{evt.reason}</p>
+                <p className="mt-1 text-[11px] text-slate-200">{evt.reason}</p>
               </li>
             ))}
           </ol>

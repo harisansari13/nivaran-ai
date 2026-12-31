@@ -5,19 +5,23 @@ import { EASE_SMOOTH, SPRING_SNAPPY } from "../../lib/motion";
 export const CIVIC_EASE = EASE_SMOOTH;
 
 /**
- * Clean pill navbar using Deep Slate Navy (#0F2942) active pill and animated icon hooks.
+ * Cosmic Dark pill navbar with gradient active highlight.
  */
-export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
+export function SpotlightNavbar({ tabs, activeTab, onSelect, borderless = false }) {
   return (
     <nav
       aria-label="Primary Workspace Navigation"
-      className="relative flex flex-wrap items-center gap-1 rounded-full border border-[#0F2942]/20 bg-[#F1F5F9] p-1"
+      className={`relative flex flex-nowrap items-center gap-1 rounded-full p-1 ${
+        borderless
+          ? "border border-transparent bg-transparent"
+          : "border border-white/10 bg-white/[0.04]"
+      }`}
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
         const iconClass = `shrink-0 ${
-          isActive ? "text-white" : "text-[#0F2942]/80"
+          isActive ? "text-white" : "text-slate-400"
         }`;
 
         return (
@@ -29,14 +33,14 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
             className={`relative z-10 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-normal transition-colors duration-150 ${
               isActive
                 ? "text-white"
-                : "text-[#0F2942] hover:text-[#0F2942]"
+                : "text-slate-300 hover:text-white"
             }`}
           >
             {isActive && (
               <motion.span
                 layoutId="nav-active-pill"
                 transition={SPRING_SNAPPY}
-                className="absolute inset-0 -z-10 rounded-full bg-[#0F2942] shadow-sm"
+                className="absolute inset-0 -z-10 rounded-full border border-white/15 bg-white/[0.12] shadow-[0_0_18px_rgba(168,85,247,0.22)]"
               />
             )}
             {tab.renderIcon ? (
@@ -48,11 +52,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
             {tab.badge !== undefined && tab.badge !== null ? (
               <span
                 title={tab.badgeTitle || "Pending items"}
-                className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                  isActive
-                    ? "border-white/25 bg-white/20 text-white"
-                    : "border-[#0F2942]/20 bg-white text-[#0F2942]"
-                }`}
+                className="rounded-full border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white"
               >
                 {tab.badge}
               </span>
@@ -60,9 +60,7 @@ export function SpotlightNavbar({ tabs, activeTab, onSelect }) {
               <span
                 title={tab.badgeTitle || "Sign in to view pending reviews"}
                 aria-label={tab.badgeTitle || "Officer sign-in required"}
-                className={`h-2 w-2 rounded-full ${
-                  isActive ? "bg-[#DCEBF3]" : "bg-[#DCEBF3] ring-1 ring-[#0F2942]/30"
-                }`}
+                className="h-2 w-2 rounded-full bg-violet-400 ring-1 ring-white/30"
               />
             ) : null}
           </button>
@@ -93,16 +91,16 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-2 rounded-full border border-[#DCEBF3] bg-[#DCEBF3]/35 px-3.5 py-1.5 text-xs font-semibold text-[#0F2942] shadow-2xs transition-colors duration-150 hover:bg-[#DCEBF3]/55"
+        className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-slate-100 transition-colors duration-150 hover:border-purple-400/40 hover:bg-white/[0.1]"
         title={`${modelLabel} · ${dbLabel}`}
       >
         <span className="relative flex h-2 w-2 shrink-0">
           {isHealthy && (
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0D7A5F] opacity-75" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
           )}
           <span
             className={`relative inline-flex h-2 w-2 rounded-full ${
-              isHealthy ? "bg-[#0D7A5F]" : "bg-[#B45309]"
+              isHealthy ? "bg-emerald-400" : "bg-amber-400"
             }`}
           />
         </span>
@@ -117,8 +115,8 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-                    className="font-mono font-bold tabular-nums"
+                    transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+                    className="font-mono font-bold tabular-nums text-white"
                   >
                     {activeReviewCount}
                   </motion.strong>
@@ -138,7 +136,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
-            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-[#0F2942]/20 bg-white px-3 py-1.5 text-[11px] font-medium text-[#0F2942] shadow-md"
+            className="pointer-events-none absolute right-0 top-full z-40 mt-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#0E0F21] px-3 py-1.5 text-xs font-medium text-slate-200 shadow-xl"
           >
             {modelLabel} · {dbLabel}
             {health?.langfuse_enabled ? " · Langfuse" : ""}
@@ -150,7 +148,7 @@ export function DynamicIslandStatus({ health, activeReviewCount }) {
 }
 
 /**
- * Civic Royal Blue primary CTAs + Velour/Semantic Emerald resolve + Slate/White secondary controls.
+ * Cosmic Dark shared button primitive.
  */
 export function DisplacementButton({
   children,
@@ -161,27 +159,27 @@ export function DisplacementButton({
 }) {
   const variants = {
     primary:
-      "bg-[#102B43] hover:bg-[#163A59] text-white border border-[#102B43] font-semibold",
+      "cosmic-gradient-btn border border-white/15 font-semibold",
     emerald:
-      "bg-[#0A6651] hover:bg-[#084F3F] text-white border border-[#0A6651] font-semibold",
+      "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 font-semibold",
     accent:
-      "bg-[#0A6651] hover:bg-[#084F3F] text-white border border-[#0A6651] font-semibold",
+      "cosmic-gradient-btn border border-white/15 font-semibold",
     slate:
-      "bg-[#102B43] hover:bg-[#163A59] text-white border border-[#102B43] font-semibold",
+      "bg-white/10 hover:bg-white/15 text-white border border-white/15 font-semibold",
     secondary:
-      "bg-white text-[#102B43] border border-[#CBD5E1] hover:border-[#102B43]/50 hover:bg-[#F5F8FA] font-semibold",
+      "bg-[#14152B] text-slate-200 border border-white/12 hover:border-purple-400/45 hover:bg-[#1B1C38] hover:text-white font-semibold",
     cyan:
-      "bg-[#F5F8FA] text-[#102B43] border border-[#CBD5E1] hover:bg-[#E2E8EE]/60 font-semibold",
+      "bg-violet-500/15 text-violet-200 border border-violet-500/35 hover:bg-violet-500/25 font-semibold",
     danger:
-      "bg-[#BE123C] text-white border border-[#BE123C] hover:bg-rose-800 font-semibold",
+      "bg-rose-500/80 text-white border border-rose-400/50 hover:bg-rose-500 font-semibold",
     dangerOutline:
-      "bg-rose-50 text-[#BE123C] border border-rose-300 hover:bg-rose-100 hover:border-rose-400 font-semibold",
+      "bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 font-semibold",
   };
 
   return (
     <button
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6651]/45 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold tracking-normal transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400/60 focus-visible:ring-offset-1 focus-visible:ring-offset-[#060611] disabled:cursor-not-allowed disabled:opacity-50 ${
         variants[variant] || variants.primary
       } ${className}`}
       {...props}
@@ -192,13 +190,13 @@ export function DisplacementButton({
 }
 
 /**
- * Calm neutral skeleton placeholder to prevent layout shift while data loads.
+ * Calm dark skeleton placeholder.
  */
 export function SkeletonBlock({ className = "h-4 w-full" }) {
   return (
     <div
       aria-hidden="true"
-      className={`animate-pulse rounded-md bg-[#E2E8EE]/70 ${className}`}
+      className={`animate-pulse rounded-md bg-white/[0.08] ${className}`}
     />
   );
 }
@@ -235,7 +233,7 @@ export function KineticLoader({ label = "Processing" }) {
 }
 
 /**
- * High-contrast Semantic Status Badge (#15803D resolved, #B45309 SLA warning, #BE123C sensitive).
+ * Dark-mode safe semantic status badge.
  */
 export function StatusBadge({ status, icon: Icon }) {
   const s = (status || "").toUpperCase();
@@ -258,49 +256,49 @@ export function StatusBadge({ status, icon: Icon }) {
     AUTO_RESOLVED: "AI Proposed Resolution — Awaiting Verification",
   };
   const styles = {
-    PROPOSED_RESOLUTION: "bg-[#DCEBF3]/35 text-[#0F2942] border-[#94BCCF]",
-    AUTO_RESOLVED: "bg-[#DCEBF3]/35 text-[#0F2942] border-[#94BCCF]",
-    RESOLVED: "bg-[#0D7A5F]/10 text-[#0D7A5F] border-[#0D7A5F]/35",
-    VERIFIED_RESOLVED: "bg-[#0D7A5F] text-white border-[#0D7A5F]",
-    DISPATCHED: "bg-[#0D7A5F]/10 text-[#0D7A5F] border-[#0D7A5F]/35",
-    HUMAN_REVIEW: "bg-amber-50 text-[#B45309] border-amber-300",
-    DISPUTED_REOPENED: "bg-rose-50 text-[#BE123C] border-rose-300",
-    SENSITIVE: "bg-rose-50 text-[#BE123C] border-rose-300",
-    "IDENTITY HIDDEN": "bg-rose-50 text-[#BE123C] border-rose-300",
-    IN_PROGRESS: "bg-[#DCEBF3]/35 text-[#0F2942] border-[#94BCCF]",
-    QUEUED: "bg-[#DCEBF3]/35 text-[#0F2942] border-[#94BCCF]",
-    RECEIVED: "bg-[#DCEBF3]/35 text-[#0F2942] border-[#94BCCF]",
-    PROCESSING: "bg-[#DCEBF3]/35 text-[#0F2942] border-[#94BCCF]",
-    OPEN: "bg-[#0F2942]/8 text-[#0F2942] border-[#0F2942]/20",
+    PROPOSED_RESOLUTION: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    AUTO_RESOLVED: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    RESOLVED: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    VERIFIED_RESOLVED: "bg-emerald-500/20 text-emerald-200 border-emerald-400/40",
+    DISPATCHED: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    HUMAN_REVIEW: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    DISPUTED_REOPENED: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+    SENSITIVE: "bg-violet-500/15 text-violet-300 border-violet-500/35",
+    "IDENTITY HIDDEN": "bg-rose-500/15 text-rose-300 border-rose-500/30",
+    IN_PROGRESS: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    QUEUED: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    RECEIVED: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    PROCESSING: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    OPEN: "bg-white/[0.08] text-slate-200 border-white/15",
   };
   const dotColors = {
-    PROPOSED_RESOLUTION: "bg-[#0D7A5F]",
-    AUTO_RESOLVED: "bg-[#0D7A5F]",
-    RESOLVED: "bg-[#0D7A5F]",
-    VERIFIED_RESOLVED: "bg-white",
-    DISPATCHED: "bg-[#0D7A5F]",
-    HUMAN_REVIEW: "bg-[#B45309]",
-    DISPUTED_REOPENED: "bg-[#BE123C]",
-    SENSITIVE: "bg-[#BE123C]",
-    "IDENTITY HIDDEN": "bg-[#BE123C]",
-    IN_PROGRESS: "bg-[#0F2942]",
-    QUEUED: "bg-[#0F2942]",
-    RECEIVED: "bg-[#0F2942]",
-    PROCESSING: "bg-[#0F2942]",
-    OPEN: "bg-[#0F2942]/60",
+    PROPOSED_RESOLUTION: "bg-violet-400",
+    AUTO_RESOLVED: "bg-violet-400",
+    RESOLVED: "bg-emerald-400",
+    VERIFIED_RESOLVED: "bg-emerald-300",
+    DISPATCHED: "bg-emerald-400",
+    HUMAN_REVIEW: "bg-amber-400",
+    DISPUTED_REOPENED: "bg-rose-400",
+    SENSITIVE: "bg-violet-400",
+    "IDENTITY HIDDEN": "bg-rose-400",
+    IN_PROGRESS: "bg-amber-400",
+    QUEUED: "bg-violet-400",
+    RECEIVED: "bg-violet-400",
+    PROCESSING: "bg-violet-400",
+    OPEN: "bg-slate-400",
   };
 
   return (
     <span
       title={titles[s] || undefined}
       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold tracking-normal tabular-nums ${
-        styles[s] || "border-[#0F2942]/20 bg-[#F1F5F9] text-[#0F2942]"
+        styles[s] || "border-white/15 bg-white/[0.06] text-slate-200"
       }`}
     >
       {Icon ? (
         <Icon className="h-3 w-3 shrink-0" />
       ) : (
-        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-[#0F2942]/60"}`} />
+        <span className={`h-1.5 w-1.5 rounded-full ${dotColors[s] || "bg-slate-400"}`} />
       )}
       {labels[s] || formatStatusLabel(status)}
     </span>
@@ -308,52 +306,37 @@ export function StatusBadge({ status, icon: Icon }) {
 }
 
 /**
- * Clean Page Header Banner used on Officer Panel and Map & Logs views.
+ * Cosmic Dark Page Header Banner.
  */
 export function PageHeaderBanner({
   icon: Icon,
   titleLead,
   titleAccent,
-  subtitle,
   rightSlot,
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-      className="relative overflow-hidden rounded-2xl border border-[#E2E8EE] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,43,67,0.04)] sm:px-6 sm:py-5"
-    >
+    <div className="relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#0E0F21]/90 px-5 py-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
       <div
         aria-hidden="true"
-        className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-[#10866B]"
+        className="pointer-events-none absolute inset-y-0 left-0 w-1"
+        style={{
+          background: "linear-gradient(180deg, #A855F7 0%, #EC4899 52%, #FDBA74 100%)",
+        }}
       />
-      <div className="relative flex flex-col gap-4 pl-2 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-4 sm:items-center">
-          {Icon && (
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F2942] text-white shadow-sm">
-              <Icon className="h-5 w-5" />
-            </div>
-          )}
-          <div>
-            <h2 className="font-display text-2xl font-bold leading-tight tracking-[-0.02em] text-[#0F2942] sm:text-[28px]">
-              {titleLead}{" "}
-              <span className="text-[#0D7A5F]">{titleAccent}</span>
-            </h2>
-            {subtitle && (
-              <p className="mt-1 text-sm font-medium text-[#0F2942]/75">
-                {subtitle}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {rightSlot && (
-          <div className="relative flex shrink-0 items-center self-start lg:self-center">
-            {rightSlot}
+      <div className="flex items-center gap-3 pl-2">
+        {Icon && (
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.08] text-white">
+            <Icon className="h-5 w-5" />
           </div>
         )}
+        <h2 className="font-display text-2xl font-extrabold leading-tight tracking-[-0.02em] text-white">
+          {titleLead}{" "}
+          {titleAccent && (
+            <span className="cosmic-gradient-text">{titleAccent}</span>
+          )}
+        </h2>
       </div>
-    </motion.div>
+      {rightSlot && <div className="flex flex-wrap items-center gap-2.5">{rightSlot}</div>}
+    </div>
   );
 }

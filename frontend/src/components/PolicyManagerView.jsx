@@ -70,16 +70,16 @@ export default function PolicyManagerView() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8EE] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,43,67,0.04)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0E0F21] px-5 py-4 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.65)]">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#102B43] font-mono text-xs font-bold text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-600 font-mono text-xs font-bold text-white">
             {policy?.version || "V1"}
           </span>
           <div>
-            <h3 className="font-display text-base font-semibold text-[#102B43]">
+            <h3 className="font-display text-base font-semibold text-white">
               Live Policy &amp; Schema Manager
             </h3>
-            <p className="text-xs text-[#667786]">
+            <p className="text-xs text-slate-400">
               Apply versioned policy updates live with zero restart, strict validation, and idempotent migration.
             </p>
           </div>
@@ -87,7 +87,7 @@ export default function PolicyManagerView() {
         <button
           type="button"
           onClick={() => load(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] px-3 text-xs font-semibold text-[#102B43] hover:bg-white"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111226] px-3 text-xs font-semibold text-white hover:bg-[#1B1E3B]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </button>
@@ -97,8 +97,8 @@ export default function PolicyManagerView() {
         <div
           className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
             feedback.type === "err"
-              ? "border-rose-200 bg-rose-50 text-[#C6284B]"
-              : "border-[#10866B]/30 bg-[#10866B]/10 text-[#10866B]"
+              ? "border-rose-500/30 bg-rose-500/15 text-rose-300"
+              : "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
           }`}
         >
           {feedback.type === "err" ? (
@@ -111,10 +111,10 @@ export default function PolicyManagerView() {
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-xl border border-[#E2E8EE] bg-white p-5">
-          <div className="flex items-center gap-2 border-b border-[#E2E8EE] pb-3">
-            <ShieldCheck className="h-4 w-4 text-[#10866B]" />
-            <h4 className="font-display text-sm font-semibold text-[#102B43]">
+        <section className="rounded-xl border border-white/[0.08] bg-[#0E0F21] p-5">
+          <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
+            <ShieldCheck className="h-4 w-4 text-emerald-300" />
+            <h4 className="font-display text-sm font-semibold text-white">
               Activate Valid Policy Bundles (Ordered)
             </h4>
           </div>
@@ -125,7 +125,7 @@ export default function PolicyManagerView() {
                 type="button"
                 disabled={Boolean(busy)}
                 onClick={() => handleApply(ver)}
-                className="rounded-lg bg-[#102B43] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#163A59] disabled:opacity-50"
+                className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
               >
                 {busy === ver ? `Applying ${ver}...` : `Apply ${ver}`}
               </button>
@@ -134,20 +134,20 @@ export default function PolicyManagerView() {
               type="button"
               disabled={Boolean(busy)}
               onClick={handleReapply}
-              className="rounded-lg border border-[#10866B]/40 bg-[#10866B]/10 px-4 py-2 text-xs font-semibold text-[#10866B] transition-colors hover:bg-[#10866B] hover:text-white disabled:opacity-50"
+              className="rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-600 hover:text-white disabled:opacity-50"
             >
               {busy === "reapply" ? "Checking..." : "Re-apply Active (Idempotency)"}
             </button>
           </div>
-          <p className="mt-3 text-[11px] text-[#667786]">
-            Active Version: <strong className="font-mono text-[#102B43]">{policy?.version || "V1"}</strong> · Departments:{" "}
-            <strong className="font-mono text-[#102B43]">
+          <p className="mt-3 text-[11px] text-slate-400">
+            Active Version: <strong className="font-mono text-white">{policy?.version || "V1"}</strong> · Departments:{" "}
+            <strong className="font-mono text-white">
               {Array.isArray(policy?.departments)
                 ? policy.departments.length
                 : Object.keys(policy?.departments || {}).length}
             </strong>{" "}
             · Categories:{" "}
-            <strong className="font-mono text-[#102B43]">
+            <strong className="font-mono text-white">
               {Array.isArray(policy?.categories)
                 ? policy.categories.length
                 : Object.keys(policy?.categories || {}).length}
@@ -155,10 +155,10 @@ export default function PolicyManagerView() {
           </p>
         </section>
 
-        <section className="rounded-xl border border-[#E2E8EE] bg-white p-5">
-          <div className="flex items-center gap-2 border-b border-[#E2E8EE] pb-3">
-            <FileWarning className="h-4 w-4 text-[#D97706]" />
-            <h4 className="font-display text-sm font-semibold text-[#102B43]">
+        <section className="rounded-xl border border-white/[0.08] bg-[#0E0F21] p-5">
+          <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
+            <FileWarning className="h-4 w-4 text-amber-300" />
+            <h4 className="font-display text-sm font-semibold text-white">
               Invalid Policy Rejection Checks (invalid_V3)
             </h4>
           </div>
@@ -166,10 +166,10 @@ export default function PolicyManagerView() {
             {INVALID_CASES.map((ic) => (
               <div
                 key={ic.file}
-                className="rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] p-2.5 text-xs"
+                className="rounded-lg border border-white/[0.08] bg-[#111226] p-2.5 text-xs"
               >
-                <div className="font-mono font-semibold text-[#102B43]">{ic.file}</div>
-                <div className="mt-0.5 text-[11px] text-[#667786]">{ic.desc}</div>
+                <div className="font-mono font-semibold text-white">{ic.file}</div>
+                <div className="mt-0.5 text-[11px] text-slate-400">{ic.desc}</div>
               </div>
             ))}
           </div>

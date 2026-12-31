@@ -102,29 +102,29 @@ export default function SimulatedClockBar({ onClockChange }) {
     : "Loading...";
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8EE] bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(16,43,67,0.04)]">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0E0F21] px-4 py-2.5 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.65)]">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F5F8FA] text-[#102B43]">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#111226] text-white">
           <Clock className="h-3.5 w-3.5" />
         </span>
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#667786]">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               Simulated Clock
             </span>
             {clock?.is_simulated && (
-              <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#D97706]">
+              <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
                 +{clock.offset_hours}h
               </span>
             )}
           </div>
-          <div className="font-mono text-xs font-semibold tabular-nums text-[#102B43]">
+          <div className="font-mono text-xs font-semibold tabular-nums text-white">
             {formatted}
           </div>
         </div>
         {notice && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[#E2E8EE] bg-[#F5F8FA] px-2.5 py-1 text-[11px] font-medium text-[#172B3A]">
-            <ShieldAlert className="h-3 w-3 text-[#10866B]" />
+          <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#111226] px-2.5 py-1 text-[11px] font-medium text-slate-200">
+            <ShieldAlert className="h-3 w-3 text-emerald-300" />
             {notice}
           </span>
         )}
@@ -141,7 +141,7 @@ export default function SimulatedClockBar({ onClockChange }) {
             type="button"
             disabled={busy}
             onClick={() => handleAdvance({ hours: btn.hours, days: btn.days })}
-            className="h-8 rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] px-2.5 font-mono text-[11px] font-semibold text-[#102B43] transition-colors hover:border-[#10866B] hover:bg-white disabled:opacity-50"
+            className="h-8 rounded-lg border border-white/[0.08] bg-[#111226] px-2.5 font-mono text-[11px] font-semibold text-white transition-colors hover:border-emerald-500/50 hover:bg-[#1B1E3B] disabled:opacity-50"
           >
             {btn.label}
           </button>
@@ -150,7 +150,7 @@ export default function SimulatedClockBar({ onClockChange }) {
           type="button"
           disabled={busy}
           onClick={handleRunCheck}
-          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#102B43] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[#163A59] disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1 rounded-lg bg-violet-600 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
         >
           <Play className="h-3 w-3" />
           Run SLA Check
@@ -159,16 +159,16 @@ export default function SimulatedClockBar({ onClockChange }) {
           type="button"
           disabled={busy}
           onClick={handleSilenceCheck}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8EE] bg-[#F5F8FA] px-2.5 text-xs font-semibold text-[#102B43] transition-colors hover:border-[#10866B] hover:bg-white disabled:opacity-50"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111226] px-2.5 text-xs font-semibold text-white transition-colors hover:border-emerald-500/50 hover:bg-[#1B1E3B] disabled:opacity-50"
         >
-          <Bell className="h-3.5 w-3.5 text-[#10866B]" />
+          <Bell className="h-3.5 w-3.5 text-emerald-300" />
           Check Silent Citizens
         </button>
         <button
           type="button"
           disabled={busy || !clock?.is_simulated}
           onClick={handleReset}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#102B43] transition-colors hover:border-[#102B43] hover:bg-[#F5F8FA] disabled:border-[#E2E8EE] disabled:text-[#667786] disabled:opacity-65"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-[#0E0F21] px-2.5 text-xs font-semibold text-white transition-colors hover:border-purple-400/50 hover:bg-[#111226] disabled:border-white/[0.08] disabled:text-slate-400 disabled:opacity-65"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Reset

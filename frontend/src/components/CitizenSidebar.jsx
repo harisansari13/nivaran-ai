@@ -27,28 +27,28 @@ function getStatusBadgeMeta(rawStatus) {
   if (["RESOLVED", "VERIFIED_RESOLVED", "AUTO_RESOLVED", "CLOSED"].includes(s)) {
     return {
       label: "Resolved",
-      dot: "bg-[#10B981]",
-      pill: "text-[#047857] bg-[#ECFDF5] border-[#A7F3D0]",
+      dot: "bg-emerald-400",
+      pill: "text-emerald-300 bg-emerald-500/15 border-emerald-500/30",
     };
   }
   if (["DISPUTED_REOPENED", "ESCALATED", "LOOP_ESCALATED"].includes(s)) {
     return {
       label: "Escalated",
-      dot: "bg-[#BE123C]",
-      pill: "text-[#BE123C] bg-rose-50 border-rose-200",
+      dot: "bg-rose-400",
+      pill: "text-rose-300 bg-rose-500/15 border-rose-500/30",
     };
   }
   if (["HUMAN_REVIEW", "IN_PROGRESS", "PROPOSED_RESOLUTION", "OPEN"].includes(s)) {
     return {
       label: "In Review",
-      dot: "bg-[#D97706]",
-      pill: "text-[#92400E] bg-amber-50 border-amber-200",
+      dot: "bg-amber-400",
+      pill: "text-amber-300 bg-amber-500/15 border-amber-500/30",
     };
   }
   return {
     label: "Submitted",
-    dot: "bg-[#0F2942]",
-    pill: "text-[#0F2942] bg-[#F1F5F9] border-[#CBD5E1]",
+    dot: "bg-violet-400",
+    pill: "text-violet-300 bg-violet-500/15 border-violet-500/30",
   };
 }
 
@@ -87,17 +87,16 @@ export default function CitizenSidebar({
   };
 
   const sidebarBody = (
-    <div className="flex h-full flex-col bg-[#F8FAFC] text-[#0F2942]">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#E2E8EE] px-3 py-3">
-        <span className="text-xs font-bold tracking-tight text-[#0F2942]">
+    <div className="flex h-full flex-col bg-[#090A17] text-slate-100">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-3">
+        <span className="text-xs font-bold tracking-tight text-white">
           My Complaints
         </span>
         <button
           type="button"
           onClick={onCollapseDesktop}
           aria-label="Collapse complaints sidebar"
-          className="hidden h-7 w-7 items-center justify-center rounded-md text-[#475569] transition-colors hover:bg-[#E2E8EE]/70 hover:text-[#0F2942] lg:inline-flex"
+          className="hidden h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white lg:inline-flex"
         >
           <PanelLeftClose className="h-4 w-4" />
         </button>
@@ -105,13 +104,12 @@ export default function CitizenSidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="Close complaints drawer"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#475569] transition-colors hover:bg-[#E2E8EE]/70 hover:text-[#0F2942] lg:hidden"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Primary CTA & Search */}
       <div className="space-y-2.5 px-3 pt-3">
         <button
           type="button"
@@ -119,45 +117,41 @@ export default function CitizenSidebar({
             onNewComplaint?.();
             onCloseMobile?.();
           }}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-3 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#173B5E]"
+          className="cosmic-gradient-btn flex h-10 w-full items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-white transition-all duration-150"
         >
           <Plus className="h-4 w-4" />
           New Complaint
         </button>
 
         <form onSubmit={handleSearchSubmit} className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             aria-label="Search GRV ID or issue"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search GRV ID or issue..."
-            className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white pl-8 pr-3 text-xs text-[#0F2942] placeholder:text-[#64748B] focus:border-[#10B981] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
+            className="h-9 w-full rounded-lg border border-white/10 bg-[#0E0F21] pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-purple-400/50 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
           />
         </form>
       </div>
 
-      {/* History List */}
       <div className="mt-3 flex-1 space-y-1.5 overflow-y-auto px-2.5 pb-3">
-        {/* Extension 05: Pending Offline Queued Submissions */}
         {offlineOutbox.length > 0 && (
           <div className="mb-2 space-y-1.5">
-            <p className="px-1.5 text-xs font-semibold text-[#92400E]">
+            <p className="px-1.5 text-xs font-semibold text-amber-300">
               Pending Sync ({offlineOutbox.length})
             </p>
             {offlineOutbox.map((item, idx) => (
               <div
                 key={item.idempotency_key || idx}
-                className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-xs"
+                className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#92400E]">
-                    <WifiOff className="h-3 w-3 shrink-0" />
-                    Offline Queued
-                  </span>
-                </div>
-                <p className="mt-1 truncate text-xs text-[#78350F]">
+                <span className="inline-flex items-center gap-1 font-semibold text-amber-300">
+                  <WifiOff className="h-3 w-3 shrink-0" />
+                  Offline Queued
+                </span>
+                <p className="mt-1 truncate text-xs text-amber-100/85">
                   {item.payload?.complaint_text || "Queued civic complaint"}
                 </p>
               </div>
@@ -166,9 +160,9 @@ export default function CitizenSidebar({
         )}
 
         {filteredTickets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#CBD5E1] bg-white/70 px-4 py-8 text-center">
-            <FileText className="h-5 w-5 text-[#94A3B8]" />
-            <p className="mt-2 text-xs font-medium text-[#475569]">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-white/[0.02] px-4 py-8 text-center">
+            <FileText className="h-5 w-5 text-slate-500" />
+            <p className="mt-2 text-xs font-medium text-slate-400">
               {search.trim()
                 ? "No matching tickets. Press Enter to track this GRV ID."
                 : "Your filed complaints will appear here"}
@@ -188,23 +182,23 @@ export default function CitizenSidebar({
                 }}
                 className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors duration-150 ${
                   isSelected
-                    ? "border-[#0F2942]/25 bg-white shadow-sm"
-                    : "border-transparent hover:border-[#E2E8EE] hover:bg-white/80"
+                    ? "border-purple-400/40 bg-violet-500/15"
+                    : "border-transparent hover:border-white/10 hover:bg-white/[0.05]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-xs font-semibold text-[#0F2942] tabular-nums">
+                  <span className="truncate font-mono text-xs font-semibold text-white tabular-nums">
                     {t.grievance_id}
                   </span>
-                  <span className="shrink-0 text-xs text-[#64748B]">
+                  <span className="shrink-0 text-xs text-slate-500">
                     {formatRelativeTime(t.createdAt)}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-xs text-[#334155]">
+                <p className="mt-1 truncate text-xs text-slate-300">
                   {t.summary || t.category || "Civic grievance"}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="truncate rounded bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-medium text-[#475569]">
+                  <span className="truncate rounded bg-white/[0.07] px-1.5 py-0.5 text-xs font-medium text-slate-300">
                     {t.taluka || t.category || "Nanded"}
                   </span>
                   <span
@@ -220,44 +214,41 @@ export default function CitizenSidebar({
         )}
       </div>
 
-      {/* Sidebar Footer */}
-      <div className="border-t border-[#E2E8EE] bg-white px-3 py-3 text-xs">
+      <div className="border-t border-white/[0.08] bg-[#0B0C1C] px-3 py-3 text-xs">
         {hasDraft && (
-          <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 font-medium text-[#92400E]">
-            <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+          <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/15 px-2.5 py-1.5 font-medium text-amber-300">
+            <span className="h-2 w-2 rounded-full bg-amber-400" />
             Unfinished draft saved
           </div>
         )}
-        <p className="font-semibold text-[#0F2942]">Nanded District</p>
-        <p className="text-[#64748B]">Zero-Login Citizen Portal</p>
+        <p className="font-semibold text-white">Nanded District</p>
+        <p className="text-slate-400">Zero-Login Citizen Portal</p>
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Desktop Collapsible Sidebar */}
       {isOpen && (
         <aside
           aria-label="Citizen Problem History"
-          className="hidden h-[calc(100vh-5.5rem)] w-[272px] shrink-0 overflow-hidden rounded-2xl border border-[#E2E8EE] lg:sticky lg:top-[80px] lg:block"
+          className="hidden h-[calc(100vh-5.5rem)] w-[272px] shrink-0 overflow-hidden rounded-2xl border border-white/[0.08] lg:sticky lg:top-[76px] lg:block"
         >
           {sidebarBody}
         </aside>
       )}
 
-      {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <button
             type="button"
             aria-label="Close drawer backdrop"
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-[#0F2942]/35 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/65 backdrop-blur-[2px]"
           />
           <aside
             aria-label="Citizen Problem History Drawer"
-            className="relative z-10 h-full w-[280px] max-w-[85vw] border-r border-[#E2E8EE] shadow-xl"
+            className="relative z-10 h-full w-[280px] max-w-[85vw] border-r border-white/10 shadow-2xl"
           >
             {sidebarBody}
           </aside>

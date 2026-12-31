@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Home, LayoutDashboard, Lock, Menu, X } from "lucide-react";
+import { Home, LayoutDashboard, Lock, Menu, Send, X } from "lucide-react";
 import {
   API_BASE_URL,
   api,
@@ -10,18 +10,29 @@ import {
   onUnauthorized,
 } from "./api";
 import CitizenPortal from "./components/CitizenPortal";
+import EntranceReveal from "./components/EntranceReveal";
 import { FolderIcon } from "./components/FolderIcon";
 import LandingPage from "./components/LandingPage";
 import OfficerDashboard from "./components/OfficerDashboard";
 import TraceModal from "./components/TraceModal";
 import { SpotlightNavbar } from "./components/ui/Primitives";
-import { EASE_SMOOTH, TAB_PAGE_VARIANTS } from "./lib/motion";
+import { TAB_PAGE_VARIANTS } from "./lib/motion";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("home");
+  const [showEntrance, setShowEntrance] = useState(true);
+  const handleEntranceComplete = useCallback(() => setShowEntrance(false), []);
   const [initialTrackId, setInitialTrackId] = useState("");
   const [folderAnimKey, setFolderAnimKey] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navScrolled, setNavScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setNavScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [authUser, setAuthUser] = useState(() => getStoredUser());
   const [health, setHealth] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -144,11 +155,7 @@ export default function App() {
     : null;
 
   const citizenNavTabs = [
-    {
-      id: "home",
-      label: "Home",
-      icon: Home,
-    },
+    { id: "home", label: "Home", icon: Home },
     {
       id: "citizen",
       label: "Instant Complaint",
@@ -164,9 +171,7 @@ export default function App() {
     label: authUser ? "Officer Panel" : "Officer Login",
     badge: activeOfficerQueueCount,
     badgeDot: !authUser,
-    badgeTitle: authUser
-      ? "Pending officer reviews"
-      : "Officer sign-in required",
+    badgeTitle: authUser ? "Pending officer reviews" : "Officer sign-in required",
     icon: authUser ? LayoutDashboard : Lock,
   };
 
@@ -182,98 +187,105 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-[#172B3A]">
-        <header className="sticky top-0 z-30 w-full border-b border-[#E2E8EE] bg-white/95 backdrop-blur-sm">
-          <div className="mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
+      {showEntrance && <EntranceReveal onComplete={handleEntranceComplete} />}
+      <div className="civic-canvas-bg flex min-h-screen w-full flex-col text-slate-100">
+        {/* Fixed Top Header — Open 3-Col Grid at scrollY=0, Compact Floating Capsule on Scroll */}
+        <header className="fixed left-0 right-0 top-0 z-50 transition-all duration-300 ease-out">
+          <div
+            className={`mx-auto transition-all duration-300 ease-out ${
+              navScrolled
+                ? "mt-3 flex w-fit max-w-4xl items-center gap-3 rounded-full border border-white/12 bg-[#0B0C1C]/85 px-3 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+                : "flex h-16 w-full max-w-7xl items-center justify-between border-b border-white/[0.06] bg-[#060611]/70 px-4 backdrop-blur-md sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr]"
+            }`}
+          >
             {/* Left: Brand */}
             <button
               type="button"
               onClick={() => handleSelectTab("home")}
-              className="flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
+              className="flex shrink-0 items-center gap-2.5 justify-self-start whitespace-nowrap text-left transition-opacity hover:opacity-90"
             >
               <img
                 src="/nivaran-logo-icon.png"
                 alt="NivaranAI logo"
-                className="h-9 w-9 shrink-0 object-contain"
+                className="h-8 w-8 shrink-0 rounded-lg object-contain"
               />
               <div className="leading-tight">
-                <h1 className="font-display text-lg font-extrabold tracking-[-0.02em] text-[#0F2942]">
-                  Nivaran<abbr title="Artificial Intelligence" className="no-underline text-[#0A6651]">AI</abbr>
+                <h1 className="font-display text-base font-extrabold tracking-tight text-white">
+                  Nivaran<span className="cosmic-gradient-text">AI</span>
                 </h1>
-                <p className="hidden text-xs font-medium text-[#475569] sm:block">
-                  Nanded District · Civic Redressal
-                </p>
+                {!navScrolled && (
+                  <p className="hidden text-xs font-medium text-slate-400 sm:block">
+                    Nanded District
+                  </p>
+                )}
               </div>
             </button>
 
-            {/* Center (Desktop >= md): Citizen Navigation Only (Uncluttered) */}
-            <div className="hidden items-center md:flex">
+            {/* Center (Desktop >= md): Dead-center pill nav */}
+            <div className="hidden items-center justify-self-center md:flex">
               <SpotlightNavbar
                 tabs={citizenNavTabs}
                 activeTab={activeTab}
                 onSelect={handleSelectTab}
+                borderless={navScrolled}
               />
             </div>
 
-            {/* Far Right (Desktop >= md): Balanced Officer Login / Panel Control */}
-            <div className="hidden shrink-0 items-center md:flex">
-              {activeTab === "officer" ? (
-                <div
-                  aria-current="page"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#E2E8EE] bg-[#F5F8FA] px-4 py-2 text-xs font-semibold tracking-tight text-[#102B43]"
-                >
-                  {authUser ? (
-                    <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-[#0A6651]" />
-                  ) : (
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#475569]" />
-                  )}
-                  <span>{officerNavTab.label}</span>
-                  {activeOfficerQueueCount !== null && activeOfficerQueueCount !== undefined && (
-                    <span className="rounded-full bg-[#E2E8EE] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#102B43]">
-                      {activeOfficerQueueCount}
-                    </span>
-                  )}
-                </div>
-              ) : (
+            {/* Right (Desktop >= md): Officer Panel + Glowing Gradient File Complaint CTA */}
+            <div className="hidden shrink-0 items-center gap-3 justify-self-end md:flex">
+              <button
+                type="button"
+                aria-current={activeTab === "officer" ? "page" : undefined}
+                onClick={() => handleSelectTab("officer")}
+                className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+                  activeTab === "officer"
+                    ? "border-purple-400/45 bg-violet-500/15 text-violet-200"
+                    : "border-white/10 bg-white/[0.05] text-slate-200 hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
+                }`}
+              >
+                {authUser ? (
+                  <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                )}
+                <span>{officerNavTab.label}</span>
+                {activeOfficerQueueCount !== null && activeOfficerQueueCount !== undefined && (
+                  <span className="rounded-full bg-white/15 px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
+                    {activeOfficerQueueCount}
+                  </span>
+                )}
+              </button>
+
+              {activeTab !== "citizen" && (
                 <button
                   type="button"
-                  onClick={() => handleSelectTab("officer")}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#102B43] px-4 text-xs font-semibold tracking-tight text-white transition-colors duration-150 hover:bg-[#163A59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6651]/50 focus-visible:ring-offset-2"
+                  onClick={() => {
+                    setInitialTrackId("");
+                    handleSelectTab("citizen");
+                  }}
+                  className="cosmic-gradient-btn inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-semibold transition-all duration-150"
                 >
-                  {authUser ? (
-                    <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-[#DCEBF3]" />
-                  ) : (
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#DCEBF3]" />
-                  )}
-                  <span>{officerNavTab.label}</span>
-                  {activeOfficerQueueCount !== null && activeOfficerQueueCount !== undefined && (
-                    <span className="rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
-                      {activeOfficerQueueCount}
-                    </span>
-                  )}
+                  <Send className="h-3.5 w-3.5" />
+                  <span>File Complaint</span>
                 </button>
               )}
             </div>
 
-            {/* Right (Mobile < md): Menu Toggle */}
+            {/* Mobile Menu Toggle */}
             <div className="flex items-center md:hidden">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#0F2942]/[0.14] bg-[#F1F5F9] text-[#0F2942] transition-colors duration-150 hover:bg-[#DCEBF3]/30"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-100 transition-colors hover:bg-white/[0.12]"
               >
-                {mobileMenuOpen ? (
-                  <X className="h-4 w-4" />
-                ) : (
-                  <Menu className="h-4 w-4" />
-                )}
+                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
-          {/* Compact Mobile Drawer (< md) */}
+          {/* Mobile Drawer */}
           <AnimatePresence initial={false}>
             {mobileMenuOpen && (
               <motion.nav
@@ -282,8 +294,8 @@ export default function App() {
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-                className="border-t border-[#0F2942]/[0.14] bg-white px-6 py-3 md:hidden"
+                transition={{ duration: 0.16 }}
+                className="mx-auto mt-2 max-w-[1280px] rounded-2xl border border-white/10 bg-[#0B0C1C]/95 p-3 shadow-2xl backdrop-blur-xl md:hidden"
               >
                 <div className="flex flex-col gap-1.5">
                   {mobileNavTabs.map((tab) => {
@@ -293,12 +305,11 @@ export default function App() {
                       <button
                         key={tab.id}
                         type="button"
-                        onMouseEnter={() => tab.onHover?.()}
                         onClick={() => handleSelectTab(tab.id)}
-                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors duration-150 ${
+                        className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors ${
                           isActive
-                            ? "bg-[#0F2942] text-white shadow-sm"
-                            : "bg-[#F1F5F9] text-[#0F2942] hover:bg-[#DCEBF3]/25"
+                            ? "cosmic-gradient-btn text-white"
+                            : "bg-white/[0.05] text-slate-200 hover:bg-white/[0.1]"
                         }`}
                       >
                         <span className="inline-flex items-center gap-2">
@@ -310,21 +321,11 @@ export default function App() {
                           {tab.label}
                         </span>
                         {tab.badge !== undefined && tab.badge !== null ? (
-                          <span
-                            title={tab.badgeTitle || "Pending items"}
-                            className={`rounded-full border px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                              isActive
-                                ? "border-white/25 bg-white/20 text-white"
-                                : "border-[#0F2942]/20 bg-white text-[#0F2942]"
-                            }`}
-                          >
+                          <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
                             {tab.badge}
                           </span>
                         ) : tab.badgeDot ? (
-                          <span
-                            title={tab.badgeTitle || "Pending officer reviews"}
-                            className="h-2 w-2 rounded-full bg-[#DCEBF3] ring-1 ring-[#0F2942]/30"
-                          />
+                          <span className="h-2 w-2 rounded-full bg-violet-400" />
                         ) : null}
                       </button>
                     );
@@ -335,14 +336,14 @@ export default function App() {
           </AnimatePresence>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-6 pt-24 sm:px-6 lg:px-8 lg:pb-8">
           {loadError && (
-            <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-[#BE123C]">
+            <div className="mb-6 flex items-center justify-between rounded-xl border border-rose-500/35 bg-rose-500/15 px-4 py-3 text-xs font-semibold text-rose-200">
               <span>{loadError}</span>
               <button
                 type="button"
                 onClick={refreshAll}
-                className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#BE123C] hover:bg-rose-100"
+                className="rounded-md border border-rose-400/40 bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-500/30"
               >
                 Retry
               </button>
@@ -421,18 +422,18 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        <footer className="w-full border-t border-[#E2E8EE] bg-white">
-          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-2 px-4 py-4 text-xs font-medium text-[#475569] sm:flex-row sm:px-6 lg:px-8">
+        <footer className="w-full border-t border-white/[0.08] bg-[#060611]/90">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-between gap-2 px-4 py-5 text-xs font-medium text-slate-400 sm:flex-row sm:px-6 lg:px-8">
             <div className="flex items-center gap-2">
               <img
                 src="/nivaran-logo-icon.png"
                 alt="NivaranAI"
-                className="h-5 w-5 object-contain"
+                className="h-5 w-5 rounded object-contain"
               />
-              <span className="font-semibold text-[#0F2942]">NivaranAI</span>
+              <span className="font-semibold text-white">NivaranAI</span>
               <span>· Nanded District Civic Redressal Prototype</span>
             </div>
-            <span className="text-xs text-[#475569]">
+            <span className="text-xs text-slate-400">
               Citizen-First AI Governance
             </span>
           </div>
