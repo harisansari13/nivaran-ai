@@ -6,6 +6,10 @@ NivaranAI is a citizen-first grievance intake and officer-workspace platform for
 
 React + Vite + Tailwind power the frontend. FastAPI hosts a five-node LangGraph workflow: `intake_node → rag_cluster_node → policy_gate_node → sla_predictor_node → action_node`. Supabase PostgreSQL is the primary store, with SQLAlchemy SQLite fallback for a fresh machine. Redis is used when available and falls back to bounded in-memory state. Nginx uses `least_conn` across three FastAPI replicas. Langfuse tracing is optional and becomes a no-op when credentials or connectivity are absent.
 
+## Agent observability and Langfuse
+
+Each grievance trace follows `intake_node -> rag_cluster_node -> policy_gate_node -> sla_predictor_node -> action_node`. The live dashboard is [NivaranAI Langfuse traces](https://cloud.langfuse.com/project/cmx9x7bi900dlad0kpn3gzjnp/traces). If Langfuse keys or network access are missing, tracing is swallowed safely and replaced by a no-op tracer; the citizen request still persists.
+
 ## Extension implementation matrix
 
 | Extension | Implementation | Main endpoints | Persisted tables/state | Evaluator demo |
@@ -35,4 +39,5 @@ Supabase (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`) and/or `DATABASE_URL` are opti
 - Source: [`../01_Source_Code/`](../01_Source_Code/)
 - Setup: [`../06_Setup_Instructions/Installation_Guide.md`](../06_Setup_Instructions/Installation_Guide.md)
 - Test data and audit script: [`../04_Test_Cases/Sample_Test_Data/`](../04_Test_Cases/Sample_Test_Data/)
+- Screenshot capture list: [`../03_Demo/Screenshots/SCREENSHOT_CHECKLIST.md`](../03_Demo/Screenshots/SCREENSHOT_CHECKLIST.md)
 - Architecture and security details: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`SECURITY.md`](SECURITY.md), [`SCALABILITY.md`](SCALABILITY.md)
