@@ -1,0 +1,137 @@
+[
+  {
+    "id": "CL01",
+    "category_name": "Roads and Infrastructure",
+    "complaint_text": "Deep potholes on Degloor Bus Stand main road causing bus delays.",
+    "corrective_action_note": "done",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL02",
+    "category_name": "Water Supply",
+    "complaint_text": "Water supply irregular in Vazirabad Nanded since 3 days.",
+    "corrective_action_note": "closed",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL03",
+    "category_name": "Street Lighting and Electricity",
+    "complaint_text": "Streetlights dark along Loha Bypass since 5 nights.",
+    "corrective_action_note": "ok",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL04",
+    "category_name": "Sanitation and Waste",
+    "complaint_text": "Garbage collection bin overflowing in Ardhapur Main Road.",
+    "corrective_action_note": "resolved",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL05",
+    "category_name": "Drainage and Flooding",
+    "complaint_text": "Blocked drainage overflowing with sewage in Cidco Nanded.",
+    "corrective_action_note": "issue resolved",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL06",
+    "category_name": "Water Supply",
+    "complaint_text": "Pipeline leakage wasting drinking water near Mudkhed Junction.",
+    "corrective_action_note": "fixed",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL07",
+    "category_name": "Public Health Services",
+    "complaint_text": "No medicines available at Itwara primary health clinic.",
+    "corrective_action_note": "completed",
+    "work_order_ref": null,
+    "proof_photo_url": null,
+    "expected_adequate": false
+  },
+  {
+    "id": "CL08",
+    "category_name": "Roads and Infrastructure",
+    "complaint_text": "Deep potholes on Degloor Bus Stand main road causing bus delays.",
+    "corrective_action_note": "PWD crew patched 18 potholes with hot-mix bitumen along Degloor Bus Stand approach road and restored two-way flow.",
+    "work_order_ref": "WO-PWD-101",
+    "proof_photo_url": "https://example.org/proof/pwd-101.jpg",
+    "expected_adequate": true
+  },
+  {
+    "id": "CL09",
+    "category_name": "Water Supply",
+    "complaint_text": "Pipeline burst leaking drinking water near Mudkhed Junction.",
+    "corrective_action_note": "Water Supply maintenance team replaced the cracked 4-inch HDPE feeder joint and verified full tap pressure in Ward 2.",
+    "work_order_ref": "WO-WSD-204",
+    "proof_photo_url": "https://example.org/proof/wsd-204.jpg",
+    "expected_adequate": true
+  },
+  {
+    "id": "CL10",
+    "category_name": "Sanitation and Waste",
+    "complaint_text": "Garbage van did not collect household waste in Ardhapur Main Road.",
+    "corrective_action_note": "Sanitation van team cleared accumulated bins along Ardhapur Main Road and restored the morning door-to-door pickup route.",
+    "work_order_ref": "WO-SAN-305",
+    "proof_photo_url": null,
+    "expected_adequate": true
+  },
+  {
+    "id": "CL11",
+    "category_name": "Drainage and Flooding",
+    "complaint_text": "Blocked sewage gutter overflowing in Cidco Sector 2.",
+    "corrective_action_note": "Desilting crew cleared solid blockages across 4 manholes in Cidco Sector 2 and sanitized the adjoining roadside drain.",
+    "work_order_ref": "WO-DRN-412",
+    "proof_photo_url": "https://example.org/proof/drn-412.jpg",
+    "expected_adequate": true
+  },
+  {
+    "id": "CL12",
+    "category_name": "Street Lighting and Electricity",
+    "complaint_text": "Main streetlight pole dark on Loha Bypass.",
+    "corrective_action_note": "Electricity maintenance engineer replaced the damaged LED luminaire and automatic dusk-timer relay on pole 14.",
+    "work_order_ref": "WO-ELC-509",
+    "proof_photo_url": "https://example.org/proof/elc-509.jpg",
+    "expected_adequate": true
+  },
+  {
+    "id": "CL13",
+    "category_name": "Public Health Services",
+    "complaint_text": "Severe mosquito breeding and dengue concern near Hadgaon Market.",
+    "corrective_action_note": "Public Health team conducted thermal fogging across Hadgaon Market lanes and applied larvicide in open stagnation pits.",
+    "work_order_ref": "WO-HLT-611",
+    "proof_photo_url": null,
+    "expected_adequate": true
+  },
+  {
+    "id": "CL14",
+    "category_name": "Food and Civil Supplies",
+    "complaint_text": "Ration shop in Dharmabad Market denied monthly grain quota.",
+    "corrective_action_note": "Food Supply inspector verified the e-POS stock register at Dharmabad shop 12 and ensured grain distribution to all cardholders.",
+    "work_order_ref": "WO-PDS-718",
+    "proof_photo_url": null,
+    "expected_adequate": true
+  },
+  {
+    "id": "CL15",
+    "category_name": "Revenue and Land Records",
+    "complaint_text": "Income certificate delayed for 3 weeks at Umri Tahsil office.",
+    "corrective_action_note": "Naib Tahsildar verified supporting residency documents and issued the signed digital income certificate to the applicant.",
+    "work_order_ref": "WO-REV-822",
+    "proof_photo_url": null,
+    "expected_adequate": true
+  }
+]

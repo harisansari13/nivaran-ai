@@ -1,0 +1,185 @@
+{
+  "media": {
+    "PHO-CBC0CAD9": {
+      "photo_id": "PHO-CBC0CAD9",
+      "filename": "PHO-CBC0CAD9.jpg",
+      "url": "/uploads/PHO-CBC0CAD9.jpg",
+      "sha256": "645014264e1e1114c8ca9ff56e586a452069f5586efb2967008aa7bdd757d770",
+      "dhash": "3539744747464a92",
+      "crop_hashes": [
+        "6d76d7c7cba78f99",
+        "6cf2b3838b4b0fcc",
+        "3b323b2963655347",
+        "d8ee0f969e1e3276"
+      ],
+      "width": 612,
+      "height": 444,
+      "brightness": 153.07,
+      "contrast": 26.73,
+      "exif_summary": {
+        "has_exif": true,
+        "datetime_original": null,
+        "lat": null,
+        "lon": null
+      },
+      "grievance_id": "GRV-2026-8CD194",
+      "role": "before",
+      "uploaded_at": "2026-12-30T01:24:58.139048+00:00"
+    },
+    "PHO-63EF3104": {
+      "photo_id": "PHO-63EF3104",
+      "filename": "PHO-63EF3104.jpg",
+      "url": "/uploads/PHO-63EF3104.jpg",
+      "sha256": "0e73b4c3de33f727c8932b99e86d481cd0c663989ce13a8f9928eaceb3e6f6cd",
+      "dhash": "cf2d396b6fbffccb",
+      "crop_hashes": [
+        "4f6c384d4f373fed",
+        "4e7c39cdceb67b7c",
+        "a667168c26278b9d",
+        "db71939b6ffcda92"
+      ],
+      "width": 673,
+      "height": 455,
+      "brightness": 175.74,
+      "contrast": 36.55,
+      "exif_summary": {
+        "has_exif": false,
+        "datetime_original": null,
+        "lat": null,
+        "lon": null
+      },
+      "grievance_id": "GRV-2026-8CD194",
+      "role": "after",
+      "uploaded_at": "2026-12-30T01:25:03.974823+00:00"
+    },
+    "PHO-429F2DEF": {
+      "photo_id": "PHO-429F2DEF",
+      "filename": "PHO-429F2DEF.jpg",
+      "url": "/uploads/PHO-429F2DEF.jpg",
+      "sha256": "645014264e1e1114c8ca9ff56e586a452069f5586efb2967008aa7bdd757d770",
+      "dhash": "3539744747464a92",
+      "crop_hashes": [
+        "6d76d7c7cba78f99",
+        "6cf2b3838b4b0fcc",
+        "3b323b2963655347",
+        "d8ee0f969e1e3276"
+      ],
+      "width": 612,
+      "height": 444,
+      "brightness": 153.07,
+      "contrast": 26.73,
+      "exif_summary": {
+        "has_exif": true,
+        "datetime_original": null,
+        "lat": null,
+        "lon": null
+      },
+      "grievance_id": "GRV-2026-8CD194",
+      "role": "after",
+      "uploaded_at": "2026-12-30T01:30:09.953195+00:00"
+    },
+    "PHO-7E3C2B03": {
+      "photo_id": "PHO-7E3C2B03",
+      "filename": "PHO-7E3C2B03.png",
+      "url": "/uploads/PHO-7E3C2B03.png",
+      "sha256": "b9cf4028301c12e7525ff01bb5d6c9ea062f7742915ada55c9af1c9fcdadc5d6",
+      "dhash": "0000000000000000",
+      "crop_hashes": [
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "width": 200,
+      "height": 150,
+      "brightness": 77.0,
+      "contrast": 0.0,
+      "exif_summary": {
+        "has_exif": false,
+        "datetime_original": null,
+        "lat": null,
+        "lon": null
+      },
+      "grievance_id": "GRV-SMOKE-IMG",
+      "role": "before",
+      "uploaded_at": "2026-12-30T02:52:14.807722+00:00"
+    },
+    "PHO-DFAA98E0": {
+      "photo_id": "PHO-DFAA98E0",
+      "filename": "PHO-DFAA98E0.png",
+      "url": "/uploads/PHO-DFAA98E0.png",
+      "sha256": "0d3532a77bd8166dd83ef2e7a617c0352390a354effc23c73c60f886efbaafb3",
+      "dhash": "0000000000000000",
+      "crop_hashes": [
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "width": 200,
+      "height": 150,
+      "brightness": 199.0,
+      "contrast": 0.0,
+      "exif_summary": {
+        "has_exif": false,
+        "datetime_original": null,
+        "lat": null,
+        "lon": null
+      },
+      "grievance_id": "GRV-SMOKE-IMG",
+      "role": "after",
+      "uploaded_at": "2026-12-30T02:52:14.910291+00:00"
+    }
+  },
+  "reports": {
+    "GRV-2026-8CD194": {
+      "grievance_id": "GRV-2026-8CD194",
+      "after_photo_id": "PHO-429F2DEF",
+      "before_photo_id": "PHO-CBC0CAD9",
+      "after_photo_url": "/uploads/PHO-429F2DEF.jpg",
+      "before_photo_url": "/uploads/PHO-CBC0CAD9.jpg",
+      "verdict": "FLAGGED_FOR_HUMAN_REVIEW",
+      "recommended_status": "EVIDENCE_HUMAN_REVIEW",
+      "ai_cannot_prove_alone": true,
+      "advisory_note": "Advisory AI check only \u2014 an AI assessment alone cannot prove a repair happened. Human reviewer decision required.",
+      "change_summary": "Minimal visual difference detected (~0.0% scene change) between before and after images.",
+      "matched": [
+        "Image resolution and brightness appear clear for human review."
+      ],
+      "suspicious": [
+        "Reused photograph detected \u2014 exact SHA-256 match with GRV-2026-8CD194 (PHO-CBC0CAD9)."
+      ],
+      "uncertain": [
+        "Missing EXIF capture timestamp \u2014 request additional evidence; does NOT prove tampering or cheating.",
+        "Missing GPS coordinates in photo metadata \u2014 request additional evidence; does NOT prove tampering or cheating."
+      ],
+      "gps_distance_km": null,
+      "matched_existing_photo_ref": "PHO-CBC0CAD9",
+      "verified_at": "2026-12-30T06:43:17.617746+00:00"
+    },
+    "GRV-SMOKE-IMG": {
+      "grievance_id": "GRV-SMOKE-IMG",
+      "after_photo_id": "PHO-DFAA98E0",
+      "before_photo_id": "PHO-7E3C2B03",
+      "after_photo_url": "/uploads/PHO-DFAA98E0.png",
+      "before_photo_url": "/uploads/PHO-7E3C2B03.png",
+      "verdict": "FLAGGED_FOR_HUMAN_REVIEW",
+      "recommended_status": "EVIDENCE_HUMAN_REVIEW",
+      "ai_cannot_prove_alone": true,
+      "advisory_note": "Advisory AI check only \u2014 an AI assessment alone cannot prove a repair happened. Human reviewer decision required.",
+      "change_summary": "Substantial visual difference detected (~86.3% scene change) between before and after images.",
+      "matched": [],
+      "suspicious": [
+        "Perceptually near-identical photo detected (dHash distance 0) \u2014 matches GRV-SMOKE-IMG (PHO-7E3C2B03)."
+      ],
+      "uncertain": [
+        "Missing EXIF capture timestamp \u2014 request additional evidence; does NOT prove tampering or cheating.",
+        "Missing GPS coordinates in photo metadata \u2014 request additional evidence; does NOT prove tampering or cheating.",
+        "Image clarity or lighting is poor \u2014 request a clearer daylight photo; does NOT prove tampering or cheating."
+      ],
+      "gps_distance_km": null,
+      "matched_existing_photo_ref": "PHO-7E3C2B03",
+      "verified_at": "2026-12-30T02:52:15.088492+00:00"
+    }
+  }
+}
