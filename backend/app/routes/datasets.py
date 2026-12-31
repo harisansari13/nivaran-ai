@@ -1,5 +1,6 @@
 """Dataset routes: /api/categories, /api/departments, and live ADMIN-only /api/datasets/upload."""
 
+import asyncio
 import os
 from typing import Literal
 
@@ -41,8 +42,11 @@ async def list_categories(request: Request, db: Session = Depends(get_db)):
         return cached
 
     store = get_store(db)
-    cats = store.list_categories()
-    depts = {d["department_id"]: d["department_name"] for d in store.list_departments()}
+    cats, departments = await asyncio.gather(
+        asyncio.to_thread(store.list_categories),
+        asyncio.to_thread(store.list_departments),
+    )
+    depts = {d["department_id"]: d["department_name"] for d in departments}
     enriched = [
         {
             **c,
@@ -70,7 +74,7 @@ async def list_departments(request: Request, db: Session = Depends(get_db)):
         return cached
 
     store = get_store(db)
-    depts = store.list_departments()
+    depts = await asyncio.to_thread(store.list_departments)
     payload = {
         "count": len(depts),
         "note": "Demo routing channels & mock_webhook_ids only.",

@@ -32,6 +32,8 @@ STORE_FILE = DATA_DIR / "ext4_media_store.json"
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_IMAGE_DIMENSION = 10000
+Image.MAX_IMAGE_PIXELS = 25_000_000
 
 _LOCK = threading.RLock()
 _MEDIA_INDEX: Dict[str, Dict[str, Any]] = {}
@@ -202,9 +204,15 @@ def save_uploaded_photo(
 
     try:
         img = Image.open(io.BytesIO(content))
+        img.verify()
+        img = Image.open(io.BytesIO(content))
         img.load()
     except Exception as exc:
         raise ValueError(f"Invalid image file: {exc}") from exc
+    if img.format.lower() not in {"jpeg", "png", "webp"}:
+        raise ValueError("Image MIME/magic bytes do not match an allowed JPEG, PNG, or WEBP file.")
+    if img.width > MAX_IMAGE_DIMENSION or img.height > MAX_IMAGE_DIMENSION:
+        raise ValueError("Image dimensions exceed the 10000x10000 safety limit.")
 
     sha256 = hashlib.sha256(content).hexdigest()
     dhash = compute_dhash(img)

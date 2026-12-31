@@ -4,6 +4,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Dict, Generator, List, Optional
 
 from sqlalchemy import (
@@ -17,12 +18,15 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    insert,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from app.config import get_settings
 
 settings = get_settings()
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 _META_CACHE_LOCK = threading.Lock()
 _META_CACHE_TTL_SECONDS = 300.0
@@ -44,7 +48,7 @@ _db_url = (settings.database_url or "").strip()
 if _db_url.startswith("sqlite"):
     engine = create_engine(
         _db_url,
-        connect_args={"check_same_thread": False},
+        connect_args={"check_same_thread": False, "timeout": 30},
         pool_pre_ping=True,
     )
 else:
@@ -57,6 +61,7 @@ else:
     # Postgres / Supabase Transaction Pooler (PgBouncer port 6543):
     # Disable prepared statements for psycopg3 when transaction pooling is used.
     pg_connect_args: Dict[str, Any] = {}
+    pg_connect_args["connect_timeout"] = 3
     if "+psycopg" in _db_url and "+psycopg2" not in _db_url and ":6543" in _db_url:
         pg_connect_args["prepare_threshold"] = None
     engine = create_engine(
@@ -64,11 +69,38 @@ else:
         connect_args=pg_connect_args,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
+        pool_timeout=15,
         pool_pre_ping=True,
         pool_recycle=settings.db_pool_recycle,
     )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
+
+
+_SUPABASE_DISABLED = False
+
+
+def _activate_local_fallback() -> None:
+    """Switch all repository operations to repo-local SQLite after a remote DB failure."""
+    global engine, SessionLocal, _db_url, _SUPABASE_DISABLED
+    _SUPABASE_DISABLED = True
+    configured_local = (getattr(settings, "local_database_path", "") or "").strip()
+    local_path = Path(configured_local).resolve() if configured_local else BASE_DIR / "nivaran_local.db"
+    local_url = f"sqlite:///{local_path.as_posix()}"
+    engine = create_engine(
+        local_url,
+        connect_args={"check_same_thread": False, "timeout": 30},
+        pool_pre_ping=True,
+    )
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    _db_url = local_url
+    # DataStore consults these settings for every new request/client.
+    settings.supabase_url = ""
+    settings.supabase_service_key = ""
+    _SUPABASE_TLS.client = None
+    import os
+    for env_key in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY", "SUPABASE_SERVICE_ROLE_KEY"):
+        os.environ.pop(env_key, None)
 
 
 def utcnow() -> datetime:
@@ -80,15 +112,20 @@ _SUPABASE_TLS = threading.local()
 
 def get_supabase_client():
     """Return a thread-local Supabase client to avoid Windows [WinError 10035] socket contention."""
-    if not settings.supabase_enabled:
+    # Benchmark/mock mode is deliberately hermetic: never let a stale .env
+    # credential send tests or local demos to a remote Supabase endpoint.
+    if _SUPABASE_DISABLED:
+        return None
+    live_settings = get_settings()
+    if not live_settings.supabase_enabled or live_settings.is_benchmark_mock:
         return None
     client = getattr(_SUPABASE_TLS, "client", None)
     if client is None:
         from supabase import create_client
 
         client = create_client(
-            settings.supabase_url.strip(),
-            settings.supabase_service_key.strip(),
+            live_settings.supabase_url.strip(),
+            live_settings.supabase_service_key.strip(),
         )
         _SUPABASE_TLS.client = client
     return client
@@ -815,18 +852,28 @@ class DataStore:
                     return existing
         if self.db is None:
             return rec
-        existing_row = (
-            self.db.query(IdempotencyRecord)
-            .filter(IdempotencyRecord.idempotency_key == idempotency_key)
-            .first()
-        )
-        if existing_row:
-            return _row_to_dict(existing_row)
-        obj = IdempotencyRecord(**rec)
-        self.db.add(obj)
-        self.db.commit()
-        self.db.refresh(obj)
-        return _row_to_dict(obj)
+        # INSERT ... ON CONFLICT is the correctness boundary for duplicate bursts.
+        # A read-then-insert sequence races under 15-200 simultaneous retries.
+        try:
+            stmt = insert(IdempotencyRecord).values(**rec)
+            if _db_url.startswith("sqlite"):
+                from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+                stmt = sqlite_insert(IdempotencyRecord).values(**rec).on_conflict_do_nothing(
+                    index_elements=["idempotency_key"]
+                )
+            elif _db_url.startswith("postgres"):
+                from sqlalchemy.dialects.postgresql import insert as pg_insert
+                stmt = pg_insert(IdempotencyRecord).values(**rec).on_conflict_do_nothing(
+                    index_elements=["idempotency_key"]
+                )
+            self.db.execute(stmt)
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+        existing_row = self.db.query(IdempotencyRecord).filter(
+            IdempotencyRecord.idempotency_key == idempotency_key
+        ).first()
+        return _row_to_dict(existing_row) if existing_row else rec
 
     def insert_dead_letter_job(self, record: Dict[str, Any]) -> Dict[str, Any]:
         if self.sb:
@@ -903,7 +950,36 @@ def init_db() -> None:
     """Create local fallback tables and safely add Phase 1 nullable columns on SQLite or Postgres."""
     from sqlalchemy import text as sql_text
 
-    Base.metadata.create_all(bind=engine)
+    # Test fixtures and remote->local fallback can swap the bound engine. Never
+    # let metadata cached for the previous store hide a newly seeded catalog.
+    invalidate_metadata_caches_sync()
+
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        if not _db_url.startswith("sqlite"):
+            import logging
+            logging.getLogger("nivaran.database").warning(
+                "Configured database unreachable; switching to repo-local SQLite fallback: %s", exc
+            )
+            _activate_local_fallback()
+            Base.metadata.create_all(bind=engine)
+        else:
+            raise
+
+    # A configured Supabase client is not proof that the network is usable.
+    # Probe once at startup so a dead/stale credential cannot turn every read
+    # into a 500; all subsequent requests use the same local fallback store.
+    if get_supabase_client() is not None:
+        try:
+            get_supabase_client().table("department_directory").select("department_id").limit(1).execute()
+        except Exception as exc:
+            import logging
+            logging.getLogger("nivaran.database").warning(
+                "Supabase probe failed; switching to repo-local SQLite fallback: %s", exc
+            )
+            _activate_local_fallback()
+            Base.metadata.create_all(bind=engine)
     if _db_url.startswith("sqlite"):
         grievance_migrations = [
             ("ai_predicted_category", "TEXT"),

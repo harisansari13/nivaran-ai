@@ -35,6 +35,7 @@ _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _LOGIN_LOCK = threading.Lock()
 # Maps (client_ip, normalized_email) -> {"count": int, "window_start": float, "locked_until": float}
 _LOGIN_ATTEMPTS: Dict[Tuple[str, str], Dict[str, Any]] = {}
+_MAX_LOGIN_TRACKING_ENTRIES = 5000
 
 limiter = Limiter(
     key_func=get_remote_address,
@@ -173,8 +174,12 @@ def record_failed_login(client_ip: str, email: str) -> Optional[int]:
         entry["count"] = int(entry["count"]) + 1
         if entry["count"] >= max_attempts:
             entry["locked_until"] = now + lockout_sec
+            if len(_LOGIN_ATTEMPTS) >= _MAX_LOGIN_TRACKING_ENTRIES:
+                _LOGIN_ATTEMPTS.pop(next(iter(_LOGIN_ATTEMPTS)), None)
             _LOGIN_ATTEMPTS[key] = entry
             return lockout_sec
+        if len(_LOGIN_ATTEMPTS) >= _MAX_LOGIN_TRACKING_ENTRIES:
+            _LOGIN_ATTEMPTS.pop(next(iter(_LOGIN_ATTEMPTS)), None)
         _LOGIN_ATTEMPTS[key] = entry
         return None
 

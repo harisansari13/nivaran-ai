@@ -405,7 +405,7 @@ async def submit_grievance(
             if isinstance(raw_map, dict):
                 cat_row = raw_map.get(req.confirmed_category_id)
         if cat_row is None:
-            all_cats = store.list_categories()
+            all_cats = await asyncio.to_thread(store.list_categories)
             cat_dict = {c["category_id"]: c for c in all_cats}
             await cache_set_json(
                 "nivaran:meta:categories_map",
@@ -435,10 +435,10 @@ async def submit_grievance(
     ).hexdigest()
 
     if idem_key:
-        existing_idem = store.get_idempotency_record(idem_key)
+        existing_idem = await asyncio.to_thread(store.get_idempotency_record, idem_key)
         if existing_idem:
             existing_gid = existing_idem["grievance_id"]
-            existing_grv = store.get_grievance(existing_gid)
+            existing_grv = await asyncio.to_thread(store.get_grievance, existing_gid)
             existing_status = (existing_grv or {}).get("status", "QUEUED")
             return JSONResponse(
                 status_code=status.HTTP_202_ACCEPTED,
@@ -456,7 +456,7 @@ async def submit_grievance(
     if idem_key:
         is_new, reserved_gid = await reserve_idempotency_key_redis(idem_key, grievance_id)
         if not is_new:
-            existing_grv = store.get_grievance(reserved_gid)
+            existing_grv = await asyncio.to_thread(store.get_grievance, reserved_gid)
             existing_status = (existing_grv or {}).get("status", "QUEUED")
             return JSONResponse(
                 status_code=status.HTTP_202_ACCEPTED,
@@ -516,13 +516,34 @@ async def submit_grievance(
         "ai_predicted_priority": ai_pred_prio,
         "detected_language": det_lang or clean_lang,
     }
-    store.insert_grievance(queued_record)
+    if idem_key:
+        saved_idem = await asyncio.to_thread(
+            store.save_idempotency_record, idem_key, grievance_id, payload_hash
+        )
+        stored_gid = str(saved_idem.get("grievance_id") or grievance_id)
+        if stored_gid != grievance_id:
+            existing_grv = await asyncio.to_thread(store.get_grievance, stored_gid)
+            existing_status = (existing_grv or {}).get("status", "QUEUED")
+            return JSONResponse(
+                status_code=status.HTTP_202_ACCEPTED,
+                content={
+                    "ticket_id": stored_gid,
+                    "grievance_id": stored_gid,
+                    "status": existing_status,
+                    "lifecycle_state": map_lifecycle_state(existing_status),
+                    "poll_url": f"/api/grievances/{stored_gid}/status",
+                    "idempotent_replay": True,
+                },
+            )
+
+    await asyncio.to_thread(store.insert_grievance, queued_record)
 
     # Extension 03: Automatically decompose multi-department grievances into linked DAG tasks
     try:
         from app.ext3_tasks import decompose_grievance_tasks
 
-        decompose_grievance_tasks(
+        await asyncio.to_thread(
+            decompose_grievance_tasks,
             grievance_id,
             clean_text,
             base_deadline_days=int(cat_row["sla_days"]) if cat_row else 3,
@@ -535,7 +556,8 @@ async def submit_grievance(
     try:
         from app.ext7_escalations import ensure_case_initialized
 
-        ensure_case_initialized(
+        await asyncio.to_thread(
+            ensure_case_initialized,
             grievance_id,
             created_at=sub_dt.isoformat(),
             initial_deadline=(sub_dt + timedelta(days=int(cat_row["sla_days"]) if cat_row else 7)).isoformat(),
@@ -543,9 +565,6 @@ async def submit_grievance(
         )
     except Exception:
         pass
-
-    if idem_key:
-        store.save_idempotency_record(idem_key, grievance_id, payload_hash)
 
     job_payload = {
         "grievance_id": grievance_id,
@@ -572,7 +591,7 @@ async def submit_grievance(
     try:
         await worker_runtime.enqueue(job_payload)
     except asyncio.QueueFull as exc:
-        store.update_grievance(
+        await asyncio.to_thread(store.update_grievance,
             grievance_id,
             {"status": "DEAD_LETTER", "policy_gate_reason": "Ingestion queue at capacity; moved to DLQ."},
         )

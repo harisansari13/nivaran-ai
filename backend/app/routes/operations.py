@@ -1,5 +1,6 @@
 """Operational routes: RBAC-protected incidents, work-orders, immutable audit logs, traces, and public anonymized GIS."""
 
+import asyncio
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -359,7 +360,7 @@ async def get_public_gis_centroids(
         return cached
 
     store = get_store(db)
-    grievances = store.list_grievances()
+    grievances = await asyncio.to_thread(store.list_grievances)
     by_taluka: Dict[str, Dict[str, Any]] = {}
     for g in grievances:
         taluka = g.get("broad_location_taluka") or "Nanded"
@@ -512,9 +513,13 @@ async def get_dashboard_analytics(
         return cached
 
     store = get_store(db)
-    grievances = store.list_grievances()
-    incidents = store.list_incidents()
-    work_orders = store.list_work_orders()
+    # A SQLAlchemy Session is intentionally request-scoped and is not safe for
+    # concurrent use.  Keep each blocking query off the event loop, but run
+    # them serially on this session instead of sharing it across four threads.
+    grievances = await asyncio.to_thread(store.list_grievances)
+    incidents = await asyncio.to_thread(store.list_incidents)
+    work_orders = await asyncio.to_thread(store.list_work_orders)
+    history_rows = await asyncio.to_thread(store.list_history, limit=1000)
     if is_officer:
         grievances = filter_grievances_for_user(optional_user, grievances)
         if optional_user.role.upper() != "ADMIN" and optional_user.department_id:
@@ -522,8 +527,6 @@ async def get_dashboard_analytics(
             dept_incident_ids = {g.get("incident_id") for g in grievances if g.get("incident_id")}
             incidents = [c for c in incidents if c.get("incident_id") in dept_incident_ids]
             work_orders = [w for w in work_orders if (w.get("department_id") or "").strip() == dept_scope]
-    history_rows = store.list_history(limit=1000)
-
     sla_alerts = [
         {
             "grievance_id": g["grievance_id"],

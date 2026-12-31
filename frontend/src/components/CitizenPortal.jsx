@@ -813,9 +813,13 @@ export default function CitizenPortal({
         !err?.status &&
         (/failed to fetch|networkerror|load failed|network|offline/i.test(msg) ||
           (typeof navigator !== "undefined" && !navigator.onLine));
-      if (isNetworkIssue) {
+      const shouldQueueForCapacity = [429, 502, 503, 504].includes(Number(err?.status));
+      if (isNetworkIssue || shouldQueueForCapacity) {
         try {
           await queueOfflineFallback();
+          if (shouldQueueForCapacity) {
+            setOfflineBannerMsg("High traffic — safely queued on your device and will auto-sync.");
+          }
           return;
         } catch {
           // Fall through to normal error message if IndexedDB also fails

@@ -100,10 +100,34 @@ async function request(path, options = {}) {
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(optionHeaders || {}),
   };
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...restOptions,
-    headers: mergedHeaders,
-  });
+  const method = String(restOptions.method || "GET").toUpperCase();
+  const retryableRead = method === "GET" || method === "HEAD" || method === "OPTIONS";
+  const maxAttempts = retryableRead ? 3 : 1;
+  let res;
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 15000);
+    try {
+      res = await fetch(`${API_BASE_URL}${path}`, {
+        ...restOptions,
+        headers: mergedHeaders,
+        signal: controller.signal,
+      });
+      if (retryableRead && [502, 503, 504].includes(res.status) && attempt < maxAttempts - 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 250 * 2 ** attempt));
+        continue;
+      }
+      break;
+    } catch (err) {
+      lastError = err;
+      if (!retryableRead || attempt >= maxAttempts - 1) throw err;
+      await new Promise((resolve) => window.setTimeout(resolve, 250 * 2 ** attempt));
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  if (!res) throw lastError || new Error("Request failed.");
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && path !== "/api/auth/login") {

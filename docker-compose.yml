@@ -52,6 +52,39 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # Three independently addressable replicas are available to the edge proxy.
+  # `api` remains for the local non-Docker workflow and backwards compatibility.
+  backend-1:
+    extends:
+      service: api
+    ports: []
+  backend-2:
+    extends:
+      service: api
+    ports: []
+  backend-3:
+    extends:
+      service: api
+    ports: []
+
+  load-balancer:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/load-balancer.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/proxy_params:/etc/nginx/proxy_params:ro
+    depends_on:
+      backend-1:
+        condition: service_healthy
+      backend-2:
+        condition: service_healthy
+      backend-3:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    restart: unless-stopped
+
   worker:
     build:
       context: ./backend

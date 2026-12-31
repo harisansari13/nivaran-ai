@@ -31,6 +31,7 @@ from app.agents.graph import run_grievance_pipeline
 from app.cache import get_async_redis, get_redis_url, invalidate_grievance_caches
 from app.config import enforce_production_benchmark_guard, get_settings
 from app.database import SessionLocal, get_store, init_db
+from app import database as database_module
 from app.utils import mask_pii
 from scripts.ingest_csv import ensure_seeded
 

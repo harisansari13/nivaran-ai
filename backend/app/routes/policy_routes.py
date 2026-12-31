@@ -228,23 +228,23 @@ async def policy_versions(
     current_user: AuthenticatedUser = Depends(require_roles("OFFICER", "ADMIN")),
 ):
     """List available policy version packs with brief summaries."""
-    base = "C:/Users/shubh/OneDrive/Desktop/hackathon/hackathon/nivaran-ai/HackFusion_Policy_Updates"
-    import os
+    from pathlib import Path
 
-    if not os.path.isdir(base):
+    base = Path(__file__).resolve().parents[3] / "HackFusion_Policy_Updates"
+    if not base.is_dir():
         raise HTTPException(status_code=404, detail="Policy update directory not found.")
 
     packs = []
     for name in ["V2", "V3", "V4"]:
-        pdir = os.path.join(base, name)
-        if os.path.isdir(pdir):
+        pdir = base / name
+        if pdir.is_dir():
             # Count categories & depts
             import pandas as pd
             try:
-                cat_path = os.path.join(pdir, "grievance_category_master.csv")
-                dept_path = os.path.join(pdir, "department_directory.csv")
-                cat_count = len(pd.read_csv(cat_path)) if os.path.exists(cat_path) else 0
-                dept_count = len(pd.read_csv(dept_path)) if os.path.exists(dept_path) else 0
+                cat_path = pdir / "grievance_category_master.csv"
+                dept_path = pdir / "department_directory.csv"
+                cat_count = len(pd.read_csv(cat_path)) if cat_path.exists() else 0
+                dept_count = len(pd.read_csv(dept_path)) if dept_path.exists() else 0
                 packs.append({
                     "name": name,
                     "categories": cat_count,

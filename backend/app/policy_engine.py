@@ -469,10 +469,10 @@ def load_preset_pack(preset_name: str) -> Tuple[bool, str]:
 
     Returns (success, message).
     """
-    base = "C:/Users/shubh/OneDrive/Desktop/hackathon/hackathon/nivaran-ai"
-    preset_dir = os.path.join(base, "HackFusion_Policy_Updates", preset_name)
+    repo_root = Path(__file__).resolve().parents[2]
+    preset_dir = repo_root / "HackFusion_Policy_Updates" / preset_name
 
-    if not os.path.isdir(preset_dir):
+    if not preset_dir.is_dir():
         return False, f"Preset directory not found: {preset_dir}"
 
     required_files = {
@@ -483,7 +483,7 @@ def load_preset_pack(preset_name: str) -> Tuple[bool, str]:
     }
 
     # Check all required files exist
-    missing = required_files - set(os.listdir(preset_dir))
+    missing = required_files - {p.name for p in preset_dir.iterdir()}
     if missing:
         return False, f"Missing required files in {preset_name}: {', '.join(missing)}"
 

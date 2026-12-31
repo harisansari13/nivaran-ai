@@ -16,6 +16,7 @@ from app.fallback_classifier import (
 )
 from app.security import sanitize_untrusted_text, wrap_untrusted_for_llm
 from app.utils import TraceRecorder, mask_pii
+from app.resilience import run_llm_call
 
 settings = get_settings()
 _RESOLVED_GEN_MODEL: Optional[str] = None
@@ -145,10 +146,12 @@ def extract_grievance_draft(
         )
         for gen_model in gen_candidates:
             try:
-                resp = genai_client.models.generate_content(
-                    model=gen_model,
-                    contents=contents,
-                    config={"response_mime_type": "application/json"},
+                resp = run_llm_call(
+                    lambda: genai_client.models.generate_content(
+                        model=gen_model,
+                        contents=contents,
+                        config={"response_mime_type": "application/json"},
+                    )
                 )
                 _RESOLVED_GEN_MODEL = gen_model
                 parsed = _parse_llm_json_payload(getattr(resp, "text", "") or "")

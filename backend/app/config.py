@@ -28,7 +28,12 @@ class Settings(BaseSettings):
     app_name: str = "NivaranAI"
     app_env: str = "development"
     cors_origins: str = Field(
-        default="http://localhost:5174,http://127.0.0.1:5174",
+        default=(
+            "http://localhost:5173,http://127.0.0.1:5173,"
+            "http://localhost:5174,http://127.0.0.1:5174,"
+            "http://localhost:8080,http://127.0.0.1:8080,"
+            "http://localhost:3000,http://127.0.0.1:3000"
+        ),
         validation_alias=AliasChoices("CORS_ALLOWED_ORIGINS", "CORS_ORIGINS"),
     )
 
@@ -46,8 +51,8 @@ class Settings(BaseSettings):
 
     # Rate Limiting (slowapi) & Redis Cache/Queue
     redis_url: str = ""
-    rate_limit_default: str = "120/minute"
-    rate_limit_submit: str = "15/minute"
+    rate_limit_default: str = "500/minute"
+    rate_limit_submit: str = "60/minute"
     rate_limit_login: str = "10/minute"
     rate_limit_upload: str = "5/minute"
     login_max_failed_attempts: int = 5
@@ -55,12 +60,16 @@ class Settings(BaseSettings):
 
     # Day 2 Async Queue, Worker, Cache & DB Pool Settings
     worker_concurrency: int = 10
+    max_concurrent_ai_jobs: int = 8
+    llm_timeout_seconds: float = 20.0
+    llm_failure_threshold: int = 3
+    llm_circuit_open_seconds: float = 30.0
     worker_max_retries: int = 3
     worker_retry_base_seconds: float = 0.5
     queue_maxsize: int = 20000
     llm_benchmark_mode: str = "false"
-    db_pool_size: int = 20
-    db_max_overflow: int = 20
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
     db_pool_recycle: int = 300
     redis_cache_ttl_metadata: int = 300
     redis_cache_ttl_kpis: int = 15
@@ -68,6 +77,7 @@ class Settings(BaseSettings):
 
     # Local fallback DB when Supabase credentials are absent
     database_url: str = f"sqlite:///{(BASE_DIR / 'nivaran_local.db').as_posix()}"
+    local_database_path: str = ""
 
     # Supabase
     supabase_url: str = ""
@@ -77,7 +87,10 @@ class Settings(BaseSettings):
     )
 
     # Google Gemini
-    gemini_api_key: str = ""
+    gemini_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("GEMINI_API_KEY", "LLM_API_KEY"),
+    )
     gemini_model: str = "gemini-2.5-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
 
@@ -107,7 +120,12 @@ class Settings(BaseSettings):
             for o in self.cors_origins.split(",")
             if o.strip() and o.strip() != "*"
         ]
-        return origins or ["http://localhost:5174", "http://127.0.0.1:5174"]
+        return origins or [
+            "http://localhost:5173", "http://127.0.0.1:5173",
+            "http://localhost:5174", "http://127.0.0.1:5174",
+            "http://localhost:8080", "http://127.0.0.1:8080",
+            "http://localhost:3000", "http://127.0.0.1:3000",
+        ]
 
     @property
     def supabase_enabled(self) -> bool:
